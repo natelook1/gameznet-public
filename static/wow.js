@@ -1399,10 +1399,13 @@ const FOREVER_DUNGEONS = [
   { name: 'Upper Blackrock Spire', min: 58, max: 60, tile: ZT + 'lower-blackrock-spire-small.jpg' },
   { name: 'Barrow Deeps (10-player raid)', min: 60, max: 60, raid: true, isNew: true },
   { name: 'Hyjal Summit (20-player raid)', min: 60, max: 60, raid: true, isNew: true },
+  { name: "Onyxia's Lair", min: 60, max: 60, raid: true },
+  { name: "Zul'Gurub", min: 60, max: 60, raid: true },
   { name: 'Molten Core', min: 60, max: 60, raid: true, tile: ZT + 'molten-core-small.jpg' },
   { name: 'Blackwing Lair', min: 60, max: 60, raid: true, tile: ZT + 'blackwing-lair-small.jpg' },
   { name: "Ruins of Ahn'Qiraj", min: 60, max: 60, raid: true, tile: ZT + 'ruins-of-ahnqiraj-small.jpg' },
   { name: "Temple of Ahn'Qiraj", min: 60, max: 60, raid: true, tile: ZT + 'temple-of-ahnqiraj-small.jpg' },
+  { name: 'Naxxramas', min: 60, max: 60, raid: true },
 ];
 // Zones and dungeons that fit a level right now (Hub "where to level").
 function foreverSuggestions(lvl) {
@@ -4448,7 +4451,7 @@ function WowGearHints({ chars }) {
               <span style="font-family:var(--wow-mono);font-size:11px;width:110px;text-align:right;">ilvl ${it.ilvl} · req ${it.req}</span>
             </div>`);
         })()}
-        <div style="margin-top:6px;font-size:10px;color:var(--wow-muted);">Dungeon drops: Blizzard's Classic journal (some revamped dungeons are missing). Other items: Forever's own item data, no drop source.</div>
+        <div style="margin-top:6px;font-size:10px;color:var(--wow-muted);">Dungeon drops: vanilla loot tables (AtlasLoot data, Blizzard item stats). Forever may have changed some drops. Other items: Forever's own item data, no drop source.</div>
       </div>
     </div>`;
 }
