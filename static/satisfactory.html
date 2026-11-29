@@ -898,7 +898,7 @@
         if (list.length && t <= list[list.length - 1].t) continue;   // same cached read
         list.push({ t, byId: new Map(live[g].map((o, i) => [o.id ?? o.name ?? `#${i}`, o])) });
         if (list.length > 6) list.shift();
-        if (g !== 'trains') for (const o of live[g]) recordRoute(g, o.id ?? o.name, o, t);
+        for (const o of live[g]) recordRoute(g, o.id ?? o.name, o, t);
       }
       pruneRoutes();
       updateCounts(); draw();
@@ -962,7 +962,7 @@
   }
   // Older trail from the backend (24 h kept, 2 h shown) merged in front of what this page saw.
   function loadRouteHistory(g, id) {
-    getJSON(`${API}/trail?kind=${g}&id=${encodeURIComponent(id)}&hours=2`).then(r => {
+    getJSON(`${API}/trail?kind=${g}&id=${encodeURIComponent(id)}&hours=${g === 'players' ? 2 : 6}`).then(r => {
       const k = g + ':' + id;
       let cur = routes.get(k);
       if (!cur) { cur = { pts: [], seen: Date.now() }; routes.set(k, cur); }
@@ -1011,9 +1011,20 @@
       }
       ctx.restore();
     }
-    // Dashed line to where a truck/drone is heading, when the station is on the map.
-    const destName = cur && (cur.dest || null);
-    const dst = destName && hubs.find(h => h.name === destName);
+    // Trains: the timetable as a faint loop through its stations.
+    const stAt = n => n && (geo?.stations || []).find(x => x.name === n);
+    const tt = g === 'trains' && cur?.timetable;
+    if (tt && tt.stops.length > 1) {
+      const pts = tt.stops.map(x => stAt(x.station)).filter(Boolean);
+      if (pts.length > 1) {
+        ctx.save(); ctx.setLineDash([2, 8]); ctx.lineWidth = 2; ctx.strokeStyle = color; ctx.globalAlpha = 0.45; ctx.beginPath();
+        pts.forEach((p, i) => { const [x, y] = toScreen(p.x, p.y); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+        ctx.closePath(); ctx.stroke(); ctx.restore();
+      }
+    }
+    // Dashed line to where it is heading, when the station is on the map.
+    const destName = cur && (cur.dest || (g === 'trains' ? cur.next : null) || null);
+    const dst = destName && (g === 'trains' ? stAt(destName) : hubs.find(h => h.name === destName));
     if (dst && cur) {
       const [ax, ay] = toScreen(cur.x, cur.y), [bx, by] = toScreen(dst.x, dst.y);
       ctx.save(); ctx.setLineDash([6, 6]); ctx.lineWidth = 2; ctx.strokeStyle = color; ctx.globalAlpha = 0.8;
@@ -1146,9 +1157,9 @@
       if (ft) { view.cx = ft.x; view.cy = ft.y; }
     }
     if (layerOn.bottlenecks && geo) drawBottlenecks();
-    if (live && trainPanelId && trainKind !== 'trains') {
+    if (live && trainPanelId) {
       const cur = (live[trainKind] || []).find(t => (t.id ?? t.name) === trainPanelId);
-      drawRoute(trainKind, trainPanelId, cur, { players: '#22c55e', vehicles: '#fb923c', drones: '#f472b6' }[trainKind]);
+      drawRoute(trainKind, trainPanelId, cur, { players: '#22c55e', vehicles: '#fb923c', drones: '#f472b6', trains: '#ef4444' }[trainKind]);
     }
     if (live) {
       if (focusMarks && Date.now() < focusMarks.until) {
@@ -1641,7 +1652,7 @@
     trainPanelId = id; trainKind = kind; followTrain = false;
     $('mpanel').classList.add('open');
     renderTrain();
-    if (kind !== 'trains') loadRouteHistory(kind, id);
+    loadRouteHistory(kind, id);
     clearInterval(trainTimer);
     trainTimer = setInterval(() => { if (!document.hidden && activeView === 'map') renderTrain(); }, 1000);
   }
@@ -1652,7 +1663,7 @@
     const kindName = { trains: 'Train', vehicles: 'Vehicle', drones: 'Drone', players: 'Player' }[trainKind];
     if (!t || (trainKind === 'players' && !t.online)) { el.innerHTML = `<div class="mp-head"><h3>${esc(trainKind === 'players' ? trainPanelId : kindName)}</h3><button class="mp-close" title="Close">✕</button></div><div class="muted">${trainKind === 'players' ? 'Not online right now.' : `This ${kindName.toLowerCase()} isn't reporting right now.`}</div>`; el.querySelector('.mp-close').onclick = closeTrain; return; }
     const followBtn = `<button id="tp-follow" style="margin-top:8px;font-size:11px;padding:4px 10px;border-radius:6px;border:1px solid ${followTrain ? 'var(--accent)' : 'var(--border)'};background:var(--surface2);color:var(--text);cursor:pointer">${followTrain ? 'Following ✓' : 'Follow on map'}</button>`;
-    const rt = trainKind !== 'trains' && routes.get(trainKind + ':' + trainPanelId);
+    const rt = routes.get(trainKind + ':' + trainPanelId);
     const routeKv = rt && rt.pts.length > 1 ? `<span>Trail</span><span>${fmt(routeDistance(rt) / 100000, 2)} km over ${fmtDur(Math.max(0, (Date.now() + (clockSkew || 0) - rt.pts.find(Boolean)[2]) / 1000))}</span>` : '';
     if (trainKind === 'players') {
       el.innerHTML = `<div class="mp-head"><h3>${esc(t.name)}</h3>${t.dead ? '<span class="pill bad">dead</span>' : ''}<button class="mp-close" title="Close">✕</button></div><div class="mp-sec"><div class="mp-kv">` +
