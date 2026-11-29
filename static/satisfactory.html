@@ -595,9 +595,9 @@
     { id: 'rails',       label: 'Railways',       color: '#a3a3a3', on: true },
     { id: 'buildings',   label: 'Buildings',      color: '#f59e0b', on: true },
     { id: 'nodes',       label: 'Resource nodes', color: '#84cc16', on: false },
-    { id: 'areas',       label: 'Area names',     color: '#c4b5fd', on: false },
+    { id: 'areas',       label: 'Area names',     color: '#c4b5fd', on: true },
     { id: 'hubs',        label: 'Truck & drone stations', color: '#a78bfa', on: true },
-    { id: 'activity',    label: 'Build activity',  color: '#4ade80', on: true },
+    { id: 'activity',    label: 'Build activity',  color: '#4ade80', on: false },
     { id: 'recentBuilds', label: 'Recent builds (24 h)', color: '#86efac', on: false },
     { id: 'bottlenecks', label: 'Bottlenecks',     color: '#f87171', on: false },
     { id: 'drones',      label: 'Drones',         color: '#f472b6', on: true },
@@ -948,13 +948,30 @@
     const [x0, y0] = toScreen(b.bounds.west, b.bounds.north), [x1, y1] = toScreen(b.bounds.east, b.bounds.south);
     ctx.save(); ctx.globalAlpha = 0.22; ctx.imageSmoothingEnabled = false;
     ctx.drawImage(b.canvas, x0, y0, x1 - x0, y1 - y0); ctx.restore();
-    ctx.font = '600 13px -apple-system, Segoe UI, sans-serif'; ctx.textAlign = 'center';
-    for (const l of b.labels) {
-      const [x, y] = toScreen(l.x, l.y);
+    for (const l of b.labels) areaLabelQueue.push([l.name, ...toScreen(l.x, l.y), '#f5f3ff']);
+  }
+  // Area names are queued and drawn last (over markers), as dark pills; a label that
+  // would overlap one already placed tries a step below/above, else is skipped.
+  let areaLabelQueue = [];
+  function drawAreaLabels() {
+    if (!areaLabelQueue.length) return;
+    ctx.font = '600 12px -apple-system, Segoe UI, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const placed = [];
+    for (const [name, x, y, color] of areaLabelQueue) {
       if (x < -100 || y < -20 || x > W + 100 || y > H + 20) continue;
-      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.strokeText(l.name, x, y);
-      ctx.fillStyle = '#f5f3ff'; ctx.fillText(l.name, x, y);
+      const w = ctx.measureText(name).width + 12, h = 18;
+      for (const dy of [0, 18, -18, 36, -36]) {
+        const r = { x0: x - w / 2, y0: y + dy - h / 2, x1: x + w / 2, y1: y + dy + h / 2 };
+        if (placed.some(q => r.x0 < q.x1 && r.x1 > q.x0 && r.y0 < q.y1 && r.y1 > q.y0)) continue;
+        placed.push(r);
+        ctx.fillStyle = 'rgba(15,17,22,0.72)'; ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(r.x0, r.y0, w, h, 9); else ctx.rect(r.x0, r.y0, w, h);
+        ctx.fill(); ctx.fillStyle = color; ctx.fillText(name, x, y + dy + 1);
+        break;
+      }
     }
+    ctx.textBaseline = 'alphabetic';
+    areaLabelQueue = [];
   }
   function drawAreas() {
     if (!layerOn.areas) return;
@@ -971,12 +988,7 @@
       if (n) labels.push([a.name, ...toScreen(sx / n, sy / n)]);
     }
     ctx.setLineDash([]);
-    ctx.font = '600 12px -apple-system, Segoe UI, sans-serif'; ctx.textAlign = 'center';
-    for (const [name, x, y] of labels) {
-      if (x < -100 || y < -20 || x > W + 100 || y > H + 20) continue;
-      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.strokeText(name, x, y);
-      ctx.fillStyle = '#ddd6fe'; ctx.fillText(name, x, y);
-    }
+    for (const [name, x, y] of labels) areaLabelQueue.push([name, x, y, '#ddd6fe']);
   }
   // "Grass Fields (near Iron Station)", falling back to the station or coordinates.
   const areaLabel = z => z.area ? z.area + (z.near ? ` (near ${z.near})` : '') : (z.near || `${fmt(z.x / 100)}, ${fmt(z.y / 100)} m`);
@@ -1481,6 +1493,7 @@
         ctx.fillStyle = '#dcfce7'; ctx.fillText(p.name, x, y - 14);
       }
     }
+    drawAreaLabels();
     const [mx, my] = mouse.world || [view.cx, view.cy];
     if (live && live.moving && activeView === 'map' && !document.hidden) draw();
     $('hud').textContent = `${fmt(mx / 100)} , ${fmt(my / 100)} m · ${view.scale >= 0.01 ? fmt(view.scale * 100, 1) + ' px/m' : fmt(1 / (view.scale * 100), 1) + ' m/px'}`;
