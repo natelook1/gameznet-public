@@ -594,6 +594,7 @@
     { id: 'rails',       label: 'Railways',       color: '#a3a3a3', on: true },
     { id: 'buildings',   label: 'Buildings',      color: '#f59e0b', on: true },
     { id: 'nodes',       label: 'Resource nodes', color: '#84cc16', on: false },
+    { id: 'areas',       label: 'Area names',     color: '#c4b5fd', on: false },
     { id: 'hubs',        label: 'Truck & drone stations', color: '#a78bfa', on: true },
     { id: 'activity',    label: 'Build activity',  color: '#4ade80', on: true },
     { id: 'recentBuilds', label: 'Recent builds (24 h)', color: '#86efac', on: false },
@@ -612,6 +613,7 @@
       layerOn[i.dataset.l] = i.checked;
       try { localStorage.setItem('sf-layers', JSON.stringify(layerOn)); } catch {}
       if (i.dataset.l === 'recentBuilds' && i.checked) loadRecentBuilds(true);
+      if (i.dataset.l === 'areas' && i.checked) loadAreas();
       draw();
     });
   }
@@ -874,6 +876,35 @@
   // ── Recent builds (mod v13 per-build log): a dot per piece built (green) or
   // dismantled (red) in the last 24 h, newest brightest; hollow = position is where the
   // player stood (foundations and other lightweight pieces have no exact spot). ──
+  // Named map areas (mod v14): the game's own areas ("Grass Fields", ...) as outlines.
+  let mapAreas = null;
+  async function loadAreas() {
+    if (mapAreas) return;
+    try { mapAreas = (await getJSON(`${API}/areas`)).areas || []; draw(); } catch {}
+  }
+  function drawAreas() {
+    if (!layerOn.areas || !mapAreas?.length) return;
+    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(196,181,253,0.45)'; ctx.setLineDash([6, 4]);
+    const labels = [];
+    for (const a of mapAreas) {
+      let sx = 0, sy = 0, n = 0;
+      for (const f of a.polys) {
+        ctx.beginPath();
+        for (let i = 0; i < f.length; i += 2) { const [x, y] = toScreen(f[i], f[i + 1]); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); sx += f[i]; sy += f[i + 1]; n++; }
+        ctx.closePath(); ctx.stroke();
+      }
+      if (n) labels.push([a.name, ...toScreen(sx / n, sy / n)]);
+    }
+    ctx.setLineDash([]);
+    ctx.font = '600 12px -apple-system, Segoe UI, sans-serif'; ctx.textAlign = 'center';
+    for (const [name, x, y] of labels) {
+      if (x < -100 || y < -20 || x > W + 100 || y > H + 20) continue;
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.strokeText(name, x, y);
+      ctx.fillStyle = '#ddd6fe'; ctx.fillText(name, x, y);
+    }
+  }
+  // "Grass Fields (near Iron Station)", falling back to the station or coordinates.
+  const areaLabel = z => z.area ? z.area + (z.near ? ` (near ${z.near})` : '') : (z.near || `${fmt(z.x / 100)}, ${fmt(z.y / 100)} m`);
   let recentBuilds = null, recentBuildsAt = 0;
   async function loadRecentBuilds(force) {
     if (!layerOn.recentBuilds) return;
@@ -906,7 +937,7 @@
     const max = Math.max(...activity.players.flatMap(p => p.zones.map(z => z.built + z.dismantled)), 1);
     list.innerHTML = activity.players.map(p => `<div style="margin:6px 0 2px;font-weight:600">${esc(p.name)} <span style="opacity:.65;font-weight:400">+${fmt(p.built)} / −${fmt(p.dismantled)}</span></div>` +
       p.zones.map(z => `<div class="act-zone" data-x="${z.x}" data-y="${z.y}" style="cursor:pointer;display:flex;align-items:center;gap:6px;font-size:12px;margin:2px 0" title="Show on map">
-        <span style="flex:0 0 92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(z.near || `${fmt(z.x / 100)}, ${fmt(z.y / 100)} m`)}</span>
+        <span style="flex:0 0 92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(areaLabel(z))}">${esc(areaLabel(z))}</span>
         <span style="flex:1;display:flex;height:8px;background:rgba(255,255,255,.06);border-radius:3px;overflow:hidden">
           <span style="width:${(z.built / max) * 100}%;background:#4ade80"></span><span style="width:${(z.dismantled / max) * 100}%;background:#f87171"></span></span></div>`).join('')).join('');
     list.querySelectorAll('.act-zone').forEach(el => el.onclick = () => { view.cx = +el.dataset.x; view.cy = +el.dataset.y; view.scale = Math.max(view.scale, 0.004); draw(); });
@@ -1082,19 +1113,30 @@
     for (let i = 1; i < r.pts.length; i++) if (r.pts[i] && r.pts[i - 1]) d += Math.hypot(r.pts[i][0] - r.pts[i - 1][0], r.pts[i][1] - r.pts[i - 1][1]);
     return d;
   }
+  const PLAYER_TRAIL_FADE_MS = 20000;
   function drawRoute(g, id, cur, color) {
     const r = routes.get(g + ':' + id);
     if (r && r.pts.length) {
       ctx.save();
       ctx.lineJoin = ctx.lineCap = 'round';
-      const n = r.pts.length;
+      // Markers are drawn a little in the past (smoothing); drop trail points newer than
+      // that moment, or the trail runs ahead of the marker.
+      const rt = liveView?.rt?.[g];
+      const pts = rt ? r.pts.filter(p => !p || p[2] == null || p[2] <= rt) : r.pts;
+      const n = pts.length;
       let prev = null;
       for (let i = 0; i <= n; i++) {
-        const p = i < n ? r.pts[i] : (cur ? [cur.x, cur.y] : null);
+        const p = i < n ? pts[i] : (cur ? [cur.x, cur.y] : null);
         if (!p) { prev = null; continue; }
         const s = toScreen(p[0], p[1]);
         if (prev) {
           ctx.globalAlpha = 0.25 + 0.65 * (i / n);   // older = fainter
+          // Players: also fade with age, so standing still the trail shrinks into the marker.
+          if (g === 'players' && rt && i < n && p[2] != null) {
+            const age = Math.max(0, Math.min(1, (rt - p[2]) / PLAYER_TRAIL_FADE_MS));
+            if (age >= 1) { prev = s; continue; }
+            ctx.globalAlpha *= 1 - age;
+          }
           ctx.beginPath(); ctx.moveTo(prev[0], prev[1]); ctx.lineTo(s[0], s[1]);
           ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 5; ctx.stroke();
           ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.stroke();
@@ -1102,6 +1144,8 @@
         prev = s;
       }
       ctx.restore();
+      // keep redrawing while a player trail is still fading out
+      if (g === 'players' && rt && pts.some(p => p && p[2] != null && rt - p[2] < PLAYER_TRAIL_FADE_MS)) draw();
     }
     // Trains: the timetable as a faint loop through its stations.
     const stAt = n => n && (geo?.stations || []).find(x => x.name === n);
@@ -1159,6 +1203,7 @@
     const out = { moving: false };
     for (const g of GROUPS) {
       const rt = now - (streamLive() ? (hd ? 900 : 1700) : LIVE_DELAY[g]);
+      (out.rt ||= {})[g] = rt;   // the moment markers show: trails stop there too
       const list = snaps[g], last = list[list.length - 1];
       if (!last) { out[g] = []; continue; }
       let i = list.length - 1;
@@ -1273,6 +1318,7 @@
       if (ft) { view.cx = ft.x; view.cy = ft.y; }
     }
     if (layerOn.bottlenecks && geo) drawBottlenecks();
+    drawAreas();
     drawRecentBuilds();
     if (buildFlash.length) drawBuildFlash();
     if (live && trainPanelId) {
@@ -2032,7 +2078,7 @@
       if (b) {
         const m = Math.round((recentBuilds.now - b.t) / 60000);
         html = head(ic(b.cls), esc(b.name), `${b.built ? 'built' : 'dismantled'} by ${esc(b.player)}`) +
-          `<div class="tc-note">${m < 60 ? m + ' min' : Math.round(m / 60) + ' h'} ago${b.exact ? '' : ' · approximate spot (where they stood)'}</div>`;
+          `<div class="tc-note">${b.area ? esc(b.area) + ' · ' : ''}${m < 60 ? m + ' min' : Math.round(m / 60) + ' h'} ago${b.exact ? '' : ' · approximate spot (where they stood)'}</div>`;
       }
     }
     if (!html && geo && layerOn.buildings) {
@@ -2525,7 +2571,7 @@
         `<i style="display:block;height:${h(d.dismantled)}px;background:var(--red)"></i><i style="display:block;height:${h(d.built)}px;background:var(--green)"></i></div>`;
     }).join('') + '</div>';
     const rows = s.players.map(p => `<tr><td>${esc(p.name)}</td><td class="num">${pm(p.day)}</td><td class="num">${pm(p.week)}</td><td>${bars(p.days)}</td>` +
-      `<td>${p.areas.map(a => `<a href="#" data-x="${a.x}" data-y="${a.y}">${esc(a.near || `${fmt(a.x / 100)}, ${fmt(a.y / 100)} m`)}</a>`).join(', ')}</td>` +
+      `<td>${p.areas.map(a => `<a href="#" data-x="${a.x}" data-y="${a.y}">${esc(areaLabel(a))}</a>`).join(', ')}</td>` +
       `<td class="muted">${p.last ? ago(p.last) : '–'}</td></tr>`).join('');
     el.classList.remove('muted');
     el.innerHTML = `<table><thead><tr><th>Player</th><th class="num">24 h</th><th class="num">7 days</th><th>Per day</th><th>Busiest areas</th><th>Last build</th></tr></thead><tbody>${rows}</tbody></table>`;
@@ -2586,6 +2632,7 @@
   const startView = new URLSearchParams(location.search).get('view');
   loadStatus(); loadFrm().then(() => { loadStatic(); loadLive(); loadStations(); });
   if (!startView || startView === 'map') openStream();   // other start views open theirs in showView
+  if (layerOn.areas) loadAreas();
   resize();
   if (startView && startView !== 'map') showView(startView);
 })();
