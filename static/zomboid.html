@@ -1152,8 +1152,9 @@
         const cond = c == null ? null : Math.round(c * 100);
         const drivable = vehDrivable(v);
         const destroyed = isVehicleDestroyed(v);
+        const thumb = vehIconUrl(v);
         return `<div class="vehicle-card">
-          <div class="vehicle-type">${escHtml(vehName(v.type))} <span style="font-size:11px;color:var(--muted);">#${v.id}</span>
+          <div class="vehicle-type">${thumb ? `<img src="${thumb}" style="height:28px;vertical-align:middle;margin-right:8px;transform:rotate(90deg);${destroyed ? 'opacity:.6;' : ''}">` : ''}${escHtml(vehName(v.type))} <span style="font-size:11px;color:var(--muted);">#${v.id}</span>
             ${drivable ? '<span class="tag trait-pos" style="margin-left:6px;">drivable</span>' : ''}
             ${v.driver ? `<span class="online-badge" style="margin-left:6px;">🚗 ${escHtml(v.driver)}</span>` : ''}</div>
           <div style="font-size:11px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap;">
@@ -1450,6 +1451,7 @@
       });
       // Left click zooms in, right click zooms out, both around the clicked point.
       // Drags don't fire 'click', and marker clicks don't bubble to the map.
+      leafletMap.on('zoomend', () => redrawVehicles());
       leafletMap.on('click', e => leafletMap.setZoomAround(e.latlng, leafletMap.getZoom() + 1));
       leafletMap.on('contextmenu', e => {
         e.originalEvent?.preventDefault();
@@ -1568,10 +1570,85 @@
       return vals.length > 0 && vals.every(c => c === 0);
     }
 
+    // ── Vehicle icons: the game's mechanics-window art (tools/pz-veh/build_veh_icons.py),
+    // tinted per discovery tier on a canvas and cached as data URLs.
+    let VEH_ICONS = null, VEH_ICON_H = 22;
+    // Icon height by zoom: big up close, shrinking out to a plain dot-sized car.
+    const vehIconHeight = () => [32, 22, 14, 10][Math.max(0, TILE_ZOOM_MAX - (leafletMap?.getZoom() ?? TILE_ZOOM_MAX))] ?? 8;
+    const _vehImg = new Map(), _vehIconCache = new Map();
+    const VEH_PART_KEYS = { wheel_front_left: 'TireFrontLeft', wheel_front_right: 'TireFrontRight', wheel_rear_left: 'TireRearLeft',
+      wheel_rear_right: 'TireRearRight', window_windshield: 'Windshield', hood: 'Engine' };
+    (async () => {
+      for (const base of ['/static/pz-veh/', '/pz-veh/']) {
+        try {
+          const r = await fetch(base + 'families.json');
+          if (!r.ok) continue;
+          VEH_ICONS = { base, ...(await r.json()) };
+          const loads = [];
+          for (const fam of Object.keys(VEH_ICONS.families))
+            for (const part of ['body', 'lines', ...Object.keys(VEH_PART_KEYS)]) {
+              const img = new Image();
+              loads.push(new Promise(ok => { img.onload = () => { _vehImg.set(`${fam}_${part}`, img); ok(); }; img.onerror = ok; }));
+              img.src = `${base}${fam}_${part}.png`;
+            }
+          await Promise.all(loads);
+          vehicleMarkerMap.forEach(({ marker }) => marker.remove()); vehicleMarkerMap.clear();
+          redrawVehicles(); renderVehicles();
+          return;
+        } catch (_) {}
+      }
+    })();
+    function vehFamily(type) {
+      const t = String(type || '').replace(/^Base\./, '');
+      const sc = VEH_ICONS?.scripts || {};
+      const plain = t.replace(/(Burnt|Smashed)$/i, '');
+      if (sc[t]) return sc[t];
+      if (sc[plain]) return sc[plain];
+      const l = plain.toLowerCase();
+      if (/trailer/.test(l)) return /horse/.test(l) ? 'horsetrailer' : /livestock|cattle/.test(l) ? 'livestocktrailer' : 'utilitytrailer';
+      if (/van|ambulance|bus|stepvan/.test(l)) return 'van';
+      if (/pick ?up|truck|m35|bulldozer|tractor/.test(l)) return 'truck';
+      if (/offroad|cossack|jeep|humvee/.test(l)) return 'offroad';
+      if (/suv/.test(l)) return 'suv';
+      if (/wagon/.test(l)) return 'stationwagon';
+      if (/sport|240sx|falcon|race|luxury/.test(l)) return 'sportscar';
+      if (/small/.test(l)) return 'smallcar';
+      return '4door';
+    }
+    const VEH_RGB = { grey: '#94a3b8', wreck: '#4b5563', green: '#22c55e', amber: '#f59e0b', red: '#ef4444' };
+    const vehCondRgb = x => x > 0.6 ? VEH_RGB.green : x > 0.3 ? VEH_RGB.amber : VEH_RGB.red;
+    // Data URL for a vehicle's icon, or null until the art has loaded.
+    function vehIconUrl(v) {
+      const fam = vehFamily(v.type);
+      const body = _vehImg.get(`${fam}_body`);
+      if (!body) return null;
+      const wrecked = isVehicleDestroyed(v), known = vehKnown(v);
+      const tint = wrecked ? VEH_RGB.wreck : known && vehCondition(v) != null ? vehCondRgb(vehCondition(v)) : VEH_RGB.grey;
+      const parts = wrecked || v.disc === 'spotted' ? [] : Object.entries(VEH_PART_KEYS)
+        .filter(([p, k]) => (p !== 'hood' || known) && v.parts?.[k] != null).map(([p, k]) => [p, vehCondRgb(v.parts[k])]);
+      const key = `${fam}|${tint}|${parts.map(x => x.join(':')).join(',')}`;
+      let url = _vehIconCache.get(key);
+      if (url) return url;
+      const c = document.createElement('canvas'); c.width = body.width; c.height = body.height;
+      const g = c.getContext('2d');
+      const layer = (img, color, alpha = 1) => {
+        const t = document.createElement('canvas'); t.width = c.width; t.height = c.height;
+        const tg = t.getContext('2d'); tg.drawImage(img, 0, 0); tg.globalCompositeOperation = 'source-in';
+        tg.fillStyle = color; tg.fillRect(0, 0, t.width, t.height);
+        g.globalAlpha = alpha; g.drawImage(t, 0, 0); g.globalAlpha = 1;
+      };
+      layer(body, tint);
+      for (const [p, col] of parts) { const img = _vehImg.get(`${fam}_${p}`); if (img) layer(img, col, p.startsWith('wheel') ? 1 : 0.85); }
+      const lines = _vehImg.get(`${fam}_lines`); if (lines) g.drawImage(lines, 0, 0);
+      url = c.toDataURL();
+      _vehIconCache.set(key, url);
+      return url;
+    }
+
     function _vehicleMarkerKey(v) {
       const destroyed = isVehicleDestroyed(v);
       const engine = v.parts?.Engine ?? 0;
-      return `${v.disc || ''}:${destroyed ? 1 : 0}:${Math.round(engine * 10)}:${Math.round((v.fuel ?? -0.1) * 10)}:${v.x.toFixed(1)}:${v.y.toFixed(1)}`;
+      return `${VEH_ICON_H}:${_vehImg.size}:${JSON.stringify(v.parts || {})}:${v.disc || ''}:${destroyed ? 1 : 0}:${Math.round(engine * 10)}:${Math.round((v.fuel ?? -0.1) * 10)}:${v.x.toFixed(1)}:${v.y.toFixed(1)}`;
     }
 
     function redrawVehicles() {
@@ -1588,6 +1665,7 @@
 
       const vehicles = pzData.vehicles || [];
       const seen = new Set();
+      VEH_ICON_H = vehIconHeight();
 
       vehicles.forEach(v => {
         if (v.x == null || v.y == null) return;
@@ -1609,8 +1687,14 @@
 
         const engine = v.parts?.Engine ?? 0;
         const color = destroyed ? '#4b5563' : !vehKnown(v) ? '#94a3b8' : engine > 0.6 ? '#22c55e' : engine > 0.3 ? '#f59e0b' : '#ef4444';
+        const url = vehIconUrl(v);
+        const ih = VEH_ICON_H, iw = url ? Math.round(ih * (VEH_ICONS.families[vehFamily(v.type)]?.[0] || 30) / 64) : 7;
         const marker = L.marker(pzToLatLng(v.x, v.y), {
-          icon: L.divIcon({
+          icon: url ? L.divIcon({
+            className: '',
+            html: `<img src="${url}" style="width:${iw}px;height:${ih}px;opacity:${destroyed ? 0.6 : 1};filter:drop-shadow(0 0 1px #000);display:block">`,
+            iconSize: [iw, ih], iconAnchor: [iw / 2, ih / 2],
+          }) : L.divIcon({
             className: '',
             html: `<div style="width:7px;height:7px;background:${color};border:1px solid #000;border-radius:2px;opacity:${destroyed ? 0.5 : 0.85}"></div>`,
             iconSize: [7, 7], iconAnchor: [3, 3],
