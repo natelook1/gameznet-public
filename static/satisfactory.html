@@ -596,6 +596,7 @@
     { id: 'nodes',       label: 'Resource nodes', color: '#84cc16', on: false },
     { id: 'hubs',        label: 'Truck & drone stations', color: '#a78bfa', on: true },
     { id: 'activity',    label: 'Build activity',  color: '#4ade80', on: true },
+    { id: 'recentBuilds', label: 'Recent builds (24 h)', color: '#86efac', on: false },
     { id: 'bottlenecks', label: 'Bottlenecks',     color: '#f87171', on: false },
     { id: 'drones',      label: 'Drones',         color: '#f472b6', on: true },
     { id: 'vehicles',    label: 'Vehicles',       color: '#fb923c', on: true },
@@ -610,6 +611,7 @@
     $('layers').querySelectorAll('input').forEach(i => i.onchange = () => {
       layerOn[i.dataset.l] = i.checked;
       try { localStorage.setItem('sf-layers', JSON.stringify(layerOn)); } catch {}
+      if (i.dataset.l === 'recentBuilds' && i.checked) loadRecentBuilds(true);
       draw();
     });
   }
@@ -843,7 +845,9 @@
     for (const b of d.buildings || []) if (!had.has(b.id)) buildFlash.push({ at: now, add: true, x0: b.row[0], y0: b.row[1], x1: b.row[2], y1: b.row[3] });
     if (buildFlash.length > 400) buildFlash = buildFlash.slice(-400);
     if (buildFlash.length) draw();
-    if (layerOn.activity && (d.buildings?.length || d.removed?.length)) { clearTimeout(activityTimer); activityTimer = setTimeout(loadActivity, 3000); }
+    if ((layerOn.activity || layerOn.recentBuilds) && (d.buildings?.length || d.removed?.length)) {
+      clearTimeout(activityTimer); activityTimer = setTimeout(() => { loadActivity(); loadRecentBuilds(true); }, 3000);
+    }
     for (const k of ['belts', 'pipes', 'rails', 'cables']) for (const l of d[k] || []) drop.add(l.id);
     if (drop.size) st.buildings = st.buildings.filter(b => !drop.has(b[7]));
     for (const b of d.buildings || []) {
@@ -865,6 +869,29 @@
     if (d.nodes) st.nodes = d.nodes;
     clearTimeout(deltaTimer);
     deltaTimer = setTimeout(rebuildGeo, matchMedia('(pointer: coarse)').matches ? 8000 : 2500);
+  }
+
+  // ── Recent builds (mod v13 per-build log): a dot per piece built (green) or
+  // dismantled (red) in the last 24 h, newest brightest; hollow = position is where the
+  // player stood (foundations and other lightweight pieces have no exact spot). ──
+  let recentBuilds = null, recentBuildsAt = 0;
+  async function loadRecentBuilds(force) {
+    if (!layerOn.recentBuilds) return;
+    if (!force && Date.now() - recentBuildsAt < 30000) return;
+    recentBuildsAt = Date.now();
+    try { recentBuilds = await getJSON(`${API}/builds?hours=24`); draw(); } catch {}
+  }
+  function drawRecentBuilds() {
+    if (!layerOn.recentBuilds || !recentBuilds?.points.length) return;
+    const now = recentBuilds.now, span = recentBuilds.hours * 3600000;
+    for (const b of recentBuilds.points) {
+      const [x, y] = toScreen(b.x, b.y);
+      if (x < -6 || y < -6 || x > W + 6 || y > H + 6) continue;
+      const a = Math.max(0.25, 1 - (now - b.t) / span);
+      const col = b.built ? `rgba(134,239,172,${a})` : `rgba(248,113,113,${a})`;
+      ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2);
+      if (b.exact) { ctx.fillStyle = col; ctx.fill(); } else { ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.stroke(); }
+    }
   }
 
   // ── Build activity: 200 m zones, green = building, red = dismantling, fading with age ──
@@ -1246,6 +1273,7 @@
       if (ft) { view.cx = ft.x; view.cy = ft.y; }
     }
     if (layerOn.bottlenecks && geo) drawBottlenecks();
+    drawRecentBuilds();
     if (buildFlash.length) drawBuildFlash();
     if (live && trainPanelId) {
       const cur = (live[trainKind] || []).find(t => (t.id ?? t.name) === trainPanelId);
@@ -1999,6 +2027,14 @@
       const h = hubs.find(h => near(h, 10));
       if (h) html = hubCard(h);
     }
+    if (!html && layerOn.recentBuilds && recentBuilds) {
+      const b = recentBuilds.points.find(b => near(b, 5));
+      if (b) {
+        const m = Math.round((recentBuilds.now - b.t) / 60000);
+        html = head(ic(b.cls), esc(b.name), `${b.built ? 'built' : 'dismantled'} by ${esc(b.player)}`) +
+          `<div class="tc-note">${m < 60 ? m + ' min' : Math.round(m / 60) + ' h'} ago${b.exact ? '' : ' · approximate spot (where they stood)'}</div>`;
+      }
+    }
     if (!html && geo && layerOn.buildings) {
       const [wx, wy] = toWorld(sx, sy);
       // Point-in-rotated-rectangle, padded a few screen pixels (more for touch).
@@ -2494,6 +2530,13 @@
     el.classList.remove('muted');
     el.innerHTML = `<table><thead><tr><th>Player</th><th class="num">24 h</th><th class="num">7 days</th><th>Per day</th><th>Busiest areas</th><th>Last build</th></tr></thead><tbody>${rows}</tbody></table>`;
     el.querySelectorAll('a[data-x]').forEach(a => a.onclick = e => { e.preventDefault(); showView('map'); view.cx = +a.dataset.x; view.cy = +a.dataset.y; view.scale = 0.004; draw(); });
+    // What they built (per-build log, mod v13): top pieces per player, last 24 h.
+    try {
+      const b = await getJSON(`${API}/builds?hours=24`);
+      if (b.players.length) el.insertAdjacentHTML('beforeend', `<h4 style="margin:16px 0 6px">What they built, last 24 h</h4>` + b.players.map(p =>
+        `<div style="margin:4px 0"><b>${esc(p.name)}</b> <span class="muted">+${fmt(p.built)} / −${fmt(p.dismantled)}</span>: ` +
+        p.classes.map(c => `${esc(c.name)} <span class="muted">${c.built ? '+' + fmt(c.built) : ''}${c.dismantled ? ' −' + fmt(c.dismantled) : ''}</span>`).join(', ') + '</div>').join(''));
+    } catch {}
   }
 
   async function loadSaves() {
@@ -2518,7 +2561,7 @@
   const polling = () => !document.hidden && !authFailed && !idlePaused;
   setInterval(() => { if (polling() && activeView === 'map') loadLive(); }, 5000);  // fallback only while the stream is down
   setInterval(() => { if (polling() && activeView === 'map') loadStations(); }, 15000);
-  setInterval(() => { if (polling() && activeView === 'map') loadActivity(); }, 20000);
+  setInterval(() => { if (polling() && activeView === 'map') { loadActivity(); loadRecentBuilds(); } }, 20000);
   setInterval(() => { if (polling()) { loadStatus(); if (activeView !== 'map') refreshView(); } }, 30000);
   setInterval(() => { if (polling()) loadFrm(); }, 60000);
   setInterval(() => { if (polling() && activeView === 'map') loadStatic(); }, 10 * 60000);
