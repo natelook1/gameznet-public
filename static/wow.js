@@ -1503,7 +1503,7 @@ function WowForeverSkills({ characters, activeChar, addon }) {
                 ${groups[g].map(k => {
                   const max = k.max || 0, rank = k.rank || 0;
                   const pct = max ? Math.round(rank / max * 100) : 0;
-                  const capped = max > 1 && max < 300 && rank >= max && g !== 'Weapon Skills';
+                  const capped = max > 1 && max < 300 && rank >= max && g !== 'Weapon Skills' && !wowLevelScaled(k, c.level);
                   return html`
                     <div style="display:flex;align-items:center;gap:10px;padding:3px 0;">
                       <div style="width:140px;font-size:12px;">${k.name}</div>
@@ -1513,10 +1513,42 @@ function WowForeverSkills({ characters, activeChar, addon }) {
                     </div>`;
                 })}
               `)}
+              ${wowClassSkillCards(c)}
             </div>
           </div>`;
       })}
     </div></div>`;
+}
+
+// Forever skills whose cap is 5 x character level (weapon skills, Defense,
+// Lockpicking, Comprehension). They rise with use and the cap grows on level
+// up, so reaching the cap never means "visit a trainer".
+const WOW_LEVEL_SCALED_SKILLS = new Set([633, 3012]); // Lockpicking, Comprehension
+function wowLevelScaled(k, level) {
+  if (WOW_LEVEL_SCALED_SKILLS.has(k.skillID)) return true;
+  return !!level && k.max === level * 5 && k.max < 300;
+}
+
+// Class-specific Forever skills get a short explainer under the bars, only
+// when the character has the line. Tier thresholds are community data.
+const WOW_CLASS_SKILL_INFO = {
+  Comprehension: { tiers: [1, 15, 50, 175], text: 'Mage only. Comprehend Scroll deciphers scrolls that mobs drop (weapon imbues, familiars, spells). Skill rises with each decipher, capped at 5 x level. Study (Light Feather) has a 1 hour cooldown.' },
+  Lockpicking: { text: 'Rogue only. Rises by picking locks and lockboxes, capped at 5 x level. Higher rank opens higher-level boxes and doors.' },
+  Poisons: { text: 'Rogue only. Trained like a profession: learn poison recipes from the trainer and craft them from vendor reagents.' },
+};
+function wowClassSkillCards(c) {
+  const hits = (c.skills || []).filter(k => WOW_CLASS_SKILL_INFO[k.name]);
+  if (!hits.length) return '';
+  return hits.map(k => {
+    const info = WOW_CLASS_SKILL_INFO[k.name];
+    const next = info.tiers?.find(t => t > (k.rank || 0));
+    return html`
+      <div style="margin-top:10px;padding:8px 10px;border:1px solid var(--wow-border);border-radius:6px;font-size:11px;color:var(--wow-muted);">
+        <div style="color:var(--wow-gold);font-family:var(--wow-mono);font-size:10px;letter-spacing:1px;text-transform:uppercase;margin-bottom:4px;">${k.name}</div>
+        ${info.text}
+        ${info.tiers ? html`<div style="margin-top:4px;">${next ? `Next scroll tier at ${next} (${next - (k.rank || 0)} to go, community data).` : 'All known scroll tiers unlocked.'}</div>` : ''}
+      </div>`;
+  });
 }
 
 function WowProfessions({ characters, activeChar, charCacheRef, dataTick, addon }) {
