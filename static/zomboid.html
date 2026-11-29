@@ -580,7 +580,9 @@
       // modded (KI5 and friends) cars seen on the server
       AFOUCossack5: 'Cossack 4x4', '91nissan240sx': 'Nissan 240SX', '78amgeneralM35A2': 'M35A2 Army Truck',
       '73fordFalconXBGTlhd': 'Ford Falcon XB GT', '87fordF700box': 'Ford F-700 Box Truck', TrailerKI5cargoSmall: 'Cargo Trailer',
-      TrailerKI5utilitySmall: 'Utility Trailer', SuperBulldozer: 'Bulldozer' };
+      TrailerKI5utilitySmall: 'Utility Trailer', SuperBulldozer: 'Bulldozer',
+      '70dodgeTA': 'Dodge Challenger T/A', '91range': 'Range Rover', '73fordFalconXBGT': 'Ford Falcon XB GT',
+      VanRadio: 'Radio Van', Van_Glass: 'Glass Van', VanSeats: 'Passenger Van' };
     const vehName = t => {
       t = String(t || '').replace(/^Base\./, '');
       if (!t) return 'Vehicle';
@@ -2498,10 +2500,13 @@
         const cond = wrecked ? null : vehKnown(v) ? vehCondition(v)
           : v.disc === 'looked' ? (() => { const t = ['TireFrontLeft', 'TireFrontRight', 'TireRearLeft', 'TireRearRight']
               .map(k => v.parts?.[k]).filter(x => x != null); return t.length ? t.reduce((a, b) => a + b, 0) / t.length : null; })() : null;
+        // Soft car-shaped shadow on the ground (world units, turned with the car); it takes
+        // the condition colour once the car has been looked over.
         ctx.save();
-        ctx.setTransform(wx.x, wx.y, wy.x, wy.y, p0.x, p0.y);       // ground plane, world units
-        ctx.beginPath(); ctx.arc(0, 0, 2.1, 0, Math.PI * 2);
-        ctx.fillStyle = cond == null ? 'rgba(0,0,0,0.35)' : vehCondRgb(cond) + '73';
+        ctx.setTransform(wx.x, wx.y, wy.x, wy.y, p0.x, p0.y);
+        ctx.filter = `blur(${Math.max(1, tile * 0.25)}px)`;
+        ctx.beginPath(); ctx.ellipse(0, 0, 0.95, 2.2, vehHeading(v) * Math.PI / 180, 0, Math.PI * 2);
+        ctx.fillStyle = cond == null ? 'rgba(0,0,0,0.28)' : vehCondRgb(cond) + '66';
         ctx.fill();
         ctx.restore();
         ctx.save();
