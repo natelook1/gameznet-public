@@ -2688,7 +2688,6 @@
       // Vehicles
       const isDestroyed = v => isVehicleDestroyed(v);
       if (chk('map-show-vehicles') || chk('map-show-destroyed')) {
-        const vehLabels = [];
         (pzData.vehicles || []).filter(v => inBounds(v.x, v.y)).forEach(v => {
           const destroyed = isDestroyed(v);
           if (destroyed && !chk('map-show-destroyed')) return;
@@ -2697,13 +2696,8 @@
           const color  = destroyed ? '#6b7280' : !vehKnown(v) ? '#94a3b8' : engine > 0.6 ? '#60a5fa' : engine > 0.3 ? '#f59e0b' : '#ef4444';
           const lbl = vehTooltip(v);
           if (!drawVehicle3d(v, lbl) && !drawVehicle(v, destroyed ? 0.6 : 1, lbl)) drawDot(v.x, v.y, color, 5, destroyed ? 0.5 : 0.85, lbl);
-          if (!destroyed) vehLabels.push(v);
         });
-        // Labels after every car (so no car covers one), dropped below the car's footprint.
-        const p0 = vpToPx(0, 0, 0), p1 = vpToPx(1, 0, 0);
-        const tile = p0 && p1 ? Math.hypot(p1.x - p0.x, p1.y - p0.y) : 0;
-        const dy = tile >= 1.5 ? tile * 1.3 : 0;
-        vehLabels.forEach(v => drawLabel(v.x, v.y, 0, vehName(v.type), '#93c5fd', dy));
+        // No permanent names: vehicle info shows on hover only (2026-11-29, keeps the map clean).
       }
 
       // Campfires / drums

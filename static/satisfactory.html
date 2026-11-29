@@ -295,6 +295,10 @@
       <div class="section-title">Layers</div>
       <div id="layers"></div>
     </div>
+    <div id="activity-box" style="display:none">
+      <div class="section-title">Who is building where <span style="opacity:.6;font-weight:400">(15 min)</span></div>
+      <div id="activity-list" class="sidebar-stat"></div>
+    </div>
     <div>
       <div class="section-title">Server</div>
       <div class="sidebar-stat" id="side-status">Loading...</div>
@@ -580,6 +584,7 @@
     { id: 'buildings',   label: 'Buildings',      color: '#f59e0b', on: true },
     { id: 'nodes',       label: 'Resource nodes', color: '#84cc16', on: false },
     { id: 'hubs',        label: 'Truck & drone stations', color: '#a78bfa', on: true },
+    { id: 'activity',    label: 'Build activity',  color: '#4ade80', on: true },
     { id: 'drones',      label: 'Drones',         color: '#f472b6', on: true },
     { id: 'vehicles',    label: 'Vehicles',       color: '#fb923c', on: true },
     { id: 'trains',      label: 'Trains',         color: '#ef4444', on: true },
@@ -783,6 +788,69 @@
       staticRetryMs = Math.min(60000, staticRetryMs * 2);
     }
   }
+  // ── Build/dismantle deltas (server mod 0.11) ──
+  // Patch the loaded layers by id and rebuild once the burst settles (Path2D can't
+  // drop a shape, and a rebuild per belt would stutter while someone builds).
+  let deltaTimer = null;
+  function applyMapDelta(d) {
+    const st = lastStatic; if (!st || !st.beltsId) return;   // old cache without ids: the next full load has them
+    const drop = new Set([...(d.removed || []), ...(d.buildings || []).map(b => b.id)]);
+    for (const k of ['belts', 'pipes', 'rails', 'cables']) for (const l of d[k] || []) drop.add(l.id);
+    if (drop.size) st.buildings = st.buildings.filter(b => !drop.has(b[7]));
+    for (const b of d.buildings || []) {
+      let ci = st.classes.findIndex(c => c.c === b.cls);
+      if (ci < 0) { ci = st.classes.length; st.classes.push({ c: b.cls, name: b.name }); }
+      const r = b.row;   // [minX, minY, maxX, maxY, yaw, state, minZ, maxZ]
+      st.buildings.push([ci, r[0], r[1], r[2], r[3], r[4], r[5], b.id, r[6], r[7]]);
+    }
+    for (const k of ['belts', 'pipes', 'rails', 'cables']) {
+      const ids = st[k + 'Id'], zs = st[k + 'Z'];
+      if (!ids || ids.length !== st[k].length) continue;
+      if (drop.size && ids.some(id => drop.has(id))) {
+        const keep = ids.map(id => !drop.has(id));
+        st[k] = st[k].filter((_, i) => keep[i]); st[k + 'Id'] = ids.filter((_, i) => keep[i]);
+        if (zs) st[k + 'Z'] = zs.filter((_, i) => keep[i]);
+      }
+      for (const l of d[k] || []) { st[k].push(l.pts); st[k + 'Id'].push(l.id); if (st[k + 'Z']) st[k + 'Z'].push(l.z); }
+    }
+    if (d.nodes) st.nodes = d.nodes;
+    clearTimeout(deltaTimer);
+    deltaTimer = setTimeout(rebuildGeo, matchMedia('(pointer: coarse)').matches ? 8000 : 2500);
+  }
+
+  // ── Build activity: 200 m zones, green = building, red = dismantling, fading with age ──
+  let activity = null;
+  async function loadActivity() {
+    if (!layerOn.activity) { $('activity-box').style.display = 'none'; return; }
+    try { activity = await getJSON(`${API}/activity?minutes=15`); } catch { return; }
+    const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const box = $('activity-box'), list = $('activity-list');
+    box.style.display = '';
+    if (!activity.players.length) { list.textContent = 'Nobody has built anything in the last 15 minutes.'; draw(); return; }
+    const max = Math.max(...activity.players.flatMap(p => p.zones.map(z => z.built + z.dismantled)), 1);
+    list.innerHTML = activity.players.map(p => `<div style="margin:6px 0 2px;font-weight:600">${esc(p.name)} <span style="opacity:.65;font-weight:400">+${fmt(p.built)} / −${fmt(p.dismantled)}</span></div>` +
+      p.zones.map(z => `<div class="act-zone" data-x="${z.x}" data-y="${z.y}" style="cursor:pointer;display:flex;align-items:center;gap:6px;font-size:12px;margin:2px 0" title="Show on map">
+        <span style="flex:0 0 92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(z.near || `${fmt(z.x / 100)}, ${fmt(z.y / 100)} m`)}</span>
+        <span style="flex:1;display:flex;height:8px;background:rgba(255,255,255,.06);border-radius:3px;overflow:hidden">
+          <span style="width:${(z.built / max) * 100}%;background:#4ade80"></span><span style="width:${(z.dismantled / max) * 100}%;background:#f87171"></span></span></div>`).join('')).join('');
+    list.querySelectorAll('.act-zone').forEach(el => el.onclick = () => { view.cx = +el.dataset.x; view.cy = +el.dataset.y; view.scale = Math.max(view.scale, 0.004); draw(); });
+    draw();
+  }
+  function drawActivity() {
+    if (!layerOn.activity || !activity?.zones.length) return;
+    const now = activity.now, max = Math.max(...activity.zones.map(z => z.built + z.dismantled), 1);
+    for (const z of activity.zones) {
+      const [x0, y0] = toScreen(z.x - z.size / 2, z.y - z.size / 2), [x1, y1] = toScreen(z.x + z.size / 2, z.y + z.size / 2);
+      if (x1 < 0 || y1 < 0 || x0 > W || y0 > H) continue;
+      const fade = Math.max(0.15, 1 - (now - z.last) / (15 * 60000));   // newest minute strongest
+      const amt = Math.sqrt((z.built + z.dismantled) / max), red = z.dismantled > z.built;
+      const s = Math.max(x1 - x0, 6);
+      ctx.fillStyle = red ? `rgba(248,113,113,${0.45 * fade * (0.4 + 0.6 * amt)})` : `rgba(74,222,128,${0.45 * fade * (0.4 + 0.6 * amt)})`;
+      ctx.strokeStyle = red ? `rgba(248,113,113,${fade})` : `rgba(74,222,128,${fade})`; ctx.lineWidth = 1.5;
+      ctx.fillRect(x0, y0, s, s); ctx.strokeRect(x0, y0, s, s);
+    }
+  }
+
   // ── Live movers: smooth motion between 3 s polls ──
   // Each group keeps its last few FRM reads (timestamped by when the backend read
   // FRM). Markers are drawn LIVE_DELAY ms in the past, sliding between the two
@@ -843,6 +911,7 @@
     const qs = `q=${hd ? 'hd' : 'sd'}` + (GZN_TOKEN ? `&token=${encodeURIComponent(GZN_TOKEN)}` : '') + (SHARE ? `&share=${encodeURIComponent(SHARE)}` : '');
     es = new EventSource(`${API}/live/stream?${qs}`);
     es.addEventListener('frame', e => { lastFrameAt = Date.now(); try { ingest(JSON.parse(e.data)); } catch {} });
+    es.addEventListener('mapdelta', e => { try { applyMapDelta(JSON.parse(e.data)); } catch {} });
     es.addEventListener('offline', () => { lastFrameAt = 0; });
     es.onerror = () => { lastFrameAt = 0; };   // EventSource reconnects by itself
   }
@@ -1039,6 +1108,7 @@
     }
     // Screen-space markers from here on.
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawActivity();
     if (geo && layerOn.nodes) {
       const big = view.scale > 0.0035;   // icons once zoomed in enough to tell nodes apart
       for (const n of geo.nodes) {
@@ -2181,6 +2251,7 @@
   const polling = () => !document.hidden && !authFailed && !idlePaused;
   setInterval(() => { if (polling() && activeView === 'map') loadLive(); }, 5000);  // fallback only while the stream is down
   setInterval(() => { if (polling() && activeView === 'map') loadStations(); }, 15000);
+  setInterval(() => { if (polling() && activeView === 'map') loadActivity(); }, 20000);
   setInterval(() => { if (polling()) { loadStatus(); if (activeView !== 'map') refreshView(); } }, 30000);
   setInterval(() => { if (polling()) loadFrm(); }, 60000);
   setInterval(() => { if (polling() && activeView === 'map') loadStatic(); }, 10 * 60000);
