@@ -268,7 +268,7 @@
   import { h, render } from '/vendor/preact.mjs';
   import { useState, useEffect, useRef } from '/vendor/hooks.mjs';
   import htm from '/vendor/htm.mjs';
-  import { WowTab } from '/wow.js?v=1.16.3';
+  import { WowTab } from '/wow.js?v=1.16.4';
   const html = htm.bind(h);
 
   // Direct to the API host, not via the CF Pages worker (Workers quota).
@@ -1211,6 +1211,30 @@
       setSelectedUsers(newSet);
     }
 
+    // Plain links carry no X-Token, so private files 403'd. Fetch with the token, save as a blob.
+    async function downloadFile(e, file) {
+      e.preventDefault();
+      try {
+        const token = localStorage.getItem('gzn_token');
+        const r = await fetch(`${API}/api/files/${file.id}`, { headers: token ? { 'X-Token': token } : {} });
+        if (!r.ok) {
+          const err = await r.json().catch(() => ({}));
+          alert(err.error || `Download failed (${r.status})`);
+          return;
+        }
+        const url = URL.createObjectURL(await r.blob());
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = file.original_filename || file.filename || 'download';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      } catch (err) {
+        alert('Error: ' + err.message);
+      }
+    }
+
     async function deleteFile(fileId) {
       if (!confirm('Delete this file?')) return;
       try {
@@ -1323,7 +1347,7 @@
             ${['.bp', '.sbp', '.json'].some(ext => pendingFile?.name?.toLowerCase().endsWith(ext)) && html`
               <div class="setting-group">
                 <label class="setting-label">Blueprint Folder (optional)</label>
-                <input type="text" class="setting-input" placeholder="e.g. Nate" value=${blueprintFolder} onInput=${e => setBlueprintFolder(e.target.value)} />
+                <input type="text" class="setting-input" placeholder="defaults to the live save (GamezNET)" value=${blueprintFolder} onInput=${e => setBlueprintFolder(e.target.value)} />
               </div>
             `}
 
@@ -1418,7 +1442,7 @@
                       </div>
                     </div>
                     <div class="file-actions">
-                      <a href="${API}/api/files/${file.id}" class="file-action-btn download" title="Download">⬇</a>
+                      <a href="${API}/api/files/${file.id}" class="file-action-btn download" title="Download" onClick=${e => downloadFile(e, file)}>⬇</a>
                       ${canDelete(file) ? html`<button class="file-action-btn delete" onClick=${() => deleteFile(file.id)} title="Delete">✕</button>` : ''}
                     </div>
                   </div>
@@ -1488,7 +1512,7 @@
                         </div>
                       </div>
                       <div class="file-actions">
-                        <a href="${API}/api/files/${file.id}" class="file-action-btn download" title="Download">⬇</a>
+                        <a href="${API}/api/files/${file.id}" class="file-action-btn download" title="Download" onClick=${e => downloadFile(e, file)}>⬇</a>
                         ${canDelete(file) ? html`<button class="file-action-btn delete" onClick=${() => deleteFile(file.id)} title="Delete">✕</button>` : ''}
                       </div>
                     </div>

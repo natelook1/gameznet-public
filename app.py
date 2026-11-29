@@ -287,7 +287,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.16.3"
+VERSION = "1.16.4"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -2978,7 +2978,7 @@ def api_proxy(subpath):
         req = _ur.Request(url, data=body, headers=fwd_headers, method=request.method)
         # Slow backend routes: Satisfactory map layers (~8 s cold), the save
         # parser (map-data), backup downloads and the game API player query.
-        timeout = 120 if subpath == "satisfactory/map-data" else 60 if subpath.startswith("satisfactory/") else 10
+        timeout = 120 if subpath == "satisfactory/map-data" or subpath.startswith("files/") else 60 if subpath.startswith("satisfactory/") else 10
         with _ur.urlopen(req, timeout=timeout) as resp:
             out_headers = {"Content-Type": resp.headers.get("Content-Type", "application/json")}
             if resp.headers.get("Content-Disposition"):   # backup downloads keep their file name
