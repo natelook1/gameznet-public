@@ -256,6 +256,10 @@ def detect_game() -> tuple[str, int | None] | None:
 
                 # 2. Non-Steam launcher fallback (Battle.net, Wargaming, Riot, Epic)
                 match = NON_STEAM_PROCESSES.get(proc_name) or _NON_STEAM_LOWER.get(proc_name.lower())
+                # Forever ships the same Wow.exe as retail; only the install
+                # folder (World of Warcraft\_forever_\) tells them apart.
+                if match == 'World of Warcraft' and '\\_forever_\\' in exe_lower:
+                    match = 'World of Warcraft: Forever'
                 if match:
                     return (match, None)
             except (psutil.NoSuchProcess, psutil.AccessDenied):
@@ -283,7 +287,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.15.46"
+VERSION = "1.16.0"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):

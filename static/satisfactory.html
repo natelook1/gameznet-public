@@ -414,6 +414,7 @@
           <div class="card"><h3>Top products <span class="muted h3-sub">per minute</span></h3><div id="ov-top" class="muted">Loading...</div></div>
           <div class="card"><h3>Logistics</h3><div id="ov-logi" class="muted">Loading...</div></div>
         </div>
+        <div class="card"><h3>What's been happening <span class="muted h3-sub">last 24 h</span></h3><div id="ov-feed" class="muted">Loading...</div></div>
       </section>
 
       <section class="view" id="view-power">
@@ -2015,6 +2016,19 @@
       `</div><p class="muted" style="font-size:11px;margin-top:8px">Items delivered per minute, last hour. Details in <a href="#" id="ov-to-ship" style="color:var(--accent)">Shipping</a>.</p>`;
     $('ov-to-ship').onclick = e => { e.preventDefault(); showView('shipping'); };
     loadElevator(s);
+    loadFeed();
+  }
+  const FEED_ICON = { join: '👋', leave: '🚪', death: '💀', derail: '🚆', fuel: '⛽', stuck: '⏸️', fuse: '⚡', 'fuse-reset': '🔌', battery: '🔋', elevator: '🚀', milestone: '🏁' };
+  async function loadFeed() {
+    const el = $('ov-feed');
+    try {
+      const d = await getJSON(`${API}/feed?hours=24`);
+      el.classList.remove('muted');
+      if (!d.events.length) { el.innerHTML = '<span class="muted">Nothing yet. Joins, deaths, fuses, derailments, empty fuel tanks, milestones and the Space Elevator show up here.</span>'; return; }
+      const ago = ts => { const m = Math.round((Date.now() - ts) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${fmt(m / 60, m < 600 ? 1 : 0)} h ago`; };
+      el.innerHTML = d.events.slice(0, 40).map((e, i) => `<div class="mp-item"${e.x != null ? ` data-i="${i}" style="cursor:pointer" title="Show on map"` : ''}><span>${FEED_ICON[e.kind] || '•'} ${esc(e.text)}</span><span class="r muted">${ago(e.ts)}</span></div>`).join('');
+      el.querySelectorAll('[data-i]').forEach(r => r.onclick = () => { const e = d.events[+r.dataset.i]; showView('map'); view.cx = e.x; view.cy = e.y; view.scale = 0.004; draw(); });
+    } catch { el.textContent = 'Feed unavailable.'; }
   }
 
   async function loadElevator(s) {
