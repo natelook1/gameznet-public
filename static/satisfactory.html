@@ -894,9 +894,11 @@
         const t = live.t?.[g] ?? (live.now || Date.now());
         const list = snaps[g];
         if (list.length && t <= list[list.length - 1].t) continue;   // same cached read
-        list.push({ t, byId: new Map(live[g].map((o, i) => [o.id ?? `${o.name}#${i}`, o])) });
+        list.push({ t, byId: new Map(live[g].map((o, i) => [o.id ?? o.name ?? `#${i}`, o])) });
         if (list.length > 6) list.shift();
+        if (g !== 'trains') for (const o of live[g]) recordRoute(g, o.id ?? o.name, o, t);
       }
+      pruneRoutes();
       updateCounts(); draw();
     }
   }
@@ -941,6 +943,63 @@
     return b.cars.map((c, j) => { const p = a.cars[j]; return Math.hypot(c[0] - p[0], c[1] - p[1]) > SNAP_DIST ? c : [p[0] + (c[0] - p[0]) * k, p[1] + (c[1] - p[1]) * k, lerpAngle(p[2], c[2], k), c[3]]; });
   }
   const lerpAngle = (a, b, k) => { const d = ((b - a) % 360 + 540) % 360 - 180; return a + d * k; };
+  // ── Route trails for players / vehicles / drones (drawn for the unit in the panel) ──
+  // Points every ROUTE_STEP game units, newest last; a teleport/respawn starts a new segment.
+  const routes = new Map(), ROUTE_STEP = 500, ROUTE_MAX = 800, ROUTE_JUMP = 60000;
+  function recordRoute(g, id, o, t) {
+    if (id == null || o.x == null) return;
+    const k = g + ':' + id;
+    let r = routes.get(k);
+    if (!r) { r = { pts: [], seen: t }; routes.set(k, r); }
+    r.seen = t;
+    const last = r.pts[r.pts.length - 1];
+    if (last && Math.hypot(o.x - last[0], o.y - last[1]) < ROUTE_STEP) return;
+    if (last && Math.hypot(o.x - last[0], o.y - last[1]) > ROUTE_JUMP) r.pts.push(null);   // gap
+    r.pts.push([o.x, o.y, t]);
+    if (r.pts.length > ROUTE_MAX) r.pts.splice(0, r.pts.length - ROUTE_MAX);
+  }
+  function pruneRoutes() {
+    if (routes.size < 200) return;
+    const cut = Date.now() - 15 * 60000;
+    for (const [k, r] of routes) if (r.seen < cut) routes.delete(k);
+  }
+  function routeDistance(r) {
+    let d = 0;
+    for (let i = 1; i < r.pts.length; i++) if (r.pts[i] && r.pts[i - 1]) d += Math.hypot(r.pts[i][0] - r.pts[i - 1][0], r.pts[i][1] - r.pts[i - 1][1]);
+    return d;
+  }
+  function drawRoute(g, id, cur, color) {
+    const r = routes.get(g + ':' + id);
+    if (r && r.pts.length) {
+      ctx.save();
+      ctx.lineJoin = ctx.lineCap = 'round';
+      const n = r.pts.length;
+      let prev = null;
+      for (let i = 0; i <= n; i++) {
+        const p = i < n ? r.pts[i] : (cur ? [cur.x, cur.y] : null);
+        if (!p) { prev = null; continue; }
+        const s = toScreen(p[0], p[1]);
+        if (prev) {
+          ctx.globalAlpha = 0.25 + 0.65 * (i / n);   // older = fainter
+          ctx.beginPath(); ctx.moveTo(prev[0], prev[1]); ctx.lineTo(s[0], s[1]);
+          ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 5; ctx.stroke();
+          ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.stroke();
+        }
+        prev = s;
+      }
+      ctx.restore();
+    }
+    // Dashed line to where a truck/drone is heading, when the station is on the map.
+    const destName = cur && (cur.dest || null);
+    const dst = destName && hubs.find(h => h.name === destName);
+    if (dst && cur) {
+      const [ax, ay] = toScreen(cur.x, cur.y), [bx, by] = toScreen(dst.x, dst.y);
+      ctx.save(); ctx.setLineDash([6, 6]); ctx.lineWidth = 2; ctx.strokeStyle = color; ctx.globalAlpha = 0.8;
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      ctx.setLineDash([]); ctx.beginPath(); ctx.arc(bx, by, 12, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    }
+  }
+
   function liveFrame() {
     if (!live) return null;
     const now = Date.now() + (clockSkew || 0);
@@ -1033,8 +1092,12 @@
     liveView = liveFrame();
     const live = liveView;
     if (followTrain && trainPanelId && live) {
-      const ft = (live[trainKind] || []).find(t => t.id === trainPanelId);
+      const ft = (live[trainKind] || []).find(t => (t.id ?? t.name) === trainPanelId);
       if (ft) { view.cx = ft.x; view.cy = ft.y; }
+    }
+    if (live && trainPanelId && trainKind !== 'trains') {
+      const cur = (live[trainKind] || []).find(t => (t.id ?? t.name) === trainPanelId);
+      drawRoute(trainKind, trainPanelId, cur, { players: '#22c55e', vehicles: '#fb923c', drones: '#f472b6' }[trainKind]);
     }
     if (live) {
       if (focusMarks && Date.now() < focusMarks.until) {
@@ -1521,7 +1584,7 @@
   // ── Train panel (click a train) ──
   // Also used for vehicles and drones (trainKind = the live list the id belongs to).
   let trainPanelId = null, trainTimer = null, followTrain = false, trainKind = 'trains';
-  function findTrain(id) { return liveView?.[trainKind]?.find(t => t.id === id) || live?.[trainKind]?.find(t => t.id === id) || null; }
+  function findTrain(id) { const m = t => (t.id ?? t.name) === id; return liveView?.[trainKind]?.find(m) || live?.[trainKind]?.find(m) || null; }
   function openTrain(id, kind = 'trains') {
     closeMachine();
     trainPanelId = id; trainKind = kind; followTrain = false;
@@ -1534,9 +1597,21 @@
   function renderTrain() {
     const t = findTrain(trainPanelId);
     const el = $('mpanel');
-    const kindName = { trains: 'Train', vehicles: 'Vehicle', drones: 'Drone' }[trainKind];
-    if (!t) { el.innerHTML = `<div class="mp-head"><h3>${kindName}</h3><button class="mp-close" title="Close">✕</button></div><div class="muted">This train isn't reporting right now.</div>`; el.querySelector('.mp-close').onclick = closeTrain; return; }
+    const kindName = { trains: 'Train', vehicles: 'Vehicle', drones: 'Drone', players: 'Player' }[trainKind];
+    if (!t || (trainKind === 'players' && !t.online)) { el.innerHTML = `<div class="mp-head"><h3>${esc(trainKind === 'players' ? trainPanelId : kindName)}</h3><button class="mp-close" title="Close">✕</button></div><div class="muted">${trainKind === 'players' ? 'Not online right now.' : `This ${kindName.toLowerCase()} isn't reporting right now.`}</div>`; el.querySelector('.mp-close').onclick = closeTrain; return; }
     const followBtn = `<button id="tp-follow" style="margin-top:8px;font-size:11px;padding:4px 10px;border-radius:6px;border:1px solid ${followTrain ? 'var(--accent)' : 'var(--border)'};background:var(--surface2);color:var(--text);cursor:pointer">${followTrain ? 'Following ✓' : 'Follow on map'}</button>`;
+    const rt = trainKind !== 'trains' && routes.get(trainKind + ':' + trainPanelId);
+    const routeKv = rt && rt.pts.length > 1 ? `<span>Trail</span><span>${fmt(routeDistance(rt) / 100000, 2)} km over ${fmtDur(Math.max(0, (Date.now() + (clockSkew || 0) - rt.pts.find(Boolean)[2]) / 1000))}</span>` : '';
+    if (trainKind === 'players') {
+      el.innerHTML = `<div class="mp-head"><h3>${esc(t.name)}</h3>${t.dead ? '<span class="pill bad">dead</span>' : ''}<button class="mp-close" title="Close">✕</button></div><div class="mp-sec"><div class="mp-kv">` +
+        (t.hp != null ? `<span>Health</span><span>${fmt(t.hp)}</span>` : '') +
+        (t.z != null ? `<span>Height</span><span>${fmt(t.z / 100)} m</span>` : '') +
+        `<span>Position</span><span>${fmt(t.x / 100)} , ${fmt(t.y / 100)} m</span>` + routeKv +
+        `</div>${followBtn}</div><p class="muted" style="font-size:11px">The green line is where they've been since you opened the map.</p>`;
+      el.querySelector('.mp-close').onclick = closeTrain;
+      el.querySelector('#tp-follow').onclick = () => { followTrain = !followTrain; renderTrain(); draw(); };
+      return;
+    }
     if (trainKind !== 'trains') {
       const drone = trainKind === 'drones', z = t.z != null ? `<span>Height</span><span>${fmt(t.z / 100)} m</span>` : '';
       let h = `<div class="mp-head">${icon(drone ? 'BP_DroneTransport_C' : t.cls, 'mp-icon')}<h3>${esc(drone ? 'Drone' : t.name || 'Vehicle')}</h3><button class="mp-close" title="Close">✕</button></div><div class="mp-sec"><div class="mp-kv">` +
@@ -1547,7 +1622,7 @@
         (!drone && (t.stoppedSec || 0) >= 60 ? `<span>Stopped for</span><span${isStuck(t) ? ' style="color:#facc15;font-weight:600"' : ''}>${fmtDur(t.stoppedSec)}</span>` : '') +
         (t.mode ? `<span>State</span><span>${esc(t.mode)}</span>` : '') +
         (t.home ? `<span>Home</span><span>${esc(t.home)}</span>` : '') +
-        (t.dest ? `<span>Heading to</span><span>${esc(t.dest)}</span>` : '') + z +
+        (t.dest ? `<span>Heading to</span><span>${esc(t.dest)}</span>` : '') + z + routeKv +
         `</div>${followBtn}</div>`;
       if ((t.cargo || []).length) h += `<div class="mp-sec"><h4>Carrying</h4>${t.cargo.map(g => `<div class="mp-item"><span>${icon(g.cls)}${esc(g.name)}</span><span class="r">${fmt(g.amount)}</span></div>`).join('')}</div>`;
       el.innerHTML = h;
@@ -1758,7 +1833,7 @@
       const t = !p && !car && layerOn.trains && live.trains.find(t => near(t, 10));
       const v = !p && !t && layerOn.vehicles && live.vehicles.find(v => near(v, 8));
       const d = !p && !t && !v && layerOn.drones && live.drones.find(d => near(d, 8));
-      if (p) html = head('', esc(p.name), p.dead ? 'dead' : 'Player') + (p.hp != null ? bar(p.hp, p.hp > 50 ? 'var(--green)' : p.hp > 20 ? 'var(--accent)' : 'var(--red)') + `<div class="tc-note">health ${fmt(p.hp)}</div>` : '');
+      if (p) lastHit = { unit: p.name, kind: 'players' }, html = head('', esc(p.name), p.dead ? 'dead' : 'Player') + (p.hp != null ? bar(p.hp, p.hp > 50 ? 'var(--green)' : p.hp > 20 ? 'var(--accent)' : 'var(--red)') + `<div class="tc-note">health ${fmt(p.hp)}</div>` : '');
       else if (car) { html = carCard(car.train, car.car, car.idx); lastHit = { train: car.train.id }; }
       else if (t) { html = trainCard(t); lastHit = { train: t.id }; }
       else if (v) lastHit = { unit: v.id, kind: 'vehicles' }, html = head(ic(v.cls), esc(v.name), `${fmt(Math.abs(v.speed))} km/h${v.autopilot === true ? ' · autopilot' : ''}`) + (v.fuel === false ? '<div class="tc-note" style="color:var(--red);font-weight:600">out of fuel</div>'
@@ -2223,9 +2298,9 @@
   async function loadPlayers() {
     try {
       const lv = await getJSON(`${API}/map/live`);
-      const rows = lv.players.sort((a, b) => b.online - a.online).map(p => `<tr><td>${esc(p.name)}</td><td>${p.online ? '<span class="pill ok">online</span>' : '<span class="muted">offline</span>'}${p.dead ? ' <span class="pill bad">dead</span>' : ''}</td><td class="num">${fmt(p.hp)}</td><td><a href="#" data-x="${p.x}" data-y="${p.y}">show on map</a></td></tr>`).join('');
+      const rows = lv.players.sort((a, b) => b.online - a.online).map(p => `<tr><td>${esc(p.name)}</td><td>${p.online ? '<span class="pill ok">online</span>' : '<span class="muted">offline</span>'}${p.dead ? ' <span class="pill bad">dead</span>' : ''}</td><td class="num">${fmt(p.hp)}</td><td><a href="#" data-x="${p.x}" data-y="${p.y}" data-n="${esc(p.name)}" data-on="${p.online ? 1 : ''}">${p.online ? 'follow on map' : 'show on map'}</a></td></tr>`).join('');
       $('players-table').innerHTML = `<table><thead><tr><th>Name</th><th>Status</th><th class="num">Health</th><th>Last position</th></tr></thead><tbody>${rows}</tbody></table>`;
-      $('players-table').querySelectorAll('a[data-x]').forEach(a => a.onclick = e => { e.preventDefault(); showView('map'); view.cx = +a.dataset.x; view.cy = +a.dataset.y; view.scale = 0.004; draw(); });
+      $('players-table').querySelectorAll('a[data-x]').forEach(a => a.onclick = e => { e.preventDefault(); showView('map'); view.cx = +a.dataset.x; view.cy = +a.dataset.y; view.scale = 0.004; if (a.dataset.on) { openTrain(a.dataset.n, 'players'); followTrain = true; renderTrain(); } draw(); });
     } catch { $('players-table').textContent = 'Live data offline.'; }
   }
 
