@@ -612,13 +612,15 @@
       '73fordFalconXBGTlhd': 'Ford Falcon XB GT', '87fordF700box': 'Ford F-700 Box Truck', TrailerKI5cargoSmall: 'Cargo Trailer',
       TrailerKI5utilitySmall: 'Utility Trailer', SuperBulldozer: 'Bulldozer',
       '70dodgeTA': 'Dodge Challenger T/A', '91range': 'Range Rover', '73fordFalconXBGT': 'Ford Falcon XB GT',
-      VanRadio: 'Radio Van', Van_Glass: 'Glass Van', VanSeats: 'Passenger Van' };
+      VanRadio: 'Radio Van', Van_Glass: 'Glass Van', '70dodgeRT': 'Dodge Charger R/T', VanPlattAuto: 'Van (Platt Auto)', VanSeats: 'Passenger Van' };
     const vehName = t => {
       t = String(t || '').replace(/^Base\./, '');
       if (!t) return 'Vehicle';
       const [b, ...rest] = t.split('_');
       const split = s => s.replace(/([a-z])([A-Z0-9])/g, '$1 $2').replace(/([A-Z])([A-Z][a-z])/g, '$1 $2');
-      let n = VEH_NAMES[b] || split(/^[A-Z]\d+$/.test(b) ? b : b.replace(/\d+$/, '')).replace(/Pick Up/g, 'Pickup');
+      const smashed = /Smashed\w*$/.test(b), b0 = b.replace(/Smashed\w*$/, '');
+      const base = /^[A-Z]\d+$/.test(b0) ? b0 : b0.replace(/\d+$/, '');
+      let n = (VEH_NAMES[b0] || VEH_NAMES[base] || split(base).replace(/Pick Up/g, 'Pickup')) + (smashed ? ' (smashed)' : '');
       if (rest.length) n += ' (' + split(rest.join(' ')) + ')';
       return n;
     };
@@ -631,8 +633,11 @@
       if (typeof _mapMode !== 'undefined' && _mapMode === 'iso') { if (typeof isoRedrawMarkers === 'function') isoRedrawMarkers(); }
       else if (typeof redrawVehicles === 'function') redrawVehicles();
     }
+    // In the desktop app the page talks to the local app, which adds the player token
+    // (API_HOST is empty); on the web it needs its own token.
+    const vehFavAuth = () => !API_HOST || !!GZN_TOKEN;
     async function loadVehFavs() {
-      if (typeof GZN_TOKEN === 'undefined' || !GZN_TOKEN) return;   // a 401 here would stop live updates
+      if (!vehFavAuth()) return;   // a 401 here would stop live updates
       try {
         const r = await fetch(`${API_BASE}/api/pz/vehicles/favourites`);
         if (!r.ok) return;
@@ -643,7 +648,7 @@
     }
     window.toggleVehFav = async function(id) {
       const fav = !VEH_FAVS.has(id);
-      if (typeof GZN_TOKEN === 'undefined' || !GZN_TOKEN) { alert('Open this in the GamezNET app to save favourites.'); return; }
+      if (!vehFavAuth()) { alert('Sign in to GamezNET to save favourites.'); return; }
       try {
         const r = await fetch(`${API_BASE}/api/pz/vehicles/favourites`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, fav }) });
