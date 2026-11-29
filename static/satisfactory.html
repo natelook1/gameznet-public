@@ -1018,18 +1018,64 @@
     list.querySelectorAll('.act-zone').forEach(el => el.onclick = () => { view.cx = +el.dataset.x; view.cy = +el.dataset.y; view.scale = Math.max(view.scale, 0.004); draw(); });
     draw();
   }
+  // Build activity, last 15 min: the regions where building happened, tinted by net change
+  // (green = net built, red = net dismantled, amber = built and removed evenly) and fading
+  // with age, labelled "+built -dismantled". Falls back to 200 m squares without the region map.
+  const regionMasks = new Map();   // "name|rgb" -> canvas with that region filled
+  function regionMask(name, rgb) {
+    const key = name + '|' + rgb;
+    if (regionMasks.has(key)) return regionMasks.get(key);
+    const b = mapBiomes, idx = b.names.indexOf(name);
+    if (idx < 0) return null;
+    if (!b.bytes) b.bytes = Uint8Array.from(atob(b.data), c => c.charCodeAt(0));
+    const cv = document.createElement('canvas'); cv.width = b.w; cv.height = b.h;
+    const cx = cv.getContext('2d'), im = cx.createImageData(b.w, b.h);
+    for (let i = 0; i < b.bytes.length; i++) if (b.bytes[i] === idx) im.data.set([rgb[0], rgb[1], rgb[2], 255], i * 4);
+    cx.putImageData(im, 0, 0);
+    regionMasks.set(key, cv);
+    return cv;
+  }
   function drawActivity() {
     if (!layerOn.activity || !activity?.zones.length) return;
-    const now = activity.now, max = Math.max(...activity.zones.map(z => z.built + z.dismantled), 1);
+    const now = activity.now;
+    if (mapBiomes) {
+      const regions = new Map();
+      for (const z of activity.zones) {
+        if (!z.area) continue;
+        const r = regions.get(z.area) || regions.set(z.area, { built: 0, dismantled: 0, last: 0 }).get(z.area);
+        r.built += z.built; r.dismantled += z.dismantled; r.last = Math.max(r.last, z.last);
+      }
+      if (regions.size) {
+        const b = mapBiomes;
+        const [x0, y0] = toScreen(b.bounds.west, b.bounds.north), [x1, y1] = toScreen(b.bounds.east, b.bounds.south);
+        ctx.font = '600 13px -apple-system, Segoe UI, sans-serif'; ctx.textAlign = 'center';
+        for (const [name, r] of regions) {
+          const net = r.built - r.dismantled;
+          const rgb = net > 0 ? [74, 222, 128] : net < 0 ? [248, 113, 113] : [251, 191, 36];
+          const fade = Math.max(0.2, 1 - (now - r.last) / (15 * 60000));
+          const m = regionMask(name, rgb);
+          if (m) { ctx.save(); ctx.globalAlpha = 0.28 * fade; ctx.imageSmoothingEnabled = false; ctx.drawImage(m, x0, y0, x1 - x0, y1 - y0); ctx.restore(); }
+          const l = b.labels.find(l => l.name === name);
+          if (l) {
+            const [lx, ly] = toScreen(l.x, l.y), txt = `${name}  +${fmt(r.built)} \u2212${fmt(r.dismantled)}`;
+            ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.strokeText(txt, lx, ly + 16);
+            ctx.fillStyle = `rgb(${rgb.join(',')})`; ctx.fillText(txt, lx, ly + 16);
+          }
+        }
+        return;
+      }
+    }
+    const max = Math.max(...activity.zones.map(z => z.built + z.dismantled), 1);
     for (const z of activity.zones) {
       const [x0, y0] = toScreen(z.x - z.size / 2, z.y - z.size / 2), [x1, y1] = toScreen(z.x + z.size / 2, z.y + z.size / 2);
       if (x1 < 0 || y1 < 0 || x0 > W || y0 > H) continue;
-      const fade = Math.max(0.15, 1 - (now - z.last) / (15 * 60000));   // newest minute strongest
-      const amt = Math.sqrt((z.built + z.dismantled) / max), red = z.dismantled > z.built;
-      const s = Math.max(x1 - x0, 6);
-      ctx.fillStyle = red ? `rgba(248,113,113,${0.45 * fade * (0.4 + 0.6 * amt)})` : `rgba(74,222,128,${0.45 * fade * (0.4 + 0.6 * amt)})`;
-      ctx.strokeStyle = red ? `rgba(248,113,113,${fade})` : `rgba(74,222,128,${fade})`; ctx.lineWidth = 1.5;
-      ctx.fillRect(x0, y0, s, s); ctx.strokeRect(x0, y0, s, s);
+      const fade = Math.max(0.15, 1 - (now - z.last) / (15 * 60000));
+      const amt = Math.sqrt((z.built + z.dismantled) / max), net = z.built - z.dismantled;
+      const col = net > 0 ? '74,222,128' : net < 0 ? '248,113,113' : '251,191,36';
+      const sz = Math.max(x1 - x0, 6);
+      ctx.fillStyle = `rgba(${col},${0.45 * fade * (0.4 + 0.6 * amt)})`;
+      ctx.strokeStyle = `rgba(${col},${fade})`; ctx.lineWidth = 1.5;
+      ctx.fillRect(x0, y0, sz, sz); ctx.strokeRect(x0, y0, sz, sz);
     }
   }
 
@@ -1396,6 +1442,7 @@
       if (ft) { view.cx = ft.x; view.cy = ft.y; }
     }
     if (layerOn.bottlenecks && geo) drawBottlenecks();
+    drawActivity();
     drawAreas();
     drawRecentBuilds();
     if (buildFlash.length) drawBuildFlash();
@@ -1476,7 +1523,6 @@
     }
     // Screen-space markers from here on.
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawActivity();
     if (geo && layerOn.nodes) {
       const big = view.scale > 0.0035;   // icons once zoomed in enough to tell nodes apart
       for (const n of geo.nodes) {
@@ -2711,7 +2757,7 @@
   const startView = new URLSearchParams(location.search).get('view');
   loadStatus(); loadFrm().then(() => { loadStatic(); loadLive(); loadStations(); });
   if (!startView || startView === 'map') openStream();   // other start views open theirs in showView
-  if (layerOn.areas) loadAreas();
+  if (layerOn.areas || layerOn.activity) loadAreas();
   resize();
   if (startView && startView !== 'map') showView(startView);
 })();
