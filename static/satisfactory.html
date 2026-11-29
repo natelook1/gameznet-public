@@ -1205,7 +1205,7 @@
     r.pts.push([o.x, o.y, t]);
     if (r.pts.length > ROUTE_MAX) r.pts.splice(0, r.pts.length - ROUTE_MAX);
   }
-  // Older trail from the backend (24 h kept, 2 h shown) merged in front of what this page saw.
+  // Older trail from the backend (24 h kept, 2 h fetched; the selected trail draws PLAYER_TRAIL_SELECTED_MS) merged in front of what this page saw.
   function loadRouteHistory(g, id) {
     getJSON(`${API}/trail?kind=${g}&id=${encodeURIComponent(id)}&hours=${g === 'players' ? 2 : 6}`).then(r => {
       const k = g + ':' + id;
@@ -1953,13 +1953,17 @@
     if (!t || (trainKind === 'players' && !t.online)) { el.innerHTML = `<div class="mp-head"><h3>${esc(trainKind === 'players' ? trainPanelId : kindName)}</h3><button class="mp-close" title="Close">✕</button></div><div class="muted">${trainKind === 'players' ? 'Not online right now.' : `This ${kindName.toLowerCase()} isn't reporting right now.`}</div>`; el.querySelector('.mp-close').onclick = closeTrain; return; }
     const followBtn = `<button id="tp-follow" style="margin-top:8px;font-size:11px;padding:4px 10px;border-radius:6px;border:1px solid ${followTrain ? 'var(--accent)' : 'var(--border)'};background:var(--surface2);color:var(--text);cursor:pointer">${followTrain ? 'Following ✓' : 'Follow on map'}</button>`;
     const rt = routes.get(trainKind + ':' + trainPanelId);
-    const routeKv = rt && rt.pts.length > 1 ? `<span>Trail</span><span>${fmt(routeDistance(rt) / 100000, 2)} km over ${fmtDur(Math.max(0, (Date.now() + (clockSkew || 0) - rt.pts.find(Boolean)[2]) / 1000))}</span>` : '';
+    // Distance and time over the same window the map draws (PLAYER_TRAIL_SELECTED_MS).
+    const trailCut = Date.now() + (clockSkew || 0) - PLAYER_TRAIL_SELECTED_MS;
+    const rtWin = rt && { pts: rt.pts.filter(p => !p || p[2] >= trailCut) };
+    const rtFirst = rtWin && rtWin.pts.find(Boolean);
+    const routeKv = rtFirst && rtWin.pts.filter(Boolean).length > 1 ? `<span>Trail</span><span>${fmt(routeDistance(rtWin) / 100000, 2)} km over ${fmtDur(Math.max(0, (Date.now() + (clockSkew || 0) - rtFirst[2]) / 1000))}</span>` : '';
     if (trainKind === 'players') {
       el.innerHTML = `<div class="mp-head"><h3>${esc(t.name)}</h3>${t.dead ? '<span class="pill bad">dead</span>' : ''}<button class="mp-close" title="Close">✕</button></div><div class="mp-sec"><div class="mp-kv">` +
         (t.hp != null ? `<span>Health</span><span>${fmt(t.hp)}</span>` : '') +
         (t.z != null ? `<span>Height</span><span>${fmt(t.z / 100)} m</span>` : '') +
         `<span>Position</span><span>${fmt(t.x / 100)} , ${fmt(t.y / 100)} m</span>` + routeKv +
-        `</div>${followBtn}</div><p class="muted" style="font-size:11px">The green line is where they've been in the last 2 hours.</p>`;
+        `</div>${followBtn}</div><p class="muted" style="font-size:11px">The green line is where they've been in the last ${fmtDur(PLAYER_TRAIL_SELECTED_MS / 1000)}.</p>`;
       el.querySelector('.mp-close').onclick = closeTrain;
       el.querySelector('#tp-follow').onclick = () => { followTrain = !followTrain; renderTrain(); draw(); };
       return;
