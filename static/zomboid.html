@@ -1675,7 +1675,9 @@
     const VEH_RGB = { grey: '#94a3b8', wreck: '#4b5563', green: '#22c55e', amber: '#f59e0b', red: '#ef4444' };
     const vehCondRgb = x => x > 0.6 ? VEH_RGB.green : x > 0.3 ? VEH_RGB.amber : VEH_RGB.red;
     // Data URL for a vehicle's icon, or null until the art has loaded.
-    function vehIconUrl(v) {
+    // plain: solid silhouette, no panel lines or rim (for the iso map, where the
+    // outline art laid flat reads as loose panels).
+    function vehIconUrl(v, plain = false) {
       const fam = vehFamily(v.type);
       const body = _vehImg.get(`${fam}_body`);
       if (!body) return null;
@@ -1683,7 +1685,7 @@
       const tint = wrecked ? VEH_RGB.wreck : known && vehCondition(v) != null ? vehCondRgb(vehCondition(v)) : VEH_RGB.grey;
       const parts = wrecked || v.disc === 'spotted' ? [] : Object.entries(VEH_PART_KEYS)
         .filter(([p, k]) => (p !== 'hood' || known) && v.parts?.[k] != null).map(([p, k]) => [p, vehCondRgb(v.parts[k])]);
-      const key = `${fam}|${tint}|${parts.map(x => x.join(':')).join(',')}`;
+      const key = `${plain ? 'p' : ''}${fam}|${tint}|${parts.map(x => x.join(':')).join(',')}`;
       let url = _vehIconCache.get(key);
       if (url) return url;
       const c = document.createElement('canvas'); c.width = body.width; c.height = body.height;
@@ -1695,12 +1697,12 @@
         g.globalAlpha = alpha; g.drawImage(t, 0, 0); g.globalAlpha = 1;
       };
       // dark rim so pale cars still read on grey asphalt
-      for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2], [-1, -1], [1, 1], [-1, 1], [1, -1]]) {
+      for (const [dx, dy] of plain ? [] : [[-2, 0], [2, 0], [0, -2], [0, 2], [-1, -1], [1, 1], [-1, 1], [1, -1]]) {
         g.save(); g.translate(dx, dy); layer(body, '#0f172a', 0.9); g.restore();
       }
       layer(body, tint);
       for (const [p, col] of parts) { const img = _vehImg.get(`${fam}_${p}`); if (img) layer(img, col, p.startsWith('wheel') ? 1 : 0.85); }
-      const lines = _vehImg.get(`${fam}_lines`); if (lines) g.drawImage(lines, 0, 0);
+      const lines = plain ? null : _vehImg.get(`${fam}_lines`); if (lines) g.drawImage(lines, 0, 0);
       url = c.toDataURL();
       _vehIconCache.set(key, url);
       return url;
@@ -2511,8 +2513,10 @@
         ctx.restore();
         ctx.save();
         ctx.globalAlpha = wrecked ? 0.75 : v.disc === 'spotted' ? 0.85 : 1;
-        if (wrecked) ctx.filter = 'grayscale(0.6) brightness(0.45)';
-        else if (v.disc === 'spotted') ctx.filter = 'grayscale(0.7) brightness(0.92)';
+        // Renders come out mid-grey; lift them to the map tiles' bright, pastel exposure.
+        if (wrecked) ctx.filter = 'grayscale(0.6) brightness(0.7)';
+        else if (v.disc === 'spotted') ctx.filter = 'grayscale(0.6) brightness(1.35)';
+        else ctx.filter = 'brightness(1.3) saturate(1.1)';
         ctx.drawImage(sheet, idx * F, 0, F, F, p0.x - F * s / 2, p0.y - F * s / 2, F * s, F * s);
         ctx.restore();
         if (label) _isoCanvasHits.push({ x: p0.x, y: p0.y, r: Math.max(8, tile * 2), label, veh: v.id });
@@ -2520,7 +2524,7 @@
       }
 
       function drawVehicle(v, alpha, label) {
-        const url = vehIconUrl(v);
+        const url = vehIconUrl(v, true);
         const p0 = vpToPx(v.x, v.y, 0), px = vpToPx(v.x + 1, v.y, 0), py = vpToPx(v.x, v.y + 1, 0);
         if (!url || !p0 || !px || !py) return false;
         const wx = { x: px.x - p0.x, y: px.y - p0.y }, wy = { x: py.x - p0.x, y: py.y - p0.y };
