@@ -230,6 +230,31 @@ function WowGearStrip({ character, bnet }) {
   `;
 }
 
+// Display labels shared by every character row. Forever characters have a
+// surname where retail has a realm (stored in the realm slot, lowercase), and
+// Forever's spec lookup can return the class name, so these keep the name,
+// class and realm from being shown twice or as raw tokens ("Mage MAGE ky").
+function wowSurname(c) {
+  if (!c || c.flavor !== 'forever' || !c.realm || c.realm === 'nosurname') return '';
+  return String(c.realm).split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+}
+function wowFullName(c) {
+  const n = c?.display_name || c?.name || '';
+  const sur = wowSurname(c);
+  return sur ? `${n} ${sur}` : n;
+}
+const WOW_CLASS_NAMES = { DEATHKNIGHT: 'Death Knight', DEMONHUNTER: 'Demon Hunter' };
+function wowClassLine(c) {
+  const raw = String(c?.class || '');
+  const cls = WOW_CLASS_NAMES[raw.toUpperCase().replace(/\s/g, '')]
+    || raw.toLowerCase().replace(/(^|\s)\w/g, m => m.toUpperCase());
+  const spec = c?.spec && c.spec.toLowerCase() !== cls.toLowerCase() ? c.spec : '';
+  return [spec, cls].filter(Boolean).join(' ');
+}
+function wowRealmLabel(c) {
+  return c?.flavor === 'forever' ? '' : (c?.realm || '');
+}
+
 function WowCharIdent({ character }) {
   if (!character) return null;
   const col = classColor(character.class);
@@ -238,10 +263,9 @@ function WowCharIdent({ character }) {
     <div class="char-ident" style="--cc:${col};">
       ${icon ? html`<img class="char-ident-icon" src=${icon} alt="" loading="lazy"
                         onError=${e => { e.target.style.visibility = 'hidden'; }} />` : ''}
-      <span class="char-ident-name" style="color:${col};">${character.display_name || character.name}${character.flavor === 'forever' && character.realm && character.realm !== 'nosurname'
-        ? ' ' + character.realm.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : ''}</span>
-      <span class="char-ident-meta">${character.spec || ''} ${character.class || ''}</span>
-      ${character.flavor !== 'forever' ? html`<span class="char-ident-realm">${character.realm}</span>` : ''}
+      <span class="char-ident-name" style="color:${col};">${wowFullName(character)}</span>
+      <span class="char-ident-meta">${wowClassLine(character)}</span>
+      ${wowRealmLabel(character) ? html`<span class="char-ident-realm">${wowRealmLabel(character)}</span>` : ''}
       ${character.level ? html`<span class="char-ident-lvl">lv ${character.level}</span>` : ''}
     </div>
   `;
@@ -4200,9 +4224,9 @@ function WowCharDetail({ character, rio, onBack, onOpen }) {
         <div onClick=${onBack}
              style="font-family:var(--wow-mono);font-size:11px;color:var(--wow-accent);cursor:pointer;padding:4px 8px;
                     background:var(--wow-surface2);border-radius:3px;">‹ back</div>
-        <div style="font-family:var(--wow-display);font-size:15px;color:var(--wow-gold);">${c.name}</div>
+        <div style="font-family:var(--wow-display);font-size:15px;color:var(--wow-gold);">${wowFullName(c)}</div>
         <div style="font-family:var(--wow-mono);font-size:10px;color:var(--wow-muted);">
-          ${c.realm} · ${c.spec || ''} ${c.class || ''} · ${c.level || '?'}
+          ${[wowRealmLabel(c), wowClassLine(c), `level ${c.level || '?'}`].filter(Boolean).join(' · ')}
         </div>
       </div>
 
@@ -4630,11 +4654,9 @@ function WowHub({ addon, addonErr, onReload, charCacheRef, onOpen, roster = [] }
               <div class="hub-row-top">
                 ${classIcon(c.class) ? html`<img class="hub-icon" src=${classIcon(c.class)} alt="" loading="lazy"
                      onError=${e => { e.target.style.visibility = 'hidden'; }} />` : ''}
-                <span class="hub-name" style="color:${col};">${c.name}</span>
-                <span class="hub-spec">${c.spec || ''} ${c.class || ''}</span>
-                <span class="hub-realm">${c.flavor === 'forever'
-                  ? (c.realm && c.realm !== 'nosurname' ? c.realm.charAt(0).toUpperCase() + c.realm.slice(1) : '')
-                  : c.realm}</span>
+                <span class="hub-name" style="color:${col};">${wowFullName(c)}</span>
+                <span class="hub-spec">${wowClassLine(c)}</span>
+                ${wowRealmLabel(c) ? html`<span class="hub-realm">${wowRealmLabel(c)}</span>` : ''}
                 <span class="hub-lvl">${c.level || '?'}</span>
                 <span class="hub-gap"></span>
                 ${c.keystone?.level ? html`<span class="hub-tag key" title=${c.keystone.name || ''}>🗝 +${c.keystone.level}</span>` : ''}
@@ -4762,8 +4784,8 @@ function WowGroup({ addon, addonErr, onReload }) {
                 return html`
                   <div class="g-row g-row-unsynced">
                     <div class="g-row-top">
-                      <span class="g-name" style="color:var(--wow-muted);">${c.name}</span>
-                      <span class="g-spec">${c.realm}</span>
+                      <span class="g-name" style="color:var(--wow-muted);">${wowFullName(c)}</span>
+                      <span class="g-spec">${wowRealmLabel(c)}</span>
                       <span class="g-gap"></span>
                       <span class="g-tag" style="opacity:0.6;">addon not synced</span>
                     </div>
@@ -4780,8 +4802,8 @@ function WowGroup({ addon, addonErr, onReload }) {
                   <div class="g-row-top">
                     ${classIcon(c.class) ? html`<img class="g-icon" src=${classIcon(c.class)} alt=""
                          onError=${e => { e.target.style.visibility = 'hidden'; }} />` : ''}
-                    <span class="g-name" style="color:${classColor(c.class)};">${c.name}</span>
-                    <span class="g-spec">${c.spec || ''} ${c.class || ''}</span>
+                    <span class="g-name" style="color:${classColor(c.class)};">${wowFullName(c)}</span>
+                    <span class="g-spec">${wowClassLine(c)}</span>
                     <span class="g-gap"></span>
                     ${c.keystone?.level ? html`<span class="g-tag key">🗝 +${c.keystone.level}</span>` : ''}
                     ${locks ? html`<span class="g-tag lock">🔒 ${locks}</span>` : ''}
@@ -5316,7 +5338,7 @@ function WowCharBar({ characters, activeChar, subTab, onSelect, charCacheRef, da
     return html`
     <div class="char-chip ${c.globalIdx === activeChar ? 'active' : ''} ${isMain ? 'is-main' : 'is-alt'}"
          onClick=${() => onSelect(c.globalIdx)}
-         title="${c.display_name} · ${c.spec || ''} ${c.class || ''} · ${c.realm}${chipLastSeen ? ` · Last online ${chipLastSeen}` : ''}">
+         title="${[wowFullName(c), wowClassLine(c), wowRealmLabel(c)].filter(Boolean).join(' · ')}${chipLastSeen ? ` · Last online ${chipLastSeen}` : ''}">
       <img class="chip-avatar" src=${charAvatar(c, charCacheRef)} onError=${e => e.target.style.display='none'} />
       <div class="chip-dot offline"></div>
       ${c.display_name}
