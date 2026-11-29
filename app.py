@@ -287,7 +287,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.16.6"
+VERSION = "1.16.7"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -1400,7 +1400,41 @@ def api_wow_addon_install():
     result = wow_addon.install_addon(
         _wow_path_override(), force=bool(data.get("force")), log=log
     )
+    if result.get("ok"):
+        _set_addon_opt_out(False)
     return jsonify(result), (200 if result.get("ok") else 500)
+
+
+def _set_addon_opt_out(value):
+    """Remember that the player removed the addon, so launch doesn't reinstall it."""
+    try:
+        with open(CONFIG_FILE, "r") as f:
+            cfg = json.load(f)
+    except Exception:
+        cfg = {}
+    if bool(cfg.get("wow_addon_opt_out")) == value:
+        return
+    cfg["wow_addon_opt_out"] = value
+    _write_config(cfg)
+
+
+def _auto_install_wow_addon():
+    """Install or update the bundled addon on launch (so also after every app
+    update) wherever WoW is found, unless the player removed it from the panel.
+    install_addon() is a no-op when the installed copy is already current."""
+    try:
+        with open(CONFIG_FILE, "r") as f:
+            if json.load(f).get("wow_addon_opt_out"):
+                return
+    except Exception:
+        pass
+    try:
+        override = _wow_path_override()
+        if not wow_addon.addon_targets(override):
+            return  # no WoW install on this PC
+        wow_addon.install_addon(override, log=log)
+    except Exception as e:
+        log.warning("[WOW ADDON] auto-install failed: %s", e)
 
 
 @app.route("/api/wow/addon/uninstall", methods=["POST"])
@@ -1408,6 +1442,7 @@ def api_wow_addon_uninstall():
     """Remove the addon. Pass purge=true to also drop SavedVariables + cache."""
     data = request.get_json(silent=True) or {}
     result = wow_addon.uninstall_addon(_wow_path_override(), log=log)
+    _set_addon_opt_out(True)
     if data.get("purge"):
         result["purged"] = wow_addon.purge_saved_variables(_wow_path_override(), log=log)["removed"]
     return jsonify(result)
@@ -3533,6 +3568,9 @@ if __name__ == "__main__":
 
     # Start Heartbeat Thread
     threading.Thread(target=heartbeat_loop, daemon=True).start()
+
+    # Keep the addon installed and current (opt-out: remove it in the addon panel)
+    threading.Thread(target=_auto_install_wow_addon, daemon=True).start()
 
     # Watch WoW SavedVariables for GamezNET addon exports
     wow_addon.start_watcher(_backend_url, _player_token, log, _wow_path_override)
