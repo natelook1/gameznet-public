@@ -496,7 +496,14 @@
   const IDLE_MS = 10 * 60000;
   let lastInput = Date.now(), idlePaused = false;
   const isIdle = () => Date.now() - lastInput > IDLE_MS;   // 401: signed out / share revoked, so stop polling (it can't succeed)
+  // Power and production arrive on the live stream ('stats' event, every 5 s when they
+  // change); while that copy is fresh the tabs use it instead of fetching.
+  const streamStats = { power: null, production: null, at: 0 };
+  const streamStatFor = url => Date.now() - streamStats.at > 15000 ? null
+    : url === `${API}/power` ? streamStats.power : url === `${API}/production` ? streamStats.production : null;
   const getJSON = async url => {
+    const cached = streamStatFor(url);
+    if (cached) return cached;
     const h = {}; if (GZN_TOKEN) h['X-Token'] = GZN_TOKEN; if (SHARE) h['X-SF-Share'] = SHARE;
     const r = await fetch(url, { headers: h });
     if (r.status === 401) authFailed = true;
@@ -516,7 +523,8 @@
     $('content').classList.toggle('map-active', v === 'map');
     $('layers-box').style.display = v === 'map' ? '' : 'none';
     $('sidebar').classList.remove('open');
-    if (v === 'map') { resize(); openStream(); } else closeStream();
+    if (v === 'map') resize();
+    openStream();   // map frames on the map, stats-only on Overview/Power/Production, none elsewhere
     refreshView();
   }
 
@@ -795,9 +803,46 @@
   // Patch the loaded layers by id and rebuild once the burst settles (Path2D can't
   // drop a shape, and a rebuild per belt would stutter while someone builds).
   let deltaTimer = null;
+  // Live build display: buildings placed or dismantled since the page opened flash on
+  // the map (green pulse / fading red outline) for BUILD_FLASH_MS, drawn live on top
+  // of the cached static layer. The activity panel refreshes a few seconds after.
+  const BUILD_FLASH_MS = 8000;
+  let buildFlash = [], activityTimer = null;
+  function drawBuildFlash() {
+    const now = Date.now();
+    buildFlash = buildFlash.filter(f => now - f.at < BUILD_FLASH_MS);
+    if (!buildFlash.length) return;
+    const pulse = 0.5 + 0.5 * Math.sin(now / 180);
+    for (const f of buildFlash) {
+      const [x0, y0] = toScreen(f.x0, f.y0), [x1, y1] = toScreen(f.x1, f.y1);
+      if (x1 < -20 || y1 < -20 || x0 > W + 20 || y0 > H + 20) continue;
+      const fade = 1 - (now - f.at) / BUILD_FLASH_MS, pad = 3;
+      const w = Math.max(x1 - x0, 6), h = Math.max(y1 - y0, 6);
+      ctx.lineWidth = 2;
+      if (f.add) {
+        ctx.strokeStyle = `rgba(74,222,128,${fade})`;
+        ctx.fillStyle = `rgba(74,222,128,${0.25 * fade * pulse})`;
+        ctx.fillRect(x0 - pad, y0 - pad, w + pad * 2, h + pad * 2);
+        ctx.setLineDash([]);
+      } else {
+        ctx.strokeStyle = `rgba(248,113,113,${fade})`;
+        ctx.setLineDash([4, 3]);
+      }
+      ctx.strokeRect(x0 - pad, y0 - pad, w + pad * 2, h + pad * 2);
+      ctx.setLineDash([]);
+    }
+    draw();   // keep animating while anything is flashing
+  }
   function applyMapDelta(d) {
     const st = lastStatic; if (!st || !st.beltsId) return;   // old cache without ids: the next full load has them
     const drop = new Set([...(d.removed || []), ...(d.buildings || []).map(b => b.id)]);
+    // Flash what's new or gone (an update to an existing building, e.g. idle/running, doesn't).
+    const now = Date.now(), had = new Map(st.buildings.map(b => [b[7], b]));
+    for (const id of d.removed || []) { const b = had.get(id); if (b) buildFlash.push({ at: now, add: false, x0: b[1], y0: b[2], x1: b[3], y1: b[4] }); }
+    for (const b of d.buildings || []) if (!had.has(b.id)) buildFlash.push({ at: now, add: true, x0: b.row[0], y0: b.row[1], x1: b.row[2], y1: b.row[3] });
+    if (buildFlash.length > 400) buildFlash = buildFlash.slice(-400);
+    if (buildFlash.length) draw();
+    if (layerOn.activity && (d.buildings?.length || d.removed?.length)) { clearTimeout(activityTimer); activityTimer = setTimeout(loadActivity, 3000); }
     for (const k of ['belts', 'pipes', 'rails', 'cables']) for (const l of d[k] || []) drop.add(l.id);
     if (drop.size) st.buildings = st.buildings.filter(b => !drop.has(b[7]));
     for (const b of d.buildings || []) {
@@ -911,16 +956,34 @@
   let hd = IS_DESKTOP && (() => { try { return localStorage.getItem('sf-hd') === '1'; } catch { return false; } })();
   let es = null, lastFrameAt = 0;
   const streamLive = () => Date.now() - lastFrameAt < 4000;
+  const STATS_VIEWS = new Set(['overview', 'power', 'production']);
+  const streamMode = () => activeView === 'map' ? (hd ? 'hd' : 'sd') : STATS_VIEWS.has(activeView) ? 'stats' : null;
+  let esMode = null;
+  function onStats(d) {
+    if (d.power) streamStats.power = d.power;
+    if (d.production) streamStats.production = d.production;
+    streamStats.at = Date.now();
+    if (document.hidden || idlePaused) return;
+    if (activeView === 'power' && d.power) loadPower(true);
+    else if (activeView === 'production' && d.production) loadProduction();
+    // Overview keeps its 30 s refresh (it also loads status, live and stations); it reads
+    // power/production from the stream copy, so those cost nothing.
+  }
   function openStream() {
-    if (es || typeof EventSource === 'undefined') return;
-    const qs = `q=${hd ? 'hd' : 'sd'}` + (GZN_TOKEN ? `&token=${encodeURIComponent(GZN_TOKEN)}` : '') + (SHARE ? `&share=${encodeURIComponent(SHARE)}` : '');
+    const mode = streamMode();
+    if (es && esMode === mode) return;
+    if (es) closeStream();
+    if (!mode || typeof EventSource === 'undefined') return;
+    esMode = mode;
+    const qs = `q=${mode}` + (GZN_TOKEN ? `&token=${encodeURIComponent(GZN_TOKEN)}` : '') + (SHARE ? `&share=${encodeURIComponent(SHARE)}` : '');
     es = new EventSource(`${API}/live/stream?${qs}`);
     es.addEventListener('frame', e => { lastFrameAt = Date.now(); try { ingest(JSON.parse(e.data)); } catch {} });
     es.addEventListener('mapdelta', e => { try { applyMapDelta(JSON.parse(e.data)); } catch {} });
+    es.addEventListener('stats', e => { try { onStats(JSON.parse(e.data)); } catch {} });
     es.addEventListener('offline', () => { lastFrameAt = 0; });
     es.onerror = () => { lastFrameAt = 0; };   // EventSource reconnects by itself
   }
-  function closeStream() { if (es) { es.close(); es = null; } lastFrameAt = 0; }
+  function closeStream() { if (es) { es.close(); es = null; } esMode = null; lastFrameAt = 0; }
   function updateHdButton() {
     const b = $('map-hd'); if (!IS_DESKTOP) return;
     b.style.display = ''; b.textContent = hd ? 'HD' : 'SD';
@@ -931,7 +994,7 @@
     updateHdButton(); closeStream(); openStream();
   };
   updateHdButton();
-  document.addEventListener('visibilitychange', () => { if (document.hidden) closeStream(); else if (activeView === 'map' && !idlePaused) openStream(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) closeStream(); else if (!idlePaused) openStream(); });
   // Real car positions from our server mod (modCars, stamped modAt), smoothed
   // between its reports the same way as everything else.
   function modPosAt(list, id, rt) {
@@ -1182,6 +1245,7 @@
       if (ft) { view.cx = ft.x; view.cy = ft.y; }
     }
     if (layerOn.bottlenecks && geo) drawBottlenecks();
+    if (buildFlash.length) drawBuildFlash();
     if (live && trainPanelId) {
       const cur = (live[trainKind] || []).find(t => (t.id ?? t.name) === trainPanelId);
       drawRoute(trainKind, trainPanelId, cur, { players: '#22c55e', vehicles: '#fb923c', drones: '#f472b6', trains: '#ef4444' }[trainKind]);
@@ -2120,8 +2184,8 @@
   }
 
   // ── Power ──
-  async function loadPower() {
-    loadPowerHistory();
+  async function loadPower(fromStream) {
+    if (!fromStream) loadPowerHistory();
     try {
       const [p, st] = await Promise.all([getJSON(`${API}/power`), getStaticForStats().catch(() => null)]);
       renderAttention($('pw-attn'), attentionItems({ power: p }));
@@ -2446,14 +2510,14 @@
     lastInput = Date.now();
     if (!idlePaused) return;
     idlePaused = false; idlePill.style.display = 'none';
-    if (activeView === 'map') { openStream(); loadLive(); }
+    openStream(); if (activeView === 'map') loadLive();
     loadStatus(); refreshView();
   };
   for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, onInput, { passive: true });
 
   const startView = new URLSearchParams(location.search).get('view');
   loadStatus(); loadFrm().then(() => { loadStatic(); loadLive(); loadStations(); });
-  if (!startView || startView === 'map') openStream();
+  if (!startView || startView === 'map') openStream();   // other start views open theirs in showView
   resize();
   if (startView && startView !== 'map') showView(startView);
 })();
