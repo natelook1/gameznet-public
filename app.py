@@ -287,7 +287,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.16.16"
+VERSION = "1.16.17"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -2968,13 +2968,24 @@ def api_pz_stream():
     extra = "&".join(f"{_ur.quote(k)}={_ur.quote(v)}" for k, v in request.args.items() if k != "token")
     url = f"{_backend_url()}{request.path}?token={_ur.quote(tok)}" + (f"&{extra}" if extra else "")
     def _generate():
+        import zlib as _zlib
         try:
-            req = _ur.Request(url, headers={"User-Agent": "GamezNET", "Accept": "text/event-stream"})
+            # Ask for a gzipped stream (backend 2026-11-29+: ~10x less over the VPN; the
+            # Factory map was ~100 MB/h raw). Decompress here; the page gets plain SSE.
+            # A backend that ignores the header sends it plain, which passes through.
+            req = _ur.Request(url, headers={"User-Agent": "GamezNET", "Accept": "text/event-stream",
+                                            "Accept-Encoding": "gzip", "X-GZN-SSE-Gzip": "1"})
             with _ur.urlopen(req, timeout=60) as resp:
+                gz = "gzip" in (resp.headers.get("Content-Encoding") or "").lower()
+                dec = _zlib.decompressobj(16 + _zlib.MAX_WBITS) if gz else None
                 while True:
-                    chunk = (getattr(resp, "read1", None) or resp.read)(1024)
+                    chunk = (getattr(resp, "read1", None) or resp.read)(16384)
                     if not chunk:
                         break
+                    if dec:
+                        chunk = dec.decompress(chunk)
+                        if not chunk:
+                            continue
                     yield chunk
         except Exception as e:
             yield f"data: {json.dumps({'error': str(e)})}\n\n".encode()

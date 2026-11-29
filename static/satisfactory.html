@@ -543,7 +543,8 @@
   // Static layers are drawn once per view change into this offscreen canvas and
   // copied each frame, so animating markers doesn't redraw ~74k foundation tiles.
   const off = document.createElement('canvas'), offCtx = off.getContext('2d');
-  let offKey = '';
+  let offKey = '', offView = null, lastViewMove = 0;
+  const STATIC_SETTLE_MS = 150;
   const view = { cx: WX0 + WSIZE / 2, cy: WY0 + WSIZE / 2, scale: 0.001 };   // scale = CSS px per game unit
   let W = 0, H = 0, dpr = 1;
   // Terrain in three sizes: load the smallest that's sharp enough for the current zoom and
@@ -1140,15 +1141,39 @@
   function render() {
     drawQueued = false;
     if (!W) return;
-    const key = [view.cx, view.cy, view.scale, canvas.width, canvas.height, dpr, img.naturalWidth && img.complete, geo && geo.counts, geo && geo.built, cutZ, iconsReady,
+    // The static layer (terrain + the whole factory's geometry) is cached in `off`.
+    // While panning/zooming, redrawing it every frame was the lag: instead the cached
+    // bitmap is moved/scaled to the new view, and it's redrawn properly once the view
+    // has been still for STATIC_SETTLE_MS.
+    const viewKey = [view.cx, view.cy, view.scale].join('|');
+    const restKey = [canvas.width, canvas.height, dpr, img.naturalWidth && img.complete, geo && geo.counts, geo && geo.built, cutZ, iconsReady,
       ...['image', 'foundations', 'cables', 'pipes', 'belts', 'rails', 'buildings', 'nodes'].map(l => layerOn[l])].join('|');
-    if (key !== offKey || geo !== render.geo) {
-      offKey = key; render.geo = geo;
+    if (viewKey !== render.prevViewKey) { render.prevViewKey = viewKey; lastViewMove = Date.now(); }
+    const full = restKey !== offKey || geo !== render.geo || !offView;
+    // Redraw anyway when the cached bitmap would be too far off (big zoom, or panned a
+    // third of the screen, e.g. following a train) to look right.
+    const stale = offView && viewKey !== offView.key && (view.scale / offView.scale > 1.6 || view.scale / offView.scale < 0.6
+      || Math.abs(offView.cx - view.cx) * view.scale > W / 3 || Math.abs(offView.cy - view.cy) * view.scale > H / 3);
+    if (full || stale || (viewKey !== offView.key && Date.now() - lastViewMove >= STATIC_SETTLE_MS)) {
+      offKey = restKey; render.geo = geo;
       if (off.width !== canvas.width || off.height !== canvas.height) { off.width = canvas.width; off.height = canvas.height; }
       ctx = offCtx; drawStatic(); ctx = mainCtx;
+      offView = { key: viewKey, cx: view.cx, cy: view.cy, scale: view.scale };
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(off, 0, 0);
+    if (viewKey === offView.key) ctx.drawImage(off, 0, 0);
+    else {
+      // screen = r * cachedScreen + (W/2)(1 - r) + (cx0 - cx) * scale, per axis, in device px
+      clearTimeout(render.settle);
+      render.settle = setTimeout(draw, STATIC_SETTLE_MS + 10);
+      const r = view.scale / offView.scale;
+      const tx = (W / 2 * (1 - r) + (offView.cx - view.cx) * view.scale) * dpr;
+      const ty = (H / 2 * (1 - r) + (offView.cy - view.cy) * view.scale) * dpr;
+      ctx.fillStyle = '#0b1016'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.setTransform(r, 0, 0, r, tx, ty);
+      ctx.drawImage(off, 0, 0);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+    }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     liveView = liveFrame();
     const live = liveView;
