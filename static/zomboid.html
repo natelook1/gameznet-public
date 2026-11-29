@@ -576,7 +576,11 @@
       PickUpVan: 'Pickup Van', PickUpTruckLights: 'Police Pickup', PickUpVanLights: 'Police Van', PickUpVanLightsFire: 'Fire Van',
       CarLights: 'Sheriff Car', CarLightsPolice: 'Police Car', VanAmbulance: 'Ambulance', VanSeats: 'Passenger Van',
       Van: 'Van', VanSpecial: 'Van', StepVan: 'Step Van', Trailer: 'Trailer', TrailerCover: 'Covered Trailer',
-      TrailerAdvert: 'Advert Trailer', TrailerHome: 'Camper Trailer' };
+      TrailerAdvert: 'Advert Trailer', TrailerHome: 'Camper Trailer',
+      // modded (KI5 and friends) cars seen on the server
+      AFOUCossack5: 'Cossack 4x4', '91nissan240sx': 'Nissan 240SX', '78amgeneralM35A2': 'M35A2 Army Truck',
+      '73fordFalconXBGTlhd': 'Ford Falcon XB GT', '87fordF700box': 'Ford F-700 Box Truck', TrailerKI5cargoSmall: 'Cargo Trailer',
+      TrailerKI5utilitySmall: 'Utility Trailer', SuperBulldozer: 'Bulldozer' };
     const vehName = t => {
       t = String(t || '').replace(/^Base\./, '');
       if (!t) return 'Vehicle';
@@ -1640,6 +1644,10 @@
         tg.fillStyle = color; tg.fillRect(0, 0, t.width, t.height);
         g.globalAlpha = alpha; g.drawImage(t, 0, 0); g.globalAlpha = 1;
       };
+      // dark rim so pale cars still read on grey asphalt
+      for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2], [-1, -1], [1, 1], [-1, 1], [1, -1]]) {
+        g.save(); g.translate(dx, dy); layer(body, '#0f172a', 0.9); g.restore();
+      }
       layer(body, tint);
       for (const [p, col] of parts) { const img = _vehImg.get(`${fam}_${p}`); if (img) layer(img, col, p.startsWith('wheel') ? 1 : 0.85); }
       const lines = _vehImg.get(`${fam}_lines`); if (lines) g.drawImage(lines, 0, 0);
@@ -2444,6 +2452,7 @@
         ctx.globalAlpha = alpha ?? 1;
         ctx.setTransform(ex.x * a, ex.y * a, ey.x * b, ey.y * b,
           p0.x - (ex.x * W + ey.x * L) / 2, p0.y - (ex.y * W + ey.y * L) / 2);
+        ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 2;
         ctx.drawImage(img, 0, 0);
         ctx.restore();
         if (label) _isoCanvasHits.push({ x: p0.x, y: p0.y, r: Math.max(8, Math.hypot(ey.x, ey.y) * 2.5), label });
