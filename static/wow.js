@@ -4406,12 +4406,22 @@ function WowGearHints({ chars }) {
 // ─── Quest log ──────────────────────────────────────────────────────────────
 // Difficulty colors follow the game: red 5+ levels above you, orange 3-4,
 // yellow within 2, green down to greenRange below, grey past that (little XP).
+// Highest quest level that is grey (trivial) at a player level. Forever has
+// no GetQuestGreenRange, so this is the vanilla rule: nothing grey to 5,
+// then level - 5 - floor(level/10) to 39, level - 1 - floor(level/5) to 59.
+function questGreyAt(lvl, green) {
+  if (green) return lvl - green - 1;
+  if (lvl <= 5) return 0;
+  if (lvl <= 39) return lvl - 5 - Math.floor(lvl / 10);
+  if (lvl <= 59) return lvl - 1 - Math.floor(lvl / 5);
+  return lvl - 9;
+}
 function questColor(qLvl, lvl, green) {
-  const d = (qLvl || lvl) - lvl;
+  const q = qLvl || lvl, d = q - lvl;
   if (d >= 5) return '#ff2020';
   if (d >= 3) return '#ff8040';
   if (d >= -2) return '#ffff00';
-  if (d >= -(green || 5)) return '#40c040';
+  if (q > questGreyAt(lvl, green)) return '#40c040';
   return '#808080';
 }
 function WowQuestLog({ chars }) {
@@ -4420,12 +4430,13 @@ function WowQuestLog({ chars }) {
   const [open, setOpen] = useState(null);
   if (!pool.length) return null;
   const c = pool.find(x => x.char_key === who) || pool.find(x => x.mine) || pool[0];
-  const ql = c.questLog, lvl = ql.level || c.level || 1, green = ql.greenRange || 5;
+  const ql = c.questLog, lvl = ql.level || c.level || 1, green = ql.greenRange || null;
   const quests = ql.quests;
   const ready = quests.filter(q => q.complete);
-  const grey = quests.filter(q => (q.level || lvl) < lvl - green);
-  // These turn grey at the next level-up: exactly at the bottom of the green band.
-  const greySoon = quests.filter(q => !q.complete && (q.level || lvl) === lvl - green);
+  const greyNow = questGreyAt(lvl, green), greyNext = questGreyAt(lvl + 1, green);
+  const grey = quests.filter(q => (q.level || lvl) <= greyNow);
+  // Not grey yet, but will be once the character dings.
+  const greySoon = quests.filter(q => !q.complete && (q.level || lvl) > greyNow && (q.level || lvl) <= greyNext);
   const totalXp = quests.reduce((n, q) => n + (q.xp || 0), 0);
   const zones = {};
   for (const q of quests) (zones[q.zone || 'Other'] ||= []).push(q);
