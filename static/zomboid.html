@@ -1615,7 +1615,12 @@
     })();
     // Facing in degrees clockwise from north (map up / world -y); unknown = north.
     const VEH_DIR_DEG = { N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 225, W: 270, NW: 315 };
-    const vehHeading = v => VEH_DIR_DEG[v.dir] ?? 0;
+    // getAngleY() is asin of the sideways component (-90..90): N and S both read 0, so the
+    // compass dir picks the half. Measured live 2026-11-29: E = 90, W = -90, NE = 34, SE = 53.
+    const vehHeading = v => {
+      if (typeof v.angle !== 'number' || !v.dir) return VEH_DIR_DEG[v.dir] ?? 0;
+      return ((v.dir.includes('S') ? 180 - v.angle : v.angle) + 360) % 360;
+    };
     // Map click on a car: open the Vehicles tab with that car's card highlighted.
     window.showVehicleCard = function(id) {
       const set = (sel, val) => { const el = document.getElementById(sel); if (el) el[el.type === 'checkbox' ? 'checked' : 'value'] = val; };
@@ -1702,7 +1707,7 @@
     function _vehicleMarkerKey(v) {
       const destroyed = isVehicleDestroyed(v);
       const engine = v.parts?.Engine ?? 0;
-      return `${v.dir || ''}:${VEH_ICON_H}:${_vehImg.size}:${JSON.stringify(v.parts || {})}:${v.disc || ''}:${destroyed ? 1 : 0}:${Math.round(engine * 10)}:${Math.round((v.fuel ?? -0.1) * 10)}:${v.x.toFixed(1)}:${v.y.toFixed(1)}`;
+      return `${Math.round(vehHeading(v))}:${VEH_ICON_H}:${_vehImg.size}:${JSON.stringify(v.parts || {})}:${v.disc || ''}:${destroyed ? 1 : 0}:${Math.round(engine * 10)}:${Math.round((v.fuel ?? -0.1) * 10)}:${v.x.toFixed(1)}:${v.y.toFixed(1)}`;
     }
 
     function redrawVehicles() {
@@ -2486,7 +2491,7 @@
         const wx = { x: px.x - p0.x, y: px.y - p0.y }, wy = { x: py.x - p0.x, y: py.y - p0.y };
         const tile = Math.hypot(wx.x, wx.y);
         if (tile < 1.5) return false;
-        const F = VEH_3D.frame, idx = Math.max(0, (VEH_3D.dirs || []).indexOf(v.dir || 'N'));
+        const F = VEH_3D.frame, idx = Math.round(vehHeading(v) / 45) % 8;   // sheet order N NE E ... NW
         // one game unit along the ground x axis is pxPerUnit * 0.7906 px in the render (2:1 dimetric)
         const s = tile * VEH_TILES_PER_UNIT / (VEH_3D.pxPerUnit * 0.7906);
         const wrecked = isVehicleDestroyed(v);
@@ -2536,9 +2541,10 @@
       }
 
       const labelBoxes = [];
-      function drawLabel(sx, sy, layer, text, color) {
-        const pt = vpToPx(sx, sy, layer || 0);
-        if (!pt) return;
+      function drawLabel(sx, sy, layer, text, color, dy = 0) {
+        const p = vpToPx(sx, sy, layer || 0);
+        if (!p) return;
+        const pt = { x: p.x, y: p.y + dy };
         ctx.font = '9px monospace';
         ctx.textAlign = 'center';
         const tw = ctx.measureText(text).width + 6;
@@ -2554,6 +2560,7 @@
       // Vehicles
       const isDestroyed = v => isVehicleDestroyed(v);
       if (chk('map-show-vehicles') || chk('map-show-destroyed')) {
+        const vehLabels = [];
         (pzData.vehicles || []).filter(v => inBounds(v.x, v.y)).forEach(v => {
           const destroyed = isDestroyed(v);
           if (destroyed && !chk('map-show-destroyed')) return;
@@ -2562,8 +2569,13 @@
           const color  = destroyed ? '#6b7280' : !vehKnown(v) ? '#94a3b8' : engine > 0.6 ? '#60a5fa' : engine > 0.3 ? '#f59e0b' : '#ef4444';
           const lbl = vehTooltip(v);
           if (!drawVehicle3d(v, lbl) && !drawVehicle(v, destroyed ? 0.6 : 1, lbl)) drawDot(v.x, v.y, color, 5, destroyed ? 0.5 : 0.85, lbl);
-          if (!destroyed) drawLabel(v.x, v.y, 0, vehName(v.type), '#93c5fd');
+          if (!destroyed) vehLabels.push(v);
         });
+        // Labels after every car (so no car covers one), dropped below the car's footprint.
+        const p0 = vpToPx(0, 0, 0), p1 = vpToPx(1, 0, 0);
+        const tile = p0 && p1 ? Math.hypot(p1.x - p0.x, p1.y - p0.y) : 0;
+        const dy = tile >= 1.5 ? tile * 1.3 : 0;
+        vehLabels.forEach(v => drawLabel(v.x, v.y, 0, vehName(v.type), '#93c5fd', dy));
       }
 
       // Campfires / drums
