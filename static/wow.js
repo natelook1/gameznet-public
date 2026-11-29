@@ -622,6 +622,9 @@ function injectWowAssets() {
     .wow-wrap .reset-divider { color: var(--wow-border2); }
     .wow-wrap .wow-token-chip { display: inline-flex; align-items: center; gap: 6px; cursor: help; }
     .wow-wrap .wow-roster-count { display: inline-flex; align-items: center; gap: 6px; }
+    .wow-wrap .hub-cards { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 12px; }
+    .wow-wrap .hub-cards > .wow-card { margin: 0 !important; }
+    @media (min-width: 1000px) { .wow-wrap .hub-cards { grid-template-columns: 1fr 1fr; align-items: start; } }
     .wow-wrap .wow-game-switch { display: inline-flex; border: 1px solid var(--wow-border2); border-radius: 6px; overflow: hidden; }
     .wow-wrap .wow-game-switch button { background: transparent; border: 0; color: var(--wow-muted); font-family: var(--wow-mono); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; padding: 3px 10px 3px 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
     .wow-wrap .wow-game-switch button img { width: 18px; height: 18px; opacity: .55; filter: grayscale(.6); transition: opacity .15s, filter .15s; }
@@ -4489,7 +4492,7 @@ function WowQuestLog({ chars }) {
   for (const q of quests) (zones[q.zone || 'Other'] ||= []).push(q);
   const chip = (t, col) => html`<span style="font-family:var(--wow-mono);font-size:10px;padding:2px 6px;border:1px solid ${col};color:${col};border-radius:3px;">${t}</span>`;
   return html`
-    <div class="wow-card" style="margin:0 0 12px;">
+    <div class="wow-card" style="margin:12px 0;">
       <div class="card-header" style="gap:8px;flex-wrap:wrap;">
         <div class="card-title"><div class="dot dot-gold"></div>Quest Log · ${c.name} (${quests.length})</div>
         ${pool.length > 1 && html`<select style="margin-left:auto;background:var(--wow-surface2);color:var(--wow-text);border:1px solid var(--wow-border2);border-radius:3px;font-size:11px;" value=${c.char_key} onChange=${e => setWho(e.target.value)}>${pool.map(x => html`<option value=${x.char_key}>${x.name}</option>`)}</select>`}
@@ -4522,6 +4525,8 @@ function WowQuestLog({ chars }) {
     </div>`;
 }
 
+// Hub order (2026-11-28, Nate): character rows first, then Gear Upgrades
+// beside Leveling (two columns on wide screens), Quest Log full width last.
 function WowHub({ addon, addonErr, onReload, charCacheRef, onOpen, roster = [] }) {
   const [detailChar, setDetailChar] = useState(null);
   if (addonErr) {
@@ -4598,10 +4603,6 @@ function WowHub({ addon, addonErr, onReload, charCacheRef, onOpen, roster = [] }
         <div class="hub-total"><i>locked</i><b class=${lockouts.length ? 'on' : 'off'}>${lockouts.length}</b></div>
       </div>
 
-      <${WowLeveling} chars=${addon.characters || []} roster=${roster} />
-      <${WowQuestLog} chars=${addon.characters || []} />
-      ${(addon.characters || []).some(c => c.flavor === 'forever') && html`<${WowGearHints} chars=${(addon.characters || []).filter(c => c.flavor === 'forever')} />`}
-
       ${alerts.length > 0 && html`
         <div class="hub-alerts">
           ${alerts.map(a => html`
@@ -4628,7 +4629,9 @@ function WowHub({ addon, addonErr, onReload, charCacheRef, onOpen, roster = [] }
                      onError=${e => { e.target.style.visibility = 'hidden'; }} />` : ''}
                 <span class="hub-name" style="color:${col};">${c.name}</span>
                 <span class="hub-spec">${c.spec || ''} ${c.class || ''}</span>
-                <span class="hub-realm">${c.realm}</span>
+                <span class="hub-realm">${c.flavor === 'forever'
+                  ? (c.realm && c.realm !== 'nosurname' ? c.realm.charAt(0).toUpperCase() + c.realm.slice(1) : '')
+                  : c.realm}</span>
                 <span class="hub-lvl">${c.level || '?'}</span>
                 <span class="hub-gap"></span>
                 ${c.keystone?.level ? html`<span class="hub-tag key" title=${c.keystone.name || ''}>🗝 +${c.keystone.level}</span>` : ''}
@@ -4647,6 +4650,12 @@ function WowHub({ addon, addonErr, onReload, charCacheRef, onOpen, roster = [] }
           `;
         })}
       </div>
+
+      <div class="hub-cards">
+        ${(addon.characters || []).some(c => c.flavor === 'forever') && html`<${WowGearHints} chars=${(addon.characters || []).filter(c => c.flavor === 'forever')} />`}
+        <${WowLeveling} chars=${addon.characters || []} roster=${roster} />
+      </div>
+      <${WowQuestLog} chars=${addon.characters || []} />
     </div>
   `;
 }
