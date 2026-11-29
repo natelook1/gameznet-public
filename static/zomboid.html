@@ -660,14 +660,29 @@
     };
     setTimeout(loadVehFavs, 0);
 
+    _VIEW_RENDER.players = renderPlayers; _VIEW_RENDER.stats = renderStats; _VIEW_RENDER.vehicles = renderVehicles;
+    renderPlayers = gateRender('players', renderPlayers);
+    renderStats = gateRender('stats', renderStats);
+    renderVehicles = gateRender('vehicles', renderVehicles);
+
     let leafletMap = null;
     let playerMarkers = [];
 
     // ── Navigation ───────────────────────────────────────────────────────────
 
+    // Live updates arrive every few seconds; rebuilding the Players/Stats/Vehicles DOM
+    // while you're on the map made it lag. Hidden tabs are marked dirty and rendered
+    // when opened (renderOverview isn't gated: it also feeds the sidebar).
+    const _viewDirty = new Set();
+    const _viewOpen = name => document.getElementById('view-' + name)?.classList.contains('active');
+    function gateRender(name, fn) {
+      return function () { if (_viewOpen(name)) return fn.apply(this, arguments); _viewDirty.add(name); };
+    }
+    const _VIEW_RENDER = {};
     function setView(name) {
       document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
       document.getElementById('view-' + name).classList.add('active');
+      if (_viewDirty.delete(name)) try { _VIEW_RENDER[name]?.(); } catch (e) { console.error(e); }
       document.querySelectorAll('.nav-item[data-view], .mobile-nav-item[data-view]').forEach(i => {
         i.classList.toggle('active', i.dataset.view === name);
       });
@@ -2628,15 +2643,23 @@
 
     // Hit list rebuilt each canvas draw — [{x,y,r,label}] in screen coords
     let _isoCanvasHits = [];
+    let _isoPanning = false;
 
     function isoDrawMarkersCanvas() {
       const canvas = document.getElementById('iso-markers-canvas');
       if (!canvas || !isoViewer || !isoDziInfo || !isoReady) return;
       const wrap = document.getElementById('iso-wrap');
-      canvas.width = wrap.clientWidth; canvas.height = wrap.clientHeight;
+      if (canvas.width !== wrap.clientWidth || canvas.height !== wrap.clientHeight) {
+        canvas.width = wrap.clientWidth; canvas.height = wrap.clientHeight;
+      }
       const ctx = canvas.getContext('2d');
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       _isoCanvasHits = [];
+      // Skip anything off screen (plus a margin for big sprites), and skip shadow blur
+      // while panning/zooming (it's the slowest canvas op); the settle redraw adds it back.
+      const CW = canvas.width, CH = canvas.height, M = 80;
+      const onScreen = pt => pt && pt.x > -M && pt.y > -M && pt.x < CW + M && pt.y < CH + M;
+      const fast = _isoPanning;
 
       const chk = id => document.getElementById(id)?.checked;
       const ovl = pzData.overlays || {};
@@ -2652,12 +2675,12 @@
 
       function drawEmoji(sx, sy, layer, emoji, size, label, alpha, ring) {
         const pt = vpToPx(sx, sy, layer);
-        if (!pt) return;
+        if (!onScreen(pt)) return;
         const img = _isoEmojiImage(emoji, size);
         ctx.globalAlpha = alpha ?? 1;
         if (ring) {
           ctx.beginPath(); ctx.arc(pt.x, pt.y, size + 2, 0, Math.PI * 2);
-          ctx.lineWidth = 2; ctx.strokeStyle = ring; ctx.shadowColor = ring; ctx.shadowBlur = 4; ctx.stroke(); ctx.shadowBlur = 0;
+          ctx.lineWidth = 2; ctx.strokeStyle = ring; ctx.shadowColor = ring; ctx.shadowBlur = fast ? 0 : 4; ctx.stroke(); ctx.shadowBlur = 0;
         }
         ctx.drawImage(img, pt.x - size, pt.y - size, size * 2, size * 2);
         ctx.globalAlpha = 1;
@@ -2666,11 +2689,11 @@
 
       function drawDot(sx, sy, color, size, alpha, label) {
         const pt = vpToPx(sx, sy, 0);
-        if (!pt) return;
+        if (!onScreen(pt)) return;
         ctx.globalAlpha = alpha ?? 1;
         ctx.beginPath(); ctx.arc(pt.x, pt.y, size, 0, Math.PI * 2);
         ctx.fillStyle = color;
-        ctx.shadowColor = color; ctx.shadowBlur = size * 2;
+        ctx.shadowColor = color; ctx.shadowBlur = fast ? 0 : size * 2;
         ctx.fill();
         ctx.shadowBlur = 0; ctx.globalAlpha = 1;
         if (label) _isoCanvasHits.push({ x: pt.x, y: pt.y, r: size * 2, label });
@@ -2701,7 +2724,9 @@
 
       function drawVehicle3d(v, label) {
         const sheet = veh3dSheet(v);
-        const p0 = vpToPx(v.x, v.y, 0), px = vpToPx(v.x + 1, v.y, 0), py = vpToPx(v.x, v.y + 1, 0);
+        const p0 = vpToPx(v.x, v.y, 0);
+        if (p0 && !onScreen(p0)) return true;   // off screen: handled, draw nothing
+        const px = vpToPx(v.x + 1, v.y, 0), py = vpToPx(v.x, v.y + 1, 0);
         if (!sheet || !p0 || !px || !py) return false;
         const wx = { x: px.x - p0.x, y: px.y - p0.y }, wy = { x: py.x - p0.x, y: py.y - p0.y };
         const tile = Math.hypot(wx.x, wx.y);
@@ -2738,7 +2763,9 @@
 
       function drawVehicle(v, alpha, label) {
         const url = vehIconUrl(v, true);
-        const p0 = vpToPx(v.x, v.y, 0), px = vpToPx(v.x + 1, v.y, 0), py = vpToPx(v.x, v.y + 1, 0);
+        const p0 = vpToPx(v.x, v.y, 0);
+        if (p0 && !onScreen(p0)) return true;   // off screen: handled, draw nothing
+        const px = vpToPx(v.x + 1, v.y, 0), py = vpToPx(v.x, v.y + 1, 0);
         if (!url || !p0 || !px || !py) return false;
         const wx = { x: px.x - p0.x, y: px.y - p0.y }, wy = { x: py.x - p0.x, y: py.y - p0.y };
         if (Math.hypot(wx.x, wx.y) < 1.5) return false;          // zoomed far out: a dot reads better
@@ -2755,7 +2782,7 @@
         ctx.globalAlpha = alpha ?? 1;
         ctx.setTransform(ex.x * a, ex.y * a, ey.x * b, ey.y * b,
           p0.x - (ex.x * W + ey.x * L) / 2, p0.y - (ex.y * W + ey.y * L) / 2);
-        ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 2;
+        if (!fast) { ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 2; }
         ctx.drawImage(img, 0, 0);
         ctx.restore();
         if (label) _isoCanvasHits.push({ x: p0.x, y: p0.y, r: Math.max(8, Math.hypot(ey.x, ey.y) * 2.5), label, veh: v.id });
@@ -3111,8 +3138,11 @@
           isoViewer.viewport.applyConstraints();
         });
         document.getElementById('iso-osd').addEventListener('contextmenu', e => e.preventDefault());
-        let _raf = null;
+        let _raf = null, _settle = null;
         isoViewer.addHandler('update-viewport', () => {
+          _isoPanning = true;
+          clearTimeout(_settle);
+          _settle = setTimeout(() => { _isoPanning = false; isoDrawMarkersCanvas(); }, 150);
           if (_raf) return;
           _raf = requestAnimationFrame(() => { _raf = null;
             if (document.getElementById('map-show-towns')?.checked) isoDrawTowns(true);
