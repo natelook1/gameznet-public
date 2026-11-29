@@ -1170,9 +1170,9 @@
           ctx.globalAlpha = 0.25 + 0.65 * (i / n);   // older = fainter
           // Players: also fade with age, so standing still the trail shrinks into the marker.
           if (g === 'players' && rt && i < n && p[2] != null) {
+            // the last 20 s go from bright to faint; older history stays visible, faint
             const age = Math.max(0, Math.min(1, (rt - p[2]) / PLAYER_TRAIL_FADE_MS));
-            if (age >= 1) { prev = s; continue; }
-            ctx.globalAlpha *= 1 - age;
+            ctx.globalAlpha *= Math.max(0.2, 1 - age);
           }
           ctx.beginPath(); ctx.moveTo(prev[0], prev[1]); ctx.lineTo(s[0], s[1]);
           ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 5; ctx.stroke();
