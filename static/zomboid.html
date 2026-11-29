@@ -78,6 +78,25 @@
 
     /* Gear / wounds / traits */
     .tags-wrap { display: flex; flex-wrap: wrap; gap: 5px; }
+    /* Equipped: inventory-style slots with a stat card on hover (tools/pz-items) */
+    .gear-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+    .gear-slot { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 4px 5px;
+      background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; cursor: default; min-width: 0; }
+    .gear-slot:hover, .gear-slot:focus { border-color: var(--accent, #60a5fa); outline: none; }
+    .gear-icon { width: 32px; height: 32px; image-rendering: auto; flex: none; }
+    .gear-icon.blank { border-radius: 4px; background: var(--border); opacity: .5; }
+    .gear-name { font-size: 10px; line-height: 1.2; text-align: center; color: var(--text); overflow: hidden;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
+    .gear-tip { display: none; position: absolute; z-index: 30; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%);
+      width: 200px; padding: 8px 10px; background: var(--surface, #111827); border: 1px solid var(--border); border-radius: 6px;
+      box-shadow: 0 6px 18px rgba(0,0,0,.45); font-size: 11px; color: var(--text); text-align: left; pointer-events: none; }
+    .gear-slot:hover .gear-tip, .gear-slot:focus .gear-tip { display: block; }
+    .gear-tip b { display: block; font-size: 12px; margin-bottom: 1px; }
+    .gear-tip .loc { color: var(--muted); font-size: 10px; text-transform: capitalize; margin-bottom: 5px; }
+    .gear-tip .row { display: flex; justify-content: space-between; gap: 8px; }
+    .gear-tip .row span:last-child { font-variant-numeric: tabular-nums; }
+    .gear-tip .good { color: #4ade80; } .gear-tip .bad { color: #f87171; }
+    .gear-tip .note { color: var(--muted); margin-top: 4px; font-style: italic; }
     .tag { font-size: 11px; padding: 3px 8px; border-radius: 4px; background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
     .tag.wound { background: rgba(239,68,68,0.12); color: #fca5a5; border-color: rgba(239,68,68,0.3); }
     .tag.bite { background: rgba(239,68,68,0.25); color: #fca5a5; border-color: rgba(239,68,68,0.6); font-weight: 700; }
@@ -667,6 +686,57 @@
       return id.replace(/^Base\./, '').replace(/_/g, ' ').replace(/TINT|TEXTURE|Random|Default/gi, '').replace(/\s+/g, ' ').trim();
     }
 
+    // Item stats + icon atlas from tools/pz-items/build_items.py.
+    let PZ_ITEMS = null;
+    (async () => {
+      for (const base of ['/static/pz-items/', '/pz-items/']) {
+        try {
+          const r = await fetch(base + 'items.json'); if (!r.ok) continue;
+          PZ_ITEMS = { base, ...(await r.json()) };
+          if (typeof renderPlayers === 'function' && pzData?.players) renderPlayers();
+          return;
+        } catch (e) {}
+      }
+    })();
+    function pzItem(id) {
+      if (!PZ_ITEMS) return null;
+      const t = id.replace(/^\w+\./, ''), it = PZ_ITEMS.items;
+      if (it[t]) return it[t];
+      if (PZ_ITEMS.alias[t] && it[PZ_ITEMS.alias[t]]) return it[PZ_ITEMS.alias[t]];
+      for (const sfx of ['TINT', 'TEXTURE', '_TINT', 'Random']) if (it[t + sfx]) return it[t + sfx];
+      return null;
+    }
+    const GEAR_LOC = { tshirt: 'T-shirt', shortsleeveshirt: 'Shirt', fullhat: 'Full helmet', hat: 'Hat', torsoextra: 'Torso (outer)',
+      torsoextravest: 'Vest', jacket: 'Jacket', pants: 'Legs', shoes: 'Feet', socks: 'Socks', belt: 'Belt', back: 'Back',
+      hands: 'Hands', mask: 'Face', eyes: 'Eyes', neck: 'Neck', scarf: 'Neck', sweater: 'Sweater', underwearbottom: 'Underwear',
+      underweartop: 'Underwear' };
+    function gearSlotHtml(id) {
+      const it = pzItem(id) || {};
+      const name = escHtml(it.n || prettifyItem(id));
+      const P = PZ_ITEMS, pct = x => `${Math.round(x)}%`;
+      const icon = P && it.i != null
+        ? `<div class="gear-icon" style="background:url(${P.base}icons.webp) -${(it.i % P.cols) * P.icon}px -${Math.floor(it.i / P.cols) * P.icon}px"></div>`
+        : '<div class="gear-icon blank"></div>';
+      const rows = [];
+      const row = (label, val, cls = '') => rows.push(`<div class="row"><span>${label}</span><span class="${cls}">${val}</span></div>`);
+      if (it.bite) row('Bite protection', pct(it.bite), 'good');
+      if (it.scratch) row('Scratch protection', pct(it.scratch), 'good');
+      if (it.bullet) row('Bullet protection', pct(it.bullet), 'good');
+      if (it.ins) row('Insulation', pct(it.ins * 100));
+      if (it.wind) row('Wind resistance', pct(it.wind * 100));
+      if (it.water) row('Water resistance', pct(it.water * 100));
+      if (it.run) row('Run speed', `${it.run > 1 ? '+' : ''}${Math.round((it.run - 1) * 100)}%`, it.run < 1 ? 'bad' : 'good');
+      if (it.combat) row('Combat speed', `${it.combat > 1 ? '+' : ''}${Math.round((it.combat - 1) * 100)}%`, it.combat < 1 ? 'bad' : 'good');
+      if (it.cap) row('Capacity', it.cap);
+      if (it.wr) row('Weight reduction', pct(it.wr), 'good');
+      if (it.w) row('Weight', it.w);
+      const loc = it.loc ? `<div class="loc">${escHtml(GEAR_LOC[it.loc.toLowerCase()] || it.loc)}</div>` : '';
+      const note = !P ? '' : !Object.keys(it).length ? '<div class="note">No game data for this item</div>'
+        : !rows.length ? '<div class="note">Cosmetic, no stats</div>' : '';
+      return `<div class="gear-slot" tabindex="0">${icon}<div class="gear-name">${name}</div>
+        <div class="gear-tip"><b>${name}</b>${loc}${rows.join('')}${note}</div></div>`;
+    }
+
     function prettifyWound(id) {
       return id.replace(/^Base\.Wound_/, '').replace(/_/g, ' ').replace(/Male|Female/g, '').trim();
     }
@@ -862,7 +932,8 @@
           const k = life ? life.kills : 0;
           return `<div class="player-card dead" style="padding:10px 14px;gap:4px;">
             <div class="player-name" style="font-size:14px;">${escHtml(p.name)} † <span class="username">${escHtml(p.username)}</span></div>
-            <div style="font-size:12px;color:var(--muted);">Died${life?.town ? ` in ${escHtml(life.town)}` : ''} after ${formatHours(h)}, ${k} kill${k !== 1 ? 's' : ''}${life?.ended_at ? ` · ${formatLastConn(new Date(life.ended_at * 1000).toISOString())}` : ''}. Waiting for a new character.</div>
+            <div style="font-size:12px;color:var(--muted);">Died${life?.town ? ` in ${escHtml(life.town)}` : ''} after ${formatHours(h)} game time${(() => { const real = life?.played != null ? life.played : life?.ended_at && life?.started_at ? life.ended_at - life.started_at : null;
+              return real != null ? ` (${formatHours(real / 3600)} played)` : ''; })()}, ${k} kill${k !== 1 ? 's' : ''}${life?.ended_at ? ` · ${formatLastConn(new Date(life.ended_at * 1000).toISOString())}` : ''}. Waiting for a new character.</div>
           </div>`;
         }
         const hours = life?.alive ? life.hours : (stats.hours?.[p.username] ?? 0);
@@ -909,7 +980,7 @@
           hasWoundData = bites.length || wounds.length;
         }
         const traitTagsHtml = traits.map(t => `<span class="tag ${NEG_TRAITS.has(t) ? 'trait-neg' : 'trait-pos'}">${t}</span>`).join('');
-        const gearTagsHtml = clothing.slice(0, 8).map(g => `<span class="tag">${prettifyItem(g)}</span>`).join('');
+        const gearTagsHtml = clothing.map(gearSlotHtml).join('');
 
         const killTotal = Object.values(p.kills || {}).reduce((s, v) => s + v, 0);
         const weaponKills = Object.keys(p.kills_by_weapon || {}).length ? p.kills_by_weapon : (life?.alive ? life.weapons : null);
@@ -981,7 +1052,7 @@
           ${clothing.length ? `
           <div>
             <div class="section-title" style="margin-bottom:5px;">Equipped</div>
-            <div class="tags-wrap">${gearTagsHtml}</div>
+            <div class="gear-grid">${gearTagsHtml}</div>
           </div>` : ''}
 
           ${killBreakdown ? `
@@ -2514,6 +2585,26 @@
       // Vehicle art laid flat on the iso ground: image width -> world x, length -> world y.
       // Rendered 3D sprite: one of 8 facings, scaled to the map, with a ground shadow
       // that takes the condition colour once someone has looked the car over.
+      // One facing of a 3D sheet with a solid outline in the condition colour, so a car's
+      // known status reads at a glance. Cached per sheet+facing+colour.
+      const _veh3dOutline = new Map();
+      function veh3dOutlined(sheet, idx, F, color) {
+        const key = `${sheet.src || ''}|${idx}|${color}`;
+        let c = _veh3dOutline.get(key);
+        if (c) return c;
+        const sil = document.createElement('canvas'); sil.width = sil.height = F;
+        const sg = sil.getContext('2d');
+        sg.drawImage(sheet, idx * F, 0, F, F, 0, 0, F, F);
+        sg.globalCompositeOperation = 'source-in'; sg.fillStyle = color; sg.fillRect(0, 0, F, F);
+        c = document.createElement('canvas'); c.width = c.height = F;
+        const g = c.getContext('2d');
+        const r = Math.max(2, Math.round(F / 48));
+        for (let a = 0; a < 16; a++) g.drawImage(sil, Math.round(Math.cos(a * Math.PI / 8) * r), Math.round(Math.sin(a * Math.PI / 8) * r));
+        g.drawImage(sheet, idx * F, 0, F, F, 0, 0, F, F);
+        _veh3dOutline.set(key, c);
+        return c;
+      }
+
       function drawVehicle3d(v, label) {
         const sheet = veh3dSheet(v);
         const p0 = vpToPx(v.x, v.y, 0), px = vpToPx(v.x + 1, v.y, 0), py = vpToPx(v.x, v.y + 1, 0);
@@ -2543,7 +2634,9 @@
         if (wrecked) ctx.filter = 'grayscale(0.6) brightness(0.7)';
         else if (v.disc === 'spotted') ctx.filter = 'grayscale(0.6) brightness(1.35)';
         else ctx.filter = 'brightness(1.3) saturate(1.1)';
-        ctx.drawImage(sheet, idx * F, 0, F, F, p0.x - F * s / 2, p0.y - F * s / 2, F * s, F * s);
+        const spr = cond == null ? null : veh3dOutlined(sheet, idx, F, vehCondRgb(cond));
+        if (spr) ctx.drawImage(spr, 0, 0, F, F, p0.x - F * s / 2, p0.y - F * s / 2, F * s, F * s);
+        else ctx.drawImage(sheet, idx * F, 0, F, F, p0.x - F * s / 2, p0.y - F * s / 2, F * s, F * s);
         ctx.restore();
         if (label) _isoCanvasHits.push({ x: p0.x, y: p0.y, r: Math.max(8, tile * 2), label, veh: v.id });
         return true;
