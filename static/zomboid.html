@@ -660,10 +660,6 @@
     };
     setTimeout(loadVehFavs, 0);
 
-    _VIEW_RENDER.players = renderPlayers; _VIEW_RENDER.stats = renderStats; _VIEW_RENDER.vehicles = renderVehicles;
-    renderPlayers = gateRender('players', renderPlayers);
-    renderStats = gateRender('stats', renderStats);
-    renderVehicles = gateRender('vehicles', renderVehicles);
 
     let leafletMap = null;
     let playerMarkers = [];
@@ -679,6 +675,10 @@
       return function () { if (_viewOpen(name)) return fn.apply(this, arguments); _viewDirty.add(name); };
     }
     const _VIEW_RENDER = {};
+    _VIEW_RENDER.players = renderPlayers; _VIEW_RENDER.stats = renderStats; _VIEW_RENDER.vehicles = renderVehicles;
+    renderPlayers = gateRender('players', renderPlayers);
+    renderStats = gateRender('stats', renderStats);
+    renderVehicles = gateRender('vehicles', renderVehicles);
     function setView(name) {
       document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
       document.getElementById('view-' + name).classList.add('active');
