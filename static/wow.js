@@ -247,9 +247,26 @@ function WowCharIdent({ character }) {
   `;
 }
 
+// Icons by Blizzard file data ID come straight from Blizzard's render CDN
+// (the addon stores file IDs, not names). Named icons still go to Wowhead's
+// mirror, which only understands names.
+function blizzIcon(icon, size = 'medium') {
+  if (icon == null || icon === '') return null;
+  if (/^\d+$/.test(String(icon))) return `https://render.worldofwarcraft.com/us/icons/56/${icon}.jpg`;
+  return `https://wow.zamimg.com/images/wow/icons/${size}/${String(icon).toLowerCase()}.jpg`;
+}
+
+// Class crests from Blizzard's CDN (classicon file IDs; Forever's own class
+// media returns the same IDs, e.g. mage 626001).
+const CLASS_ICON_IDS = {
+  warrior: 626008, paladin: 626003, hunter: 626000, rogue: 626005, priest: 626004,
+  deathknight: 135771, shaman: 626006, mage: 626001, warlock: 626007, monk: 626002,
+  druid: 625999, demonhunter: 1260827, evoker: 4574311,
+};
 function classIcon(cls) {
   const k = String(cls || '').toLowerCase().replace(/[^a-z]/g, '');
-  return k ? `https://wow.zamimg.com/images/wow/icons/medium/classicon_${k}.jpg` : null;
+  if (!k) return null;
+  return CLASS_ICON_IDS[k] ? blizzIcon(CLASS_ICON_IDS[k]) : `https://wow.zamimg.com/images/wow/icons/medium/classicon_${k}.jpg`;
 }
 
 // specId -> class name, confirmed live 2026-09-11 against warcraft.wiki.gg
@@ -1326,8 +1343,15 @@ function WowOverview({ characters, charCacheRef, affixCacheRef, onSelectChar, on
 // WoW Forever is vanilla-based: zone and dungeon level ranges as in the
 // original game. Forever's new zones (Mount Hyjal, Zephras Isle, Riverglades)
 // and its new dungeons/raids are left out until their level ranges are known.
+// Dungeon art: tile images from Blizzard's Classic dungeon journal
+// (journal-expansion 68, media/journal-instance), served by their render CDN.
+const ZT = 'https://render.worldofwarcraft.com/us/zones/';
+// Forever's new content (Zephras Isle, Riverglades, Shen'dralas, Mount Hyjal,
+// Krol'dok Stronghold, Hyjal Summit, Barrow Deeps): ranges from community
+// guides 2026-11 (Wowhead, outputlag, vaultalts), not yet from Blizzard data.
 const FOREVER_ZONES = [
   { name: 'Starting zones', min: 1, max: 10 },
+  { name: 'Zephras Isle (Skyborne start)', min: 1, max: 12, isNew: true },
   { name: 'Westfall · Loch Modan · Darkshore · The Barrens · Silverpine Forest', min: 10, max: 20 },
   { name: 'Redridge Mountains', min: 15, max: 25 },
   { name: 'Ashenvale · Stonetalon Mountains', min: 18, max: 30 },
@@ -1335,34 +1359,45 @@ const FOREVER_ZONES = [
   { name: 'Thousand Needles', min: 25, max: 35 },
   { name: 'Arathi Highlands · Alterac Mountains · Desolace', min: 30, max: 40 },
   { name: 'Stranglethorn Vale', min: 30, max: 45 },
+  { name: 'Riverglades', min: 35, max: 45, isNew: true },
   { name: 'Dustwallow Marsh · Badlands · Swamp of Sorrows', min: 35, max: 45 },
+  { name: "Shen'dralas", min: 38, max: 45, isNew: true },
   { name: 'Tanaris · Feralas · The Hinterlands', min: 40, max: 50 },
   { name: 'Searing Gorge', min: 43, max: 50 },
   { name: "Un'Goro Crater · Azshara · Blasted Lands · Felwood", min: 48, max: 55 },
   { name: 'Burning Steppes', min: 50, max: 58 },
   { name: 'Winterspring · Western Plaguelands', min: 53, max: 60 },
+  { name: 'Mount Hyjal', min: 55, max: 60, isNew: true },
   { name: 'Eastern Plaguelands · Silithus', min: 55, max: 60 },
 ];
 const FOREVER_DUNGEONS = [
-  { name: 'Ragefire Chasm', min: 13, max: 18 },
-  { name: 'Wailing Caverns', min: 17, max: 24 },
-  { name: 'The Deadmines', min: 17, max: 26 },
-  { name: 'Shadowfang Keep', min: 22, max: 30 },
-  { name: 'Blackfathom Deeps', min: 24, max: 32 },
-  { name: 'The Stockade', min: 24, max: 32 },
-  { name: 'Gnomeregan', min: 29, max: 38 },
-  { name: 'Razorfen Kraul', min: 29, max: 38 },
-  { name: 'Scarlet Monastery', min: 34, max: 45 },
-  { name: 'Razorfen Downs', min: 37, max: 46 },
-  { name: 'Uldaman', min: 41, max: 51 },
-  { name: "Zul'Farrak", min: 44, max: 54 },
-  { name: 'Maraudon', min: 46, max: 55 },
-  { name: 'Sunken Temple', min: 50, max: 60 },
-  { name: 'Blackrock Depths', min: 52, max: 60 },
-  { name: 'Lower Blackrock Spire', min: 55, max: 60 },
-  { name: 'Dire Maul', min: 55, max: 60 },
-  { name: 'Scholomance · Stratholme · Upper Blackrock Spire', min: 58, max: 60 },
-  { name: "Raids: Molten Core · Onyxia · Zul'Gurub · Blackwing Lair · AQ · Naxxramas", min: 60, max: 60, raid: true },
+  { name: 'Ragefire Chasm', min: 13, max: 18, tile: ZT + 'ragefire-chasm-small.jpg' },
+  { name: 'Wailing Caverns', min: 17, max: 24, tile: ZT + 'wailing-caverns-small.jpg' },
+  { name: 'The Deadmines', min: 17, max: 26, tile: ZT + 'deadmines-small.jpg' },
+  { name: 'Shadowfang Keep', min: 22, max: 30, tile: ZT + 'shadowfang-keep-small.jpg' },
+  { name: 'Blackfathom Deeps', min: 24, max: 32, tile: ZT + 'blackfathom-deeps-small.jpg' },
+  { name: 'The Stockade', min: 24, max: 32, tile: ZT + 'the-stockade-small.jpg' },
+  { name: 'Gnomeregan', min: 29, max: 38, tile: ZT + 'gnomeregan-small.jpg' },
+  { name: 'Razorfen Kraul', min: 29, max: 38, tile: ZT + 'razorfen-kraul-small.jpg' },
+  { name: 'Scarlet Monastery', min: 34, max: 45, tile: ZT + 'scarlet-monastery-small.jpg' },
+  { name: 'Razorfen Downs', min: 37, max: 46, tile: ZT + 'razorfen-downs-small.jpg' },
+  { name: "Krol'dok Stronghold", min: 40, max: 45, isNew: true },
+  { name: 'Uldaman', min: 41, max: 51, tile: ZT + 'uldaman-small.jpg' },
+  { name: "Zul'Farrak", min: 44, max: 54, tile: ZT + 'zulfarrak-small.jpg' },
+  { name: 'Maraudon', min: 46, max: 55, tile: ZT + 'maraudon-small.jpg' },
+  { name: 'Sunken Temple', min: 50, max: 60, tile: ZT + 'the-temple-of-atalhakkar-small.jpg' },
+  { name: 'Blackrock Depths', min: 52, max: 60, tile: ZT + 'blackrock-depths-small.jpg' },
+  { name: 'Lower Blackrock Spire', min: 55, max: 60, tile: ZT + 'lower-blackrock-spire-small.jpg' },
+  { name: 'Dire Maul', min: 55, max: 60, tile: ZT + 'dire-maul---capital-gardens-small.jpg' },
+  { name: 'Scholomance', min: 58, max: 60, tile: ZT + 'scholomance-small.jpg' },
+  { name: 'Stratholme', min: 58, max: 60, tile: ZT + 'stratholme---main-gate-small.jpg' },
+  { name: 'Upper Blackrock Spire', min: 58, max: 60, tile: ZT + 'lower-blackrock-spire-small.jpg' },
+  { name: 'Barrow Deeps (10-player raid)', min: 60, max: 60, raid: true, isNew: true },
+  { name: 'Hyjal Summit (20-player raid)', min: 60, max: 60, raid: true, isNew: true },
+  { name: 'Molten Core', min: 60, max: 60, raid: true, tile: ZT + 'molten-core-small.jpg' },
+  { name: 'Blackwing Lair', min: 60, max: 60, raid: true, tile: ZT + 'blackwing-lair-small.jpg' },
+  { name: "Ruins of Ahn'Qiraj", min: 60, max: 60, raid: true, tile: ZT + 'ruins-of-ahnqiraj-small.jpg' },
+  { name: "Temple of Ahn'Qiraj", min: 60, max: 60, raid: true, tile: ZT + 'temple-of-ahnqiraj-small.jpg' },
 ];
 // Zones and dungeons that fit a level right now (Hub "where to level").
 function foreverSuggestions(lvl) {
@@ -1373,13 +1408,13 @@ function foreverSuggestions(lvl) {
   };
 }
 function getForeverZoneProgress(lvl) {
-  return FOREVER_ZONES.map(z => ({ ...z, done: lvl >= z.max }));
+  return FOREVER_ZONES.map(z => ({ ...z, name: z.isNew ? `${z.name} · NEW` : z.name, done: lvl >= z.max }));
 }
 function getForeverDungeonUnlocks(lvl) {
   return FOREVER_DUNGEONS.map(d => {
     const status = lvl < d.min ? 'ds-locked' : lvl <= d.max ? 'ds-current' : 'ds-unlocked';
     const label = lvl < d.min ? `LVL ${d.min}` : lvl <= d.max ? 'GOOD NOW' : 'OUTLEVELED';
-    return { name: `${d.name}${d.raid ? '' : ` (${d.min}–${d.max})`}`, icon: d.raid ? '🏰' : '🗡️', status, label };
+    return { name: `${d.name}${d.raid ? '' : ` (${d.min}–${d.max})`}${d.isNew ? ' · NEW' : ''}`, icon: d.raid ? '🏰' : '🗡️', tile: d.tile, status, label };
   });
 }
 
@@ -2949,7 +2984,7 @@ function WowWorld({ characters, activeChar, charCacheRef, bnetTokenRef, collecti
             <div class="dungeon-list">
               ${dungeons.map(d => html`
                 <div class="dungeon-row">
-                  <div class="dungeon-icon">${d.icon}</div>
+                  <div class="dungeon-icon">${d.tile ? html`<img src=${d.tile} alt="" loading="lazy" style="width:44px;height:26px;object-fit:cover;border-radius:3px;display:block;" onError=${e => { e.target.replaceWith(document.createTextNode(d.icon)); }} />` : d.icon}</div>
                   <div class="dungeon-name">${d.name}</div>
                   <div class="dungeon-status ${d.status}">${d.label}</div>
                 </div>
@@ -2975,7 +3010,7 @@ function WowForeverPVE({ character, addon }) {
       <div class="wow-card">
         <div class="card-header"><div class="card-title"><div class="dot dot-green"></div> Dungeons for level ${lvl}</div></div>
         <div class="card-body">
-          ${s.dungeons.length ? s.dungeons.map(d => html`<div class="dungeon-row"><div class="dungeon-icon">🗡️</div><div class="dungeon-name">${d.name}</div><div class="dungeon-status ds-current">${d.min}–${d.max}</div></div>`)
+          ${s.dungeons.length ? s.dungeons.map(d => html`<div class="dungeon-row"><div class="dungeon-icon">${d.tile ? html`<img src=${d.tile} alt="" loading="lazy" style="width:44px;height:26px;object-fit:cover;border-radius:3px;display:block;" />` : '🗡️'}</div><div class="dungeon-name">${d.name}</div><div class="dungeon-status ds-current">${d.min}–${d.max}</div></div>`)
             : html`<div class="empty">${lvl >= 60 ? 'Level 60: raids are open.' : `Ragefire Chasm and Wailing Caverns open from level 13.`}</div>`}
         </div>
       </div>
@@ -3850,7 +3885,7 @@ function WowInventory({ character, onClose }) {
                style="font-family:var(--wow-mono);font-size:10px;padding:4px 9px;border-radius:3px;cursor:pointer;
                       background:${src === s.id ? 'var(--wow-gold-dim)' : 'var(--wow-surface2)'};
                       color:${src === s.id ? 'var(--wow-gold)' : 'var(--wow-muted)'};">
-            <img src="https://wow.zamimg.com/images/wow/icons/small/${s.icon}.jpg"
+            <img src=${blizzIcon(s.icon, 'small')}
                  onError=${e => { e.target.style.display = 'none'; }}
                  style="width:14px;height:14px;border-radius:2px;vertical-align:-2px;margin-right:4px;" />${s.label} <span style="opacity:0.6;">${(s.items || []).length}</span>
           </div>
@@ -3904,7 +3939,7 @@ function WowInventory({ character, onClose }) {
               const stackValue = it.marketPrice != null ? it.marketPrice * (it.count || 1) : null;
               return html`
               <div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--wow-border2);">
-                ${it.icon ? html`<img src="https://wow.zamimg.com/images/wow/icons/small/${it.icon}.jpg"
+                ${it.icon ? html`<img src=${blizzIcon(it.icon, 'small')}
                      onError=${e => { e.target.style.visibility = 'hidden'; }}
                      style="width:18px;height:18px;border-radius:2px;flex-shrink:0;" />`
                   : html`<div style="width:18px;height:18px;flex-shrink:0;"></div>`}
@@ -4151,7 +4186,10 @@ function WowCharDetail({ character, rio, onBack, onOpen }) {
 // Family leveling race + Forever extras (addon schema 15, Extras.lua):
 // level/XP/rested, Hardcore/Self-Found badges, zone, timed buffs, talents,
 // skills and the death log. Every character in the feed, not just mine.
-function WowLeveling({ chars }) {
+function WowLeveling({ chars, roster = [] }) {
+  // Portraits: the roster rows carry the Blizzard render avatar (Forever has
+  // its own on render.worldofwarcraft.com/forever-us).
+  const avatarOf = c => (roster.find(r => (r.display_name || r.name || '').toLowerCase() === (c.name || '').toLowerCase()) || {}).thumbnail || null;
   const [open, setOpen] = useState(null);
   const rows = chars.filter(c => c.progress && c.progress.level != null)
     .sort((a, b) => (b.progress.level + (b.progress.xpMax ? b.progress.xp / b.progress.xpMax : 0))
@@ -4175,18 +4213,20 @@ function WowLeveling({ chars }) {
           return html`
             <div key=${c.char_key} style="padding:7px 0;border-bottom:1px solid var(--wow-border);cursor:pointer;" onClick=${() => setOpen(isOpen ? null : c.char_key)}>
               <div style="display:flex;align-items:center;gap:8px;">
+                ${avatarOf(c) ? html`<img src=${avatarOf(c)} alt="" loading="lazy" style="width:28px;height:28px;border-radius:50%;border:1px solid ${classColor(c.class)};object-fit:cover;" />`
+                  : classIcon(c.class) ? html`<img src=${classIcon(c.class)} alt="" style="width:28px;height:28px;border-radius:50%;" />` : ''}
                 <b style="width:28px;font-family:var(--wow-display);color:var(--wow-gold);">${p.level}</b>
                 <span style="color:${classColor(c.class)};font-weight:600;">${c.name}</span>
                 ${r.hardcore && badge('HARDCORE', 'var(--wow-red)')}
                 ${r.selfFound && badge('SELF-FOUND', 'var(--wow-accent)')}
                 <span style="margin-left:auto;font-size:11px;color:var(--wow-muted);">${c.player_name}${c.zone?.zone ? ` · ${c.zone.zone}` : ''}</span>
               </div>
-              <div style="height:6px;background:var(--wow-border);border-radius:3px;margin:5px 0 0 36px;overflow:hidden;display:flex;">
+              <div style="height:6px;background:var(--wow-border);border-radius:3px;margin:5px 0 0 72px;overflow:hidden;display:flex;">
                 <div style="width:${pct}%;background:var(--wow-gold);"></div>
                 <div style="width:${restPct}%;background:var(--wow-accent);opacity:.55;" title="Rested XP"></div>
               </div>
               ${isOpen && html`
-                <div style="margin:8px 0 2px 36px;font-size:11px;color:var(--wow-muted);line-height:1.6;" onClick=${e => e.stopPropagation()}>
+                <div style="margin:8px 0 2px 72px;font-size:11px;color:var(--wow-muted);line-height:1.6;" onClick=${e => e.stopPropagation()}>
                   ${!atCap && p.xpMax ? html`<div>XP ${p.xp.toLocaleString()} / ${p.xpMax.toLocaleString()} (${pct}%)${p.rested ? ` · rested ${p.rested.toLocaleString()}` : ''}</div>` : html`<div>Max level</div>`}
                   ${(() => {
                     // XP rate from this session (addon xpSession); only shown once
@@ -4224,13 +4264,18 @@ function WowLeveling({ chars }) {
                   })()}
                   ${c.flavor === 'forever' && !atCap && (() => {
                     const sg = foreverSuggestions(p.level);
-                    return html`<div>Where to level: ${sg.zones.map(z => z.name).join(' / ') || '?'}${sg.dungeons.length ? html`<br/>Dungeons: ${sg.dungeons.map(d => `${d.name} (${d.min}–${d.max})`).join(', ')}` : ''}</div>`;
+                    return html`<div>Where to level: ${sg.zones.map(z => z.isNew ? `${z.name} (new)` : z.name).join(' / ') || '?'}
+                      ${sg.dungeons.length ? html`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;">${sg.dungeons.map(d => html`
+                        <span style="display:inline-flex;align-items:center;gap:5px;padding:2px 6px 2px 2px;border:1px solid var(--wow-border2);border-radius:4px;">
+                          ${d.tile ? html`<img src=${d.tile} alt="" style="width:40px;height:22px;object-fit:cover;border-radius:2px;" />` : '🗡️'}${d.name} ${d.min}–${d.max}</span>`)}</div>` : ''}</div>`;
                   })()}
                   ${c.zone?.questsCompleted != null && html`<div>Quests completed: ${c.zone.questsCompleted.toLocaleString()}</div>`}
-                  ${(c.buffs || []).length > 0 && html`<div>Buffs: ${c.buffs.map(b => `${b.name} (${mins(b.remaining)})`).join(', ')}</div>`}
+                  ${(c.buffs || []).length > 0 && html`<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">Buffs:
+                    ${c.buffs.map(b => html`<span title=${b.name} style="display:inline-flex;align-items:center;gap:3px;">
+                      ${blizzIcon(b.icon) ? html`<img src=${blizzIcon(b.icon)} alt="" style="width:16px;height:16px;border-radius:2px;" />` : ''}${b.name} (${mins(b.remaining)})</span>`)}</div>`}
                   ${c.talents?.source === 'traits' && c.talents.nodes?.length > 0 && html`<div>Talents${c.talents.configName ? ` (${c.talents.configName})` : ''}: ${c.talents.nodes.filter(n => n.name).map(n => n.maxRank > 1 ? `${n.name} ${n.rank}/${n.maxRank}` : n.name).join(', ')}</div>`}
                   ${c.talents?.source === 'tabs' && html`<div>Talents: ${c.talents.tabs.map(t => `${t.name} ${t.spent}`).join(' / ')}</div>`}
-                  ${(c.skills || []).length > 0 && html`<div>Skills: ${c.skills.filter(k => k.max > 1).map(k => `${k.name} ${k.rank}/${k.max}`).join(', ')}</div>`}
+                  ${(c.skills || []).length > 0 && html`<div>Skills: ${c.skills.filter(k => k.max > 1 && k.group !== 'Languages' && !/^Language:/.test(k.name || '')).map(k => `${k.name} ${k.rank}/${k.max}`).join(', ')}</div>`}
                 </div>`}
             </div>`;
         })}
@@ -4248,7 +4293,7 @@ function WowLeveling({ chars }) {
     </div>`;
 }
 
-function WowHub({ addon, addonErr, onReload, charCacheRef, onOpen }) {
+function WowHub({ addon, addonErr, onReload, charCacheRef, onOpen, roster = [] }) {
   const [detailChar, setDetailChar] = useState(null);
   if (addonErr) {
     return html`<div class="wow-card" style="margin:12px;">
@@ -4324,7 +4369,7 @@ function WowHub({ addon, addonErr, onReload, charCacheRef, onOpen }) {
         <div class="hub-total"><i>locked</i><b class=${lockouts.length ? 'on' : 'off'}>${lockouts.length}</b></div>
       </div>
 
-      <${WowLeveling} chars=${addon.characters || []} />
+      <${WowLeveling} chars=${addon.characters || []} roster=${roster} />
 
       ${alerts.length > 0 && html`
         <div class="hub-alerts">
@@ -5384,7 +5429,7 @@ export function WowTab({ me }) {
       </div>
       <${WowCharBar} characters=${characters} activeChar=${activeChar} subTab=${subTab} onSelect=${(idx) => { setActiveChar(idx); if (idx === -1) setSubTab('overview'); else if (subTab === 'overview') setSubTab('world'); }} charCacheRef=${charCacheRef} dataTick=${dataTick} />
       ${loading ? html`<div style="padding: 20px; color: var(--wow-muted);">Loading roster...</div>` : html`
-        ${subTab === 'hub'     && html`<${WowHub} addon=${addon} addonErr=${addonErr} onReload=${loadAddon} charCacheRef=${charCacheRef} onOpen=${(tab) => setSubTab(tab)} />`}
+        ${subTab === 'hub'     && html`<${WowHub} addon=${addon} addonErr=${addonErr} onReload=${loadAddon} charCacheRef=${charCacheRef} onOpen=${(tab) => setSubTab(tab)} roster=${characters} />`}
         ${subTab === 'overview' && html`<${WowOverview} characters=${characters} charCacheRef=${charCacheRef} affixCacheRef=${affixCacheRef} onSelectChar=${setActiveChar} onSubTab=${setSubTab} dataTick=${dataTick} addon=${addon} isForever=${isForever} />`}
         ${subTab === 'world'    && html`<${WowWorld}    characters=${characters} activeChar=${activeChar} charCacheRef=${charCacheRef} bnetTokenRef=${bnetTokenRef} collectionsRef=${collectionsRef} decorCatalogRef=${decorCatalogRef} petCatalogRef=${petCatalogRef} mountSpellIdsRef=${mountSpellIdsRef} dataTick=${dataTick} addon=${addon} />`}
         ${subTab === 'professions' && (isForever
