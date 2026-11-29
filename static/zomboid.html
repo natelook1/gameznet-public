@@ -1598,6 +1598,9 @@
         } catch (_) {}
       }
     })();
+    // Facing in degrees clockwise from north (map up / world -y); unknown = north.
+    const VEH_DIR_DEG = { N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 225, W: 270, NW: 315 };
+    const vehHeading = v => VEH_DIR_DEG[v.dir] ?? 0;
     function vehFamily(type) {
       const t = String(type || '').replace(/^Base\./, '');
       const sc = VEH_ICONS?.scripts || {};
@@ -1648,7 +1651,7 @@
     function _vehicleMarkerKey(v) {
       const destroyed = isVehicleDestroyed(v);
       const engine = v.parts?.Engine ?? 0;
-      return `${VEH_ICON_H}:${_vehImg.size}:${JSON.stringify(v.parts || {})}:${v.disc || ''}:${destroyed ? 1 : 0}:${Math.round(engine * 10)}:${Math.round((v.fuel ?? -0.1) * 10)}:${v.x.toFixed(1)}:${v.y.toFixed(1)}`;
+      return `${v.dir || ''}:${VEH_ICON_H}:${_vehImg.size}:${JSON.stringify(v.parts || {})}:${v.disc || ''}:${destroyed ? 1 : 0}:${Math.round(engine * 10)}:${Math.round((v.fuel ?? -0.1) * 10)}:${v.x.toFixed(1)}:${v.y.toFixed(1)}`;
     }
 
     function redrawVehicles() {
@@ -1689,11 +1692,12 @@
         const color = destroyed ? '#4b5563' : !vehKnown(v) ? '#94a3b8' : engine > 0.6 ? '#22c55e' : engine > 0.3 ? '#f59e0b' : '#ef4444';
         const url = vehIconUrl(v);
         const ih = VEH_ICON_H, iw = url ? Math.round(ih * (VEH_ICONS.families[vehFamily(v.type)]?.[0] || 30) / 64) : 7;
+        const box = url ? ih : 7;
         const marker = L.marker(pzToLatLng(v.x, v.y), {
           icon: url ? L.divIcon({
             className: '',
-            html: `<img src="${url}" style="width:${iw}px;height:${ih}px;opacity:${destroyed ? 0.6 : 1};filter:drop-shadow(0 0 1px #000);display:block">`,
-            iconSize: [iw, ih], iconAnchor: [iw / 2, ih / 2],
+            html: `<div style="width:${box}px;height:${box}px;display:flex;align-items:center;justify-content:center;"><img src="${url}" style="width:${iw}px;height:${ih}px;opacity:${destroyed ? 0.6 : 1};filter:drop-shadow(0 0 1px #000);transform:rotate(${vehHeading(v)}deg)"></div>`,
+            iconSize: [box, box], iconAnchor: [box / 2, box / 2],
           }) : L.divIcon({
             className: '',
             html: `<div style="width:7px;height:7px;background:${color};border:1px solid #000;border-radius:2px;opacity:${destroyed ? 0.5 : 0.85}"></div>`,
@@ -2425,8 +2429,12 @@
         const url = vehIconUrl(v);
         const p0 = vpToPx(v.x, v.y, 0), px = vpToPx(v.x + 1, v.y, 0), py = vpToPx(v.x, v.y + 1, 0);
         if (!url || !p0 || !px || !py) return false;
-        const ex = { x: px.x - p0.x, y: px.y - p0.y }, ey = { x: py.x - p0.x, y: py.y - p0.y };
-        if (Math.hypot(ex.x, ex.y) < 1.5) return false;          // zoomed far out: a dot reads better
+        const wx = { x: px.x - p0.x, y: px.y - p0.y }, wy = { x: py.x - p0.x, y: py.y - p0.y };
+        if (Math.hypot(wx.x, wx.y) < 1.5) return false;          // zoomed far out: a dot reads better
+        // forward f in world units (north = -y); image x runs along its right, image y backwards
+        const h = vehHeading(v) * Math.PI / 180, f = { x: Math.sin(h), y: -Math.cos(h) }, rt = { x: -f.y, y: f.x };
+        const ex = { x: rt.x * wx.x + rt.y * wy.x, y: rt.x * wx.y + rt.y * wy.y };
+        const ey = { x: -(f.x * wx.x + f.y * wy.x), y: -(f.x * wx.y + f.y * wy.y) };
         let img = _vehIsoImg.get(url);
         if (!img) { img = new Image(); img.onload = () => isoRedrawMarkers(); img.src = url; _vehIsoImg.set(url, img); }
         if (!img.complete || !img.naturalWidth) return false;
