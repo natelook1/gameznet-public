@@ -287,7 +287,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.16.33"
+VERSION = "1.16.34"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -406,14 +406,25 @@ def backend_reachable(timeout_s=3):
     handshake fresh against the UDM peer even when routing to gamez-vm itself
     is broken past that hop, so handshake age alone is not a valid liveness
     signal for whether the backend is actually reachable.
+
+    It tests the ROUTE, not the backend process: a refused connection means gamez-vm
+    answered (backend restarting, e.g. during a release), so the tunnel is fine. Only
+    timeouts count as dead, retried 5x (~15 s). Before 2026-11-29 a refusal counted as
+    dead, so an auto-update landing during a backend restart tore down a working
+    tunnel and dropped players from their game.
     """
     import socket
     host, port = "192.168.30.58", 3000
-    try:
-        with socket.create_connection((host, port), timeout=timeout_s):
+    for attempt in range(5):
+        try:
+            with socket.create_connection((host, port), timeout=timeout_s):
+                return True
+        except ConnectionRefusedError:
             return True
-    except Exception:
-        return False
+        except Exception:
+            if attempt < 4:
+                time.sleep(0.5)
+    return False
 
 def _local_url():
     """Return gameznet.local URL if it resolves, otherwise fall back to 127.0.0.1."""
