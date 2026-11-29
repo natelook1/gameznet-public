@@ -2754,6 +2754,19 @@
         pts.slice(1).forEach(p => ctx.lineTo(p.x, p.y));
         ctx.closePath(); ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.stroke();
         ctx.fillStyle = color + '18'; ctx.fill();
+        // Name at the zone centre, slid inside the screen while any of the zone is visible.
+        const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+        const bx0 = Math.max(0, Math.min(...xs)), bx1 = Math.min(canvas.width, Math.max(...xs));
+        const by0 = Math.max(0, Math.min(...ys)), by1 = Math.min(canvas.height, Math.max(...ys));
+        if (bx1 - bx0 < 40 || by1 - by0 < 16) return;
+        const cx = Math.min(Math.max(pts.reduce((t, p) => t + p.x, 0) / 4, bx0 + 50), bx1 - 50);
+        const cy = Math.min(Math.max(pts.reduce((t, p) => t + p.y, 0) / 4, by0 + 14), by1 - 14);
+        ctx.font = '600 13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const w = ctx.measureText(town.name).width + 14;
+        ctx.fillStyle = 'rgba(0,0,0,0.6)';
+        ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx - w / 2, cy - 10, w, 20, 6) : ctx.rect(cx - w / 2, cy - 10, w, 20); ctx.fill();
+        ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.stroke();
+        ctx.fillStyle = '#f3f4f6'; ctx.fillText(town.name, cx, cy + 1);
       });
     }
 
