@@ -1085,7 +1085,7 @@ function loadWowActivitySeenAt() {
 }
 
 // ── Sub-components ───────────────────────────────────────────────────────────
-function WowOverview({ characters, charCacheRef, affixCacheRef, onSelectChar, onSubTab, dataTick, addon }) {
+function WowOverview({ characters, charCacheRef, affixCacheRef, onSelectChar, onSubTab, dataTick, addon, isForever = false }) {
   // Addon rows are keyed "Name-Realm"; roster rows carry name + realm separately.
   const addonBy = {};
   for (const ac of (addon?.characters || [])) {
@@ -1253,7 +1253,7 @@ function WowOverview({ characters, charCacheRef, affixCacheRef, onSelectChar, on
   return html`
     <div class="wow-layout">
       <div class="col-main">
-        <div class="wow-card">
+        ${!isForever && html`<div class="wow-card">
           <div class="card-header">
             <div class="card-title"><div class="dot"></div> This Week's Affixes</div>
           </div>
@@ -1274,7 +1274,7 @@ function WowOverview({ characters, charCacheRef, affixCacheRef, onSelectChar, on
               `}
             </div>
           </div>
-        </div>
+        </div>`}
 
         <div class="wow-card">
           <div class="card-header">
@@ -1323,6 +1323,66 @@ function WowOverview({ characters, charCacheRef, affixCacheRef, onSelectChar, on
   `;
 }
 
+// WoW Forever is vanilla-based: zone and dungeon level ranges as in the
+// original game. Forever's new zones (Mount Hyjal, Zephras Isle, Riverglades)
+// and its new dungeons/raids are left out until their level ranges are known.
+const FOREVER_ZONES = [
+  { name: 'Starting zones', min: 1, max: 10 },
+  { name: 'Westfall · Loch Modan · Darkshore · The Barrens · Silverpine Forest', min: 10, max: 20 },
+  { name: 'Redridge Mountains', min: 15, max: 25 },
+  { name: 'Ashenvale · Stonetalon Mountains', min: 18, max: 30 },
+  { name: 'Wetlands · Duskwood · Hillsbrad Foothills', min: 20, max: 30 },
+  { name: 'Thousand Needles', min: 25, max: 35 },
+  { name: 'Arathi Highlands · Alterac Mountains · Desolace', min: 30, max: 40 },
+  { name: 'Stranglethorn Vale', min: 30, max: 45 },
+  { name: 'Dustwallow Marsh · Badlands · Swamp of Sorrows', min: 35, max: 45 },
+  { name: 'Tanaris · Feralas · The Hinterlands', min: 40, max: 50 },
+  { name: 'Searing Gorge', min: 43, max: 50 },
+  { name: "Un'Goro Crater · Azshara · Blasted Lands · Felwood", min: 48, max: 55 },
+  { name: 'Burning Steppes', min: 50, max: 58 },
+  { name: 'Winterspring · Western Plaguelands', min: 53, max: 60 },
+  { name: 'Eastern Plaguelands · Silithus', min: 55, max: 60 },
+];
+const FOREVER_DUNGEONS = [
+  { name: 'Ragefire Chasm', min: 13, max: 18 },
+  { name: 'Wailing Caverns', min: 17, max: 24 },
+  { name: 'The Deadmines', min: 17, max: 26 },
+  { name: 'Shadowfang Keep', min: 22, max: 30 },
+  { name: 'Blackfathom Deeps', min: 24, max: 32 },
+  { name: 'The Stockade', min: 24, max: 32 },
+  { name: 'Gnomeregan', min: 29, max: 38 },
+  { name: 'Razorfen Kraul', min: 29, max: 38 },
+  { name: 'Scarlet Monastery', min: 34, max: 45 },
+  { name: 'Razorfen Downs', min: 37, max: 46 },
+  { name: 'Uldaman', min: 41, max: 51 },
+  { name: "Zul'Farrak", min: 44, max: 54 },
+  { name: 'Maraudon', min: 46, max: 55 },
+  { name: 'Sunken Temple', min: 50, max: 60 },
+  { name: 'Blackrock Depths', min: 52, max: 60 },
+  { name: 'Lower Blackrock Spire', min: 55, max: 60 },
+  { name: 'Dire Maul', min: 55, max: 60 },
+  { name: 'Scholomance · Stratholme · Upper Blackrock Spire', min: 58, max: 60 },
+  { name: "Raids: Molten Core · Onyxia · Zul'Gurub · Blackwing Lair · AQ · Naxxramas", min: 60, max: 60, raid: true },
+];
+// Zones and dungeons that fit a level right now (Hub "where to level").
+function foreverSuggestions(lvl) {
+  const fits = r => lvl >= r.min - 1 && lvl <= r.max;
+  return {
+    zones: FOREVER_ZONES.filter(fits).slice(-3),
+    dungeons: FOREVER_DUNGEONS.filter(d => !d.raid && fits(d)).slice(-3),
+  };
+}
+function getForeverZoneProgress(lvl) {
+  return FOREVER_ZONES.map(z => ({ ...z, done: lvl >= z.max }));
+}
+function getForeverDungeonUnlocks(lvl) {
+  return FOREVER_DUNGEONS.map(d => {
+    const status = lvl < d.min ? 'ds-locked' : lvl <= d.max ? 'ds-current' : 'ds-unlocked';
+    const label = lvl < d.min ? `LVL ${d.min}` : lvl <= d.max ? 'GOOD NOW' : 'OUTLEVELED';
+    return { name: `${d.name}${d.raid ? '' : ` (${d.min}–${d.max})`}`, icon: d.raid ? '🏰' : '🗡️', status, label };
+  });
+}
+
 function getZoneProgress(lvl) {
   return [
     { name: 'The War Within — Isle of Dorn',      min: 70, max: 72, done: lvl >= 72 },
@@ -1352,6 +1412,46 @@ function getDungeonUnlocks(lvl) {
 // once Collections grew to 9 cards; this one is a self-contained subsystem
 // (its own recipe-detail fetch, its own expand/search state) and deserved a
 // tab of its own rather than another card in an already-thick list.
+// Forever professions come from the addon's skill lines (C_SkillInfo):
+// vanilla-style ranks with trainer caps at 75/150/225/300. A skill at its cap
+// below 300 needs the next rank from a trainer, flagged so it isn't missed.
+function WowForeverSkills({ characters, activeChar, addon }) {
+  const ch = characters[activeChar];
+  const all = (addon?.characters || []).filter(a => (a.flavor || 'retail') === 'forever' && a.skills?.length);
+  const list = ch ? all.filter(a => (a.name || '').toLowerCase() === (ch.display_name || ch.name || '').toLowerCase()) : all;
+  if (!list.length) return html`<div class="empty" style="padding:20px;">No skill data yet. It arrives with the addon's next sync after a /reload.</div>`;
+  const order = ['Professions', 'Secondary Skills', 'Weapon Skills', 'Armor Proficiencies', 'Languages', 'Class Skills'];
+  return html`
+    <div class="wow-layout"><div class="col-main">
+      ${list.map(c => {
+        const groups = {};
+        for (const k of c.skills) (groups[k.group || 'Other'] ||= []).push(k);
+        const names = Object.keys(groups).sort((a, b) => (order.indexOf(a) + 99) % 99 - (order.indexOf(b) + 99) % 99);
+        return html`
+          <div class="wow-card" key=${c.char_key}>
+            <div class="card-header"><div class="card-title"><div class="dot dot-gold"></div><span style="color:${classColor(c.class)};">${c.name}</span> · level ${c.level ?? '?'}</div></div>
+            <div class="card-body">
+              ${names.filter(g => g !== 'Languages' && g !== 'Class Skills' && g !== 'Armor Proficiencies').map(g => html`
+                <div style="font-family:var(--wow-mono);font-size:10px;letter-spacing:1px;color:var(--wow-muted);margin:8px 0 4px;text-transform:uppercase;">${g}</div>
+                ${groups[g].map(k => {
+                  const max = k.max || 0, rank = k.rank || 0;
+                  const pct = max ? Math.round(rank / max * 100) : 0;
+                  const capped = max > 1 && max < 300 && rank >= max && g !== 'Weapon Skills';
+                  return html`
+                    <div style="display:flex;align-items:center;gap:10px;padding:3px 0;">
+                      <div style="width:140px;font-size:12px;">${k.name}</div>
+                      <div style="flex:1;height:6px;background:var(--wow-border);border-radius:3px;overflow:hidden;"><div style="width:${pct}%;height:100%;background:${capped ? 'var(--wow-red)' : 'var(--wow-gold)'};"></div></div>
+                      <div style="width:70px;text-align:right;font-family:var(--wow-mono);font-size:11px;">${rank}/${max}</div>
+                      ${capped ? html`<span style="font-size:10px;color:var(--wow-red);">train next rank</span>` : ''}
+                    </div>`;
+                })}
+              `)}
+            </div>
+          </div>`;
+      })}
+    </div></div>`;
+}
+
 function WowProfessions({ characters, activeChar, charCacheRef, dataTick, addon }) {
   const [expandedProf, setExpandedProf] = useState(null); // profession name string
   const [profRecipeSearch, setProfRecipeSearch] = useState('');
@@ -2139,8 +2239,9 @@ function WowWorld({ characters, activeChar, charCacheRef, bnetTokenRef, collecti
     || null;
   const addonHousing = addonChar?.housing || null;
 
-  const lvl = bnet?.profile?.level || c.level || 90;
-  const maxLvl = 90;
+  const isForeverChar = character?.flavor === 'forever';
+  const lvl = bnet?.profile?.level || c.level || addonChar?.level || (isForeverChar ? 1 : 90);
+  const maxLvl = isForeverChar ? 60 : 90;
   const isMax = lvl >= maxLvl;
   const pct = isMax ? 100 : Math.round((lvl / maxLvl) * 100);
 
@@ -2772,8 +2873,8 @@ function WowWorld({ characters, activeChar, charCacheRef, bnetTokenRef, collecti
     `;
   };
 
-  const zones = getZoneProgress(lvl);
-  const dungeons = getDungeonUnlocks(lvl);
+  const zones = isForeverChar ? getForeverZoneProgress(lvl) : getZoneProgress(lvl);
+  const dungeons = isForeverChar ? getForeverDungeonUnlocks(lvl) : getDungeonUnlocks(lvl);
 
   return html`
     <${WowCharIdent} character=${character} />
@@ -2828,7 +2929,7 @@ function WowWorld({ characters, activeChar, charCacheRef, bnetTokenRef, collecti
         </div>
 
         <div class="wow-card">
-          <div class="card-header"><div class="card-title"><div class="dot dot-green"></div> Campaign Progress</div></div>
+          <div class="card-header"><div class="card-title"><div class="dot dot-green"></div> ${isForeverChar ? 'Zones by Level' : 'Campaign Progress'}</div></div>
           <div class="card-body">
             <div style="display:flex;flex-direction:column;gap:6px;">
               ${zones.map(z => html`
@@ -2843,7 +2944,7 @@ function WowWorld({ characters, activeChar, charCacheRef, bnetTokenRef, collecti
         </div>
 
         <div class="wow-card">
-          <div class="card-header"><div class="card-title"><div class="dot dot-green"></div> Dungeon Unlock Status</div></div>
+          <div class="card-header"><div class="card-title"><div class="dot dot-green"></div> ${isForeverChar ? 'Dungeons by Level' : 'Dungeon Unlock Status'}</div></div>
           <div class="card-body">
             <div class="dungeon-list">
               ${dungeons.map(d => html`
@@ -2861,8 +2962,36 @@ function WowWorld({ characters, activeChar, charCacheRef, bnetTokenRef, collecti
   `;
 }
 
-function WowPVE({ character, charCacheRef, dataTick }) {
+// Forever has no Mythic+, keystones or Great Vault, so its PVE view is the
+// level-appropriate dungeon list plus whatever raid lockouts the addon saw.
+function WowForeverPVE({ character, addon }) {
+  const ac = (addon?.characters || []).find(a => (a.name || '').toLowerCase() === (character.display_name || character.name || '').toLowerCase()
+    && (a.flavor || 'retail') === 'forever');
+  const lvl = ac?.level || 1;
+  const s = foreverSuggestions(lvl);
+  const lock = ac?.lockouts || [];
+  return html`
+    <div class="wow-layout"><div class="col-main">
+      <div class="wow-card">
+        <div class="card-header"><div class="card-title"><div class="dot dot-green"></div> Dungeons for level ${lvl}</div></div>
+        <div class="card-body">
+          ${s.dungeons.length ? s.dungeons.map(d => html`<div class="dungeon-row"><div class="dungeon-icon">🗡️</div><div class="dungeon-name">${d.name}</div><div class="dungeon-status ds-current">${d.min}–${d.max}</div></div>`)
+            : html`<div class="empty">${lvl >= 60 ? 'Level 60: raids are open.' : `Ragefire Chasm and Wailing Caverns open from level 13.`}</div>`}
+        </div>
+      </div>
+      <div class="wow-card">
+        <div class="card-header"><div class="card-title"><div class="dot"></div> Raid Lockouts</div></div>
+        <div class="card-body">
+          ${lock.length ? lock.map(l => html`<div class="dungeon-row"><div class="dungeon-icon">🏰</div><div class="dungeon-name">${l.name}${l.difficultyName ? ` (${l.difficultyName})` : ''}</div><div class="dungeon-status ds-unlocked">${l.defeated != null ? `${l.defeated}/${l.bosses ?? '?'}` : 'locked'}</div></div>`)
+            : html`<div class="empty">No raid lockouts.</div>`}
+        </div>
+      </div>
+    </div></div>`;
+}
+
+function WowPVE({ character, charCacheRef, dataTick, addon }) {
   if (!character) return null;
+  if (character.flavor === 'forever') return html`<${WowForeverPVE} character=${character} addon=${addon} />`;
   const cacheKey = `${character.region}-${character.realm}-${character.name}`;
   const c = charCacheRef.current[cacheKey] || {};
   const bnet = c._bnet || {};
@@ -4059,6 +4188,29 @@ function WowLeveling({ chars }) {
               ${isOpen && html`
                 <div style="margin:8px 0 2px 36px;font-size:11px;color:var(--wow-muted);line-height:1.6;" onClick=${e => e.stopPropagation()}>
                   ${!atCap && p.xpMax ? html`<div>XP ${p.xp.toLocaleString()} / ${p.xpMax.toLocaleString()} (${pct}%)${p.rested ? ` · rested ${p.rested.toLocaleString()}` : ''}</div>` : html`<div>Max level</div>`}
+                  ${(() => {
+                    // XP rate from this session (addon xpSession); only shown once
+                    // there are 5+ minutes of data so one quest turn-in can't fake it.
+                    const xs = c.xpSession;
+                    if (atCap || !xs || !xs.gained || (xs.seconds || 0) < 300) return '';
+                    const perHr = xs.gained / xs.seconds * 3600;
+                    const toNext = Math.max(0, (p.xpMax || 0) - (p.xp || 0));
+                    return html`<div>${Math.round(perHr).toLocaleString()} XP/hour this session · next level in ~${mins(toNext / perHr * 3600)}</div>`;
+                  })()}
+                  ${(() => {
+                    const lv = (c.levels || []).filter(l => l.t).slice(-6);
+                    if (lv.length < 2) return '';
+                    const steps = lv.slice(1).map((l, i) => {
+                      const prev = lv[i];
+                      const dt = (l.played && prev.played) ? l.played - prev.played : l.t - prev.t;
+                      return `${l.level}: ${mins(dt)}`;
+                    });
+                    return html`<div>Time per level (played): ${steps.join(' · ')}</div>`;
+                  })()}
+                  ${c.flavor === 'forever' && !atCap && (() => {
+                    const sg = foreverSuggestions(p.level);
+                    return html`<div>Where to level: ${sg.zones.map(z => z.name).join(' / ') || '?'}${sg.dungeons.length ? html`<br/>Dungeons: ${sg.dungeons.map(d => `${d.name} (${d.min}–${d.max})`).join(', ')}` : ''}</div>`;
+                  })()}
                   ${c.zone?.questsCompleted != null && html`<div>Quests completed: ${c.zone.questsCompleted.toLocaleString()}</div>`}
                   ${(c.buffs || []).length > 0 && html`<div>Buffs: ${c.buffs.map(b => `${b.name} (${mins(b.remaining)})`).join(', ')}</div>`}
                   ${c.talents?.source === 'traits' && c.talents.nodes?.length > 0 && html`<div>Talents${c.talents.configName ? ` (${c.talents.configName})` : ''}: ${c.talents.nodes.filter(n => n.name).map(n => n.maxRank > 1 ? `${n.name} ${n.rank}/${n.maxRank}` : n.name).join(', ')}</div>`}
@@ -5128,7 +5280,7 @@ export function WowTab({ me }) {
     gameRef.current = g;
     loadAddon(g);
     // Forever has no auction house in Blizzard's API yet (dynamic-forever is empty).
-    if (g === 'forever' && subTab === 'ah') setSubTab('overview');
+    if (g === 'forever' && (subTab === 'ah' || subTab === 'keys')) setSubTab('overview');
     setGameState(g);
   };
 
@@ -5147,7 +5299,8 @@ export function WowTab({ me }) {
     // Tabs the host adds - desktop appends Addon here; mobile adds none.
     ...(HOST.extraTabs || []),
   ];
-  const tabs = isForever ? allTabs.filter(t => t.id !== 'ah') : allTabs;
+  // No AH data and no Mythic+/vault in Forever, so those tabs go.
+  const tabs = isForever ? allTabs.filter(t => t.id !== 'ah' && t.id !== 'keys') : allTabs;
 
   // Host tabs render an empty slot; the host fills it. This fires after the
   // slot is in the DOM and again on every tab change, so switching away and
@@ -5217,11 +5370,13 @@ export function WowTab({ me }) {
       <${WowCharBar} characters=${characters} activeChar=${activeChar} subTab=${subTab} onSelect=${(idx) => { setActiveChar(idx); if (idx === -1) setSubTab('overview'); else if (subTab === 'overview') setSubTab('world'); }} charCacheRef=${charCacheRef} dataTick=${dataTick} />
       ${loading ? html`<div style="padding: 20px; color: var(--wow-muted);">Loading roster...</div>` : html`
         ${subTab === 'hub'     && html`<${WowHub} addon=${addon} addonErr=${addonErr} onReload=${loadAddon} charCacheRef=${charCacheRef} onOpen=${(tab) => setSubTab(tab)} />`}
-        ${subTab === 'overview' && html`<${WowOverview} characters=${characters} charCacheRef=${charCacheRef} affixCacheRef=${affixCacheRef} onSelectChar=${setActiveChar} onSubTab=${setSubTab} dataTick=${dataTick} addon=${addon} />`}
+        ${subTab === 'overview' && html`<${WowOverview} characters=${characters} charCacheRef=${charCacheRef} affixCacheRef=${affixCacheRef} onSelectChar=${setActiveChar} onSubTab=${setSubTab} dataTick=${dataTick} addon=${addon} isForever=${isForever} />`}
         ${subTab === 'world'    && html`<${WowWorld}    characters=${characters} activeChar=${activeChar} charCacheRef=${charCacheRef} bnetTokenRef=${bnetTokenRef} collectionsRef=${collectionsRef} decorCatalogRef=${decorCatalogRef} petCatalogRef=${petCatalogRef} mountSpellIdsRef=${mountSpellIdsRef} dataTick=${dataTick} addon=${addon} />`}
-        ${subTab === 'professions' && html`<${WowProfessions} characters=${characters} activeChar=${activeChar} charCacheRef=${charCacheRef} dataTick=${dataTick} addon=${addon} />`}
+        ${subTab === 'professions' && (isForever
+          ? html`<${WowForeverSkills} characters=${characters} activeChar=${activeChar} addon=${addon} />`
+          : html`<${WowProfessions} characters=${characters} activeChar=${activeChar} charCacheRef=${charCacheRef} dataTick=${dataTick} addon=${addon} />`)}
         ${subTab === 'ah'          && html`<${WowAH} tokenPrice=${tokenPrice} tokenTrend=${tokenTrend} />`}
-        ${subTab === 'pve'      && html`<${WowPVE}      character=${characters[activeChar]} charCacheRef=${charCacheRef} dataTick=${dataTick} />`}
+        ${subTab === 'pve'      && html`<${WowPVE}      character=${characters[activeChar]} charCacheRef=${charCacheRef} dataTick=${dataTick} addon=${addon} />`}
         ${subTab === 'pvp'      && html`<${WowPVP}      character=${characters[activeChar]} charCacheRef=${charCacheRef} dataTick=${dataTick} />`}
         ${subTab === 'group'   && html`<${WowGroup} addon=${addon} addonErr=${addonErr} onReload=${loadAddon} />`}
         ${subTab === 'keys'    && html`<${WowKeys}  addon=${addon} addonErr=${addonErr} onReload=${loadAddon} />`}
