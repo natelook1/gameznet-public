@@ -220,9 +220,8 @@ function WowGearStrip({ character, bnet }) {
   }, null);
   return html`
     <div class="gear-strip" style="--cc:${classColor(character?.class)};">
-      <span class="gear-strip-lbl">gear</span>
+      <span class="gear-strip-lbl">item level</span>
       <span class="gear-strip-ilvl">${ilvl ? Math.round(ilvl) : '—'}</span>
-      <span class="gear-strip-sub">ilvl</span>
       ${worst != null ? html`
         <span class="gear-strip-sep">·</span>
         <span class="gear-strip-lbl">durability</span>
@@ -239,9 +238,10 @@ function WowCharIdent({ character }) {
     <div class="char-ident" style="--cc:${col};">
       ${icon ? html`<img class="char-ident-icon" src=${icon} alt="" loading="lazy"
                         onError=${e => { e.target.style.visibility = 'hidden'; }} />` : ''}
-      <span class="char-ident-name" style="color:${col};">${character.display_name || character.name}</span>
+      <span class="char-ident-name" style="color:${col};">${character.display_name || character.name}${character.flavor === 'forever' && character.realm && character.realm !== 'nosurname'
+        ? ' ' + character.realm.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : ''}</span>
       <span class="char-ident-meta">${character.spec || ''} ${character.class || ''}</span>
-      <span class="char-ident-realm">${character.realm}</span>
+      ${character.flavor !== 'forever' ? html`<span class="char-ident-realm">${character.realm}</span>` : ''}
       ${character.level ? html`<span class="char-ident-lvl">lv ${character.level}</span>` : ''}
     </div>
   `;
@@ -623,7 +623,9 @@ function injectWowAssets() {
     .wow-wrap .wow-token-chip { display: inline-flex; align-items: center; gap: 6px; cursor: help; }
     .wow-wrap .wow-roster-count { display: inline-flex; align-items: center; gap: 6px; }
     .wow-wrap .wow-game-switch { display: inline-flex; border: 1px solid var(--wow-border2); border-radius: 6px; overflow: hidden; }
-    .wow-wrap .wow-game-switch button { background: transparent; border: 0; color: var(--wow-muted); font-family: var(--wow-mono); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; padding: 4px 10px; cursor: pointer; }
+    .wow-wrap .wow-game-switch button { background: transparent; border: 0; color: var(--wow-muted); font-family: var(--wow-mono); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; padding: 3px 10px 3px 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+    .wow-wrap .wow-game-switch button img { width: 18px; height: 18px; opacity: .55; filter: grayscale(.6); transition: opacity .15s, filter .15s; }
+    .wow-wrap .wow-game-switch button.on img, .wow-wrap .wow-game-switch button:hover img { opacity: 1; filter: none; }
     .wow-wrap .wow-game-switch button + button { border-left: 1px solid var(--wow-border2); }
     .wow-wrap .wow-game-switch button.on { background: var(--wow-gold); color: #111; font-weight: 700; }
     .wow-wrap .wow-roster-count svg { width: 13px; height: 13px; opacity: 0.75; flex-shrink: 0; }
@@ -2533,7 +2535,27 @@ function WowWorld({ characters, activeChar, charCacheRef, bnetTokenRef, collecti
             </div>`;
         })}
       </div>`;
-    } else { recentAchvHtml = html`<div class="empty" style="margin-top:10px;">No recent achievements found.</div>`; }
+    } else {
+      // Nothing completed yet (common on a fresh Forever character): show the
+      // in-progress ones with how many of their steps are done.
+      const prog = (bnet?.achievements?.achievements || []).filter(a => !a.completed_timestamp && a.criteria)
+        .map(a => {
+          const kids = a.criteria.child_criteria || [];
+          const done = kids.filter(k => k.is_completed).length;
+          return { name: a.achievement?.name, done, total: kids.length };
+        })
+        .filter(a => a.name && a.total > 0)
+        .sort((a, b) => b.done / b.total - a.done / a.total)
+        .slice(0, 5);
+      recentAchvHtml = prog.length ? html`<div style="margin-top:10px;">
+          <div style="font-family:var(--wow-mono);font-size:10px;letter-spacing:1px;color:var(--wow-muted);margin-bottom:4px;">IN PROGRESS</div>
+          ${prog.map(a => html`<div style="display:flex;align-items:center;gap:8px;padding:3px 0;font-size:12px;">
+            <span style="flex:1;">${a.name}</span>
+            <div style="width:80px;height:5px;background:var(--wow-border);border-radius:3px;overflow:hidden;"><div style="width:${Math.round(a.done / a.total * 100)}%;height:100%;background:var(--wow-gold);"></div></div>
+            <span style="font-family:var(--wow-mono);font-size:10px;color:var(--wow-muted);width:34px;text-align:right;">${a.done}/${a.total}</span></div>`)}
+        </div>`
+        : html`<div class="empty" style="margin-top:10px;">No achievements yet.</div>`;
+    }
 
     return html`
       <div style="display:flex;align-items:center;gap:14px;">
@@ -2912,8 +2934,6 @@ function WowWorld({ characters, activeChar, charCacheRef, bnetTokenRef, collecti
   const dungeons = isForeverChar ? getForeverDungeonUnlocks(lvl) : getDungeonUnlocks(lvl);
 
   return html`
-    <${WowCharIdent} character=${character} />
-    <${WowGearStrip} character=${character} bnet=${bnet} />
     <div class="wow-layout">
       <div class="col-main">
         <div class="wow-card">
@@ -5602,8 +5622,8 @@ export function WowTab({ me }) {
         <div style="font-family:var(--wow-display);font-size:16px;font-weight:700;color:var(--wow-accent);letter-spacing:2px;">GamezNET <span style="color:var(--wow-border2)">/</span> <span style="color:var(--wow-gold);display:inline-flex;align-items:center;gap:6px;"><img src="${ASSETS}/WoW_icon.svg" style="height:16px;" alt="WoW"/></span></div>
         <div style="display:flex;align-items:center;gap:12px;font-family:var(--wow-mono);font-size:11px;color:var(--wow-muted);">
           <div class="wow-game-switch" role="group" aria-label="Game">
-            <button class=${!isForever ? 'on' : ''} onClick=${() => setGame('retail')}>Retail</button>
-            <button class=${isForever ? 'on' : ''} onClick=${() => setGame('forever')}>Forever</button>
+            <button class=${!isForever ? 'on' : ''} onClick=${() => setGame('retail')} title="World of Warcraft"><img src="${ASSETS}/wow-retail.png" alt="" />Retail</button>
+            <button class=${isForever ? 'on' : ''} onClick=${() => setGame('forever')} title="World of Warcraft: Forever"><img src="${ASSETS}/wow-forever.png" alt="" />Forever</button>
           </div>
           <div class="wow-roster-count">
             <svg viewBox="0 0 16 16" aria-hidden="true">
