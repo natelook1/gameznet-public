@@ -4344,14 +4344,27 @@ function WowGearHints({ chars }) {
   const [who, setWho] = useState(null);
   const [slotSel, setSlotSel] = useState('auto');
   const [loot, setLoot] = useState(null);
+  const [other, setOther] = useState(null);
   useEffect(() => {
     req('/api/wow/forever/loot').then(r => r.ok ? r.json() : null).then(d => setLoot(d)).catch(() => setLoot(null));
   }, []);
-  if (!pool.length) return null;
-  const c = pool.find(x => x.char_key === who) || pool.find(x => x.mine) || pool[0];
+  // Hooks must run on every render, so the character/slot are worked out
+  // before the early return and guarded for an empty pool.
+  const c = pool.find(x => x.char_key === who) || pool.find(x => x.mine) || pool[0] || {};
   const lvl = c.level || c.progress?.level || 1;
   const eq = Object.fromEntries((c.equipped || []).map(e => [e.slot, e]));
   const slots = Object.keys(GEAR_SLOTS).map(Number);
+  const filledEarly = slots.filter(sl => eq[sl]);
+  const weakestEarly = (filledEarly.length ? filledEarly : slots).reduce((best, sl) =>
+    best == null || (eq[sl]?.ilvl ?? 0) < (eq[best]?.ilvl ?? 0) ? sl : best, null);
+  const slotEarly = slotSel === 'auto' ? weakestEarly : Number(slotSel);
+  useEffect(() => {
+    if (!pool.length || !slotEarly) return;
+    setOther(null);
+    req(`/api/wow/forever/items?slot=${slotEarly}&level=${lvl}`).then(r => r.ok ? r.json() : null)
+      .then(d => setOther(d)).catch(() => setOther({ items: [] }));
+  }, [slotEarly, lvl, pool.length]);
+  if (!pool.length) return null;
   // Default: the equipped piece with the lowest item level (shirt/tabard are
   // not in GEAR_SLOTS). Empty slots are reachable through the slot picker.
   const filled = slots.filter(sl => eq[sl]);
@@ -4398,7 +4411,21 @@ function WowGearHints({ chars }) {
               <span style="color:var(--wow-muted);font-size:11px;">${it.instance}${it.boss ? ` · ${it.boss}` : ''}</span>
               <span style="font-family:var(--wow-mono);font-size:11px;width:110px;text-align:right;">ilvl ${it.ilvl} · req ${it.req_level}</span>
             </div>`)}
-        <div style="margin-top:6px;font-size:10px;color:var(--wow-muted);">Vanilla drop data from Blizzard's Classic journal; Forever may have changed some items.</div>
+        <div style="font-family:var(--wow-mono);font-size:10px;letter-spacing:1px;color:var(--wow-muted);margin:10px 0 4px;text-transform:uppercase;">Other Forever items for this slot (quests, world drops, crafted)</div>
+        ${(() => {
+          if (!other) return html`<div class="empty">Searching Forever's items…</div>`;
+          const list = (other.items || []).filter(it => (it.ilvl ?? 0) > curIlvl && (it.req ?? 0) <= lvl + 2
+            && canUseItem(it, c.skills, it.slot === 'TWOHWEAPON')).slice(0, 8);
+          if (!list.length) return html`<div class="empty">Nothing better for this slot around level ${lvl}.</div>`;
+          return list.map(it => html`
+            <div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--wow-border);">
+              ${it.icon_url ? html`<img src=${it.icon_url} alt="" style="width:22px;height:22px;border-radius:2px;" />` : ''}
+              <a href=${`https://www.wowhead.com/classic/item=${it.id}`} target="_blank" rel="noopener" style="color:${qColor(it.quality)};text-decoration:none;flex:1;">${it.name}</a>
+              <span style="color:var(--wow-muted);font-size:11px;">${it.subclass || ''}</span>
+              <span style="font-family:var(--wow-mono);font-size:11px;width:110px;text-align:right;">ilvl ${it.ilvl} · req ${it.req}</span>
+            </div>`);
+        })()}
+        <div style="margin-top:6px;font-size:10px;color:var(--wow-muted);">Dungeon drops: Blizzard's Classic journal (some revamped dungeons are missing). Other items: Forever's own item data, no drop source.</div>
       </div>
     </div>`;
 }
