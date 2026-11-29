@@ -7619,13 +7619,23 @@
         <span style="color:var(--wow-gold);">_retail_\\Interface\\AddOns\\</span>.
       </div>`;
     } else {
-      const t = st.targets[0];
-      const installed = t.installed;
-      const current = t.current;
+      // One row per WoW flavor (retail, Forever, ...). Install/uninstall act on
+      // all of them, so the summary badge reflects the least up-to-date one.
+      const ts = st.targets;
+      const installed = ts.some(x => x.installed);
+      const current = ts.every(x => x.installed && x.current);
+      const t = ts.find(x => x.installed && !x.current) || ts.find(x => x.installed) || ts[0];
+      const flavorName = p => {
+        const m = /\\(_[a-z_]+_)\\Interface\\/i.exec(p || '');
+        const f = m ? m[1].toLowerCase() : '';
+        return { _retail_: 'Retail', _forever_: 'Forever', _classic_: 'Classic', _classic_era_: 'Classic Era', _ptr_: 'PTR' }[f] || f || 'WoW';
+      };
+      const rows = ts.map(x => `<span style="color:var(--text);">${flavorName(x.path)}</span> · ${
+        x.installed ? (x.current ? 'v' + x.version : 'v' + x.version + ' (out of date)') : 'not installed'} · ${x.path}`).join('<br/>');
       body = `
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
           <span class="badge ${installed ? (current ? 'badge-free' : 'badge-dim') : 'badge-dim'}">
-            ${installed ? (current ? 'INSTALLED v' + t.version : 'OUT OF DATE v' + t.version) : 'NOT INSTALLED'}
+            ${installed ? (current ? 'INSTALLED v' + t.version : (t.installed && !t.current ? 'OUT OF DATE v' + t.version : 'PARTLY INSTALLED')) : 'NOT INSTALLED'}
           </span>
           <button class="wow-btn btn-accent" id="wowAddonInstallBtn" onclick="wowInstallAddon(${installed && current ? 'true' : 'false'})">
             ${installed ? (current ? 'Reinstall' : 'Update to v' + st.bundle_version) : 'Install Addon'}
@@ -7634,7 +7644,7 @@
           ${installed ? `<button class="wow-btn" id="wowAddonSyncBtn" onclick="wowRefreshAddonNow()">Sync Now</button>` : ''}
         </div>
         <div style="font-family:var(--mono);font-size:10px;color:var(--text-muted);margin-top:8px;line-height:1.7;">
-          ${t.path}<br/>
+          ${rows}<br/>
           WoW writes addon data only on logout or <span style="color:var(--wow-gold);">/reload</span> - nothing appears here until then.
         </div>`;
     }
