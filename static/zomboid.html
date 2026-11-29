@@ -1575,7 +1575,7 @@
     let VEH_ICONS = null, VEH_ICON_H = 22;
     // Icon height by zoom: big up close, shrinking out to a plain dot-sized car.
     const vehIconHeight = () => [32, 22, 14, 10][Math.max(0, TILE_ZOOM_MAX - (leafletMap?.getZoom() ?? TILE_ZOOM_MAX))] ?? 8;
-    const _vehImg = new Map(), _vehIconCache = new Map();
+    const _vehImg = new Map(), _vehIconCache = new Map(), _vehIsoImg = new Map();
     const VEH_PART_KEYS = { wheel_front_left: 'TireFrontLeft', wheel_front_right: 'TireFrontRight', wheel_rear_left: 'TireRearLeft',
       wheel_rear_right: 'TireRearRight', window_windshield: 'Windshield', hood: 'Engine' };
     (async () => {
@@ -2420,6 +2420,28 @@
         if (label) _isoCanvasHits.push({ x: pt.x, y: pt.y, r: size * 2, label });
       }
 
+      // Vehicle art laid flat on the iso ground: image width -> world x, length -> world y.
+      function drawVehicle(v, alpha, label) {
+        const url = vehIconUrl(v);
+        const p0 = vpToPx(v.x, v.y, 0), px = vpToPx(v.x + 1, v.y, 0), py = vpToPx(v.x, v.y + 1, 0);
+        if (!url || !p0 || !px || !py) return false;
+        const ex = { x: px.x - p0.x, y: px.y - p0.y }, ey = { x: py.x - p0.x, y: py.y - p0.y };
+        if (Math.hypot(ex.x, ex.y) < 1.5) return false;          // zoomed far out: a dot reads better
+        let img = _vehIsoImg.get(url);
+        if (!img) { img = new Image(); img.onload = () => isoRedrawMarkers(); img.src = url; _vehIsoImg.set(url, img); }
+        if (!img.complete || !img.naturalWidth) return false;
+        const L = 4.6, W = L * img.naturalWidth / img.naturalHeight;   // tiles
+        const a = W / img.naturalWidth, b = L / img.naturalHeight;
+        ctx.save();
+        ctx.globalAlpha = alpha ?? 1;
+        ctx.setTransform(ex.x * a, ex.y * a, ey.x * b, ey.y * b,
+          p0.x - (ex.x * W + ey.x * L) / 2, p0.y - (ex.y * W + ey.y * L) / 2);
+        ctx.drawImage(img, 0, 0);
+        ctx.restore();
+        if (label) _isoCanvasHits.push({ x: p0.x, y: p0.y, r: Math.max(8, Math.hypot(ey.x, ey.y) * 2.5), label });
+        return true;
+      }
+
       const labelBoxes = [];
       function drawLabel(sx, sy, layer, text, color) {
         const pt = vpToPx(sx, sy, layer || 0);
@@ -2446,7 +2468,7 @@
           const engine = v.parts?.Engine ?? 0;
           const color  = destroyed ? '#6b7280' : !vehKnown(v) ? '#94a3b8' : engine > 0.6 ? '#60a5fa' : engine > 0.3 ? '#f59e0b' : '#ef4444';
           const lbl = `${vehName(v.type)}\n${destroyed ? 'Destroyed' : !vehKnown(v) ? (v.disc === 'looked' ? 'Looked over' : 'Spotted') : Math.round(engine * 100) + '% engine'}`;
-          drawDot(v.x, v.y, color, 5, destroyed ? 0.5 : 0.85, lbl);
+          if (!drawVehicle(v, destroyed ? 0.6 : 1, lbl)) drawDot(v.x, v.y, color, 5, destroyed ? 0.5 : 0.85, lbl);
           if (!destroyed) drawLabel(v.x, v.y, 0, vehName(v.type), '#93c5fd');
         });
       }
