@@ -324,7 +324,7 @@
         <div class="map-btns">
           <button id="zoom-in" title="Zoom in">+</button>
           <button id="zoom-out" title="Zoom out">−</button>
-          <button id="zoom-fit" title="Whole map">⤢</button>
+          <button id="zoom-fit" title="Home: show the whole map" aria-label="Home"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block;margin:auto"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></button>
           <button id="map-full" title="Full screen">⛶</button>
           <div id="height-box" class="hbox" style="display:none" title="Height cutaway: hide everything above a level">
             <button id="h-up" title="Up one floor (in view)">▲</button>
@@ -945,7 +945,7 @@
   const lerpAngle = (a, b, k) => { const d = ((b - a) % 360 + 540) % 360 - 180; return a + d * k; };
   // ── Route trails for players / vehicles / drones (drawn for the unit in the panel) ──
   // Points every ROUTE_STEP game units, newest last; a teleport/respawn starts a new segment.
-  const routes = new Map(), ROUTE_STEP = 500, ROUTE_MAX = 800, ROUTE_JUMP = 60000;
+  const routes = new Map(), ROUTE_STEP = 500, ROUTE_MAX = 20000, ROUTE_JUMP = 60000;
   function recordRoute(g, id, o, t) {
     if (id == null || o.x == null) return;
     const k = g + ':' + id;
@@ -957,6 +957,26 @@
     if (last && Math.hypot(o.x - last[0], o.y - last[1]) > ROUTE_JUMP) r.pts.push(null);   // gap
     r.pts.push([o.x, o.y, t]);
     if (r.pts.length > ROUTE_MAX) r.pts.splice(0, r.pts.length - ROUTE_MAX);
+  }
+  // Older trail from the backend (24 h kept, 2 h shown) merged in front of what this page saw.
+  function loadRouteHistory(g, id) {
+    getJSON(`${API}/trail?kind=${g}&id=${encodeURIComponent(id)}&hours=2`).then(r => {
+      const k = g + ':' + id;
+      let cur = routes.get(k);
+      if (!cur) { cur = { pts: [], seen: Date.now() }; routes.set(k, cur); }
+      const first = cur.pts.find(Boolean), old = [];
+      for (const p of r.pts || []) {
+        if (first && p[2] >= first[2]) break;
+        const prev = old[old.length - 1];
+        if (prev && Math.hypot(p[0] - prev[0], p[1] - prev[1]) > ROUTE_JUMP) old.push(null);
+        old.push(p);
+      }
+      if (!old.length) return;
+      if (first && Math.hypot(first[0] - old[old.length - 1][0], first[1] - old[old.length - 1][1]) > ROUTE_JUMP) old.push(null);
+      cur.pts = old.concat(cur.pts).slice(-20000);
+      if (trainPanelId === id && trainKind === g) renderTrain();
+      draw();
+    }).catch(() => {});
   }
   function pruneRoutes() {
     if (routes.size < 200) return;
@@ -1590,6 +1610,7 @@
     trainPanelId = id; trainKind = kind; followTrain = false;
     $('mpanel').classList.add('open');
     renderTrain();
+    if (kind !== 'trains') loadRouteHistory(kind, id);
     clearInterval(trainTimer);
     trainTimer = setInterval(() => { if (!document.hidden && activeView === 'map') renderTrain(); }, 1000);
   }
@@ -1607,7 +1628,7 @@
         (t.hp != null ? `<span>Health</span><span>${fmt(t.hp)}</span>` : '') +
         (t.z != null ? `<span>Height</span><span>${fmt(t.z / 100)} m</span>` : '') +
         `<span>Position</span><span>${fmt(t.x / 100)} , ${fmt(t.y / 100)} m</span>` + routeKv +
-        `</div>${followBtn}</div><p class="muted" style="font-size:11px">The green line is where they've been since you opened the map.</p>`;
+        `</div>${followBtn}</div><p class="muted" style="font-size:11px">The green line is where they've been in the last 2 hours.</p>`;
       el.querySelector('.mp-close').onclick = closeTrain;
       el.querySelector('#tp-follow').onclick = () => { followTrain = !followTrain; renderTrain(); draw(); };
       return;
