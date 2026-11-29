@@ -3908,11 +3908,12 @@
       // Fallback appid map for Steam games — only used if the client didn't report game_appid
       // (older client versions). Newer clients send game_appid directly, so this list no
       // longer needs to be kept up to date manually.
-      const steamAppMap = { 'Satisfactory': 526870, 'SCUM': 513710, 'Enshrouded': 1203620, 'Conan Exiles': 440900, 'Project Zomboid': 108600, 'World of Sea Battle': 2251500, 'X4: Foundations': 392160 };
+      const steamAppMap = { 'Satisfactory': 526870, 'SCUM': 513710, 'Enshrouded': 1203620, 'Conan Exiles': 440900, 'Project Zomboid': 108600, 'World of Sea Battle': 2251500, 'X4: Foundations': 392160, 'EVE Online': 8500 };
       // Icons for non-Steam launcher games, matched by regex against the detected game name.
       // Only add entries backed by an asset actually present in static/ — no external CDN
       // guessing, those links rot/404 silently.
       const nonSteamIconMap = [
+        [/world of warcraft:? forever/i, '/static/wow-forever.png'],
         [/world of warcraft/i, '/static/WoW_icon.svg'],
       ];
       function nonSteamIcon(game) {
