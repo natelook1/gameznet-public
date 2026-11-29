@@ -283,7 +283,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.15.20"
+VERSION = "1.15.21"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -844,9 +844,18 @@ def _maybe_background_auto_update():
             cfg = json.load(f)
     except Exception:
         cfg = {}
-    if cfg.get("auto_update_attempt") == key:
-        return
-    cfg["auto_update_attempt"] = key
+    # An install that left us on the same version (e.g. GitHub served the previous
+    # installer) gets retried: up to 3 tries per version pair, 10 minutes apart.
+    prev = cfg.get("auto_update_attempt")
+    if isinstance(prev, str):
+        prev = {"key": prev, "count": 1, "at": 0}
+    if isinstance(prev, dict) and prev.get("key") == key:
+        if prev.get("count", 1) >= 3 or time.time() - prev.get("at", 0) < 600:
+            return
+        tries = prev.get("count", 1) + 1
+    else:
+        tries = 1
+    cfg["auto_update_attempt"] = {"key": key, "count": tries, "at": time.time()}
     _write_config(cfg)
     log.info("Auto-update: installing %s (from %s) in the background", _latest_version, VERSION)
     _icon = icon_holder.get("icon")
@@ -2657,11 +2666,27 @@ def api_update():
     if getattr(sys, "frozen", False):
         try:
             tmp = os.path.join(tempfile.gettempdir(), "GamezNET-Setup.exe")
-            log.info("Downloading installer from %s", INSTALLER_URL)
-            req = urllib.request.Request(INSTALLER_URL, headers={"User-Agent": "GamezNET"})
-            with urllib.request.urlopen(req, timeout=60, context=ctx) as resp:
-                with open(tmp, "wb") as f:
-                    f.write(resp.read())
+            # Prefer the exact release: GitHub's /latest/ redirect lags a fresh release by
+            # a minute or so and handed out the previous installer (2026-11-28, v1.15.20).
+            urls = [INSTALLER_URL]
+            if _latest_version:
+                urls.insert(0, INSTALLER_URL.replace("/latest/download/", f"/download/v{_latest_version}/"))
+            last_err = None
+            for url in urls:
+                try:
+                    log.info("Downloading installer from %s", url)
+                    req = urllib.request.Request(url, headers={"User-Agent": "GamezNET"})
+                    with urllib.request.urlopen(req, timeout=60, context=ctx) as resp:
+                        data = resp.read()
+                    with open(tmp, "wb") as f:
+                        f.write(data)
+                    last_err = None
+                    break
+                except Exception as e:
+                    last_err = e
+                    log.warning("Installer download from %s failed: %r", url, e)
+            if last_err:
+                raise last_err
         except Exception as e:
             log.error("Installer download failed: %r", e, exc_info=True)
             return jsonify({"error": f"Failed to download installer: {repr(e)}"}), 500

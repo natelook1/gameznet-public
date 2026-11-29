@@ -1157,7 +1157,7 @@
         const drivable = vehDrivable(v);
         const destroyed = isVehicleDestroyed(v);
         const thumb = vehIconUrl(v);
-        return `<div class="vehicle-card">
+        return `<div class="vehicle-card" id="veh-card-${v.id}">
           <div class="vehicle-type">${thumb ? `<img src="${thumb}" style="height:28px;vertical-align:middle;margin-right:8px;transform:rotate(90deg);${destroyed ? 'opacity:.6;' : ''}">` : ''}${escHtml(vehName(v.type))} <span style="font-size:11px;color:var(--muted);">#${v.id}</span>
             ${drivable ? '<span class="tag trait-pos" style="margin-left:6px;">drivable</span>' : ''}
             ${v.driver ? `<span class="online-badge" style="margin-left:6px;">🚗 ${escHtml(v.driver)}</span>` : ''}</div>
@@ -1576,7 +1576,17 @@
 
     // ── Vehicle icons: the game's mechanics-window art (tools/pz-veh/build_veh_icons.py),
     // tinted per discovery tier on a canvas and cached as data URLs.
-    let VEH_ICONS = null, VEH_ICON_H = 22;
+    let VEH_ICONS = null, VEH_ICON_H = 22, VEH_3D = null;   // VEH_3D: iso sprites (tools/pz-veh/render_vehicles.py)
+    // Tiles per vehicle-script game unit (a sedan's 2.6 units is about 4.6 tiles).
+    const VEH_TILES_PER_UNIT = 1.77;
+    const _veh3dImg = new Map();
+    function veh3dSheet(v) {
+      const id = VEH_3D?.scripts?.[String(v.type || '').replace(/^Base\./, '')];
+      if (!id) return null;
+      let img = _veh3dImg.get(id);
+      if (!img) { img = new Image(); img.onload = () => isoRedrawMarkers(); img.src = `${VEH_3D.base}3d/${id}.webp`; _veh3dImg.set(id, img); }
+      return img.complete && img.naturalWidth ? img : null;
+    }
     // Icon height by zoom: big up close, shrinking out to a plain dot-sized car.
     const vehIconHeight = () => [32, 22, 14, 10][Math.max(0, TILE_ZOOM_MAX - (leafletMap?.getZoom() ?? TILE_ZOOM_MAX))] ?? 8;
     const _vehImg = new Map(), _vehIconCache = new Map(), _vehIsoImg = new Map();
@@ -1588,9 +1598,10 @@
           const r = await fetch(base + 'families.json');
           if (!r.ok) continue;
           VEH_ICONS = { base, ...(await r.json()) };
+          fetch(base + '3d.json').then(x => x.ok ? x.json() : null).then(d => { if (d) { VEH_3D = { base, ...d }; isoRedrawMarkers(); } }).catch(() => {});
           const loads = [];
           for (const fam of Object.keys(VEH_ICONS.families))
-            for (const part of ['body', 'lines', ...Object.keys(VEH_PART_KEYS)]) {
+            for (const part of ['body', 'lines', ...(VEH_ICONS.families[fam][2] || Object.keys(VEH_PART_KEYS))]) {
               const img = new Image();
               loads.push(new Promise(ok => { img.onload = () => { _vehImg.set(`${fam}_${part}`, img); ok(); }; img.onerror = ok; }));
               img.src = `${base}${fam}_${part}.png`;
@@ -1605,6 +1616,38 @@
     // Facing in degrees clockwise from north (map up / world -y); unknown = north.
     const VEH_DIR_DEG = { N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 225, W: 270, NW: 315 };
     const vehHeading = v => VEH_DIR_DEG[v.dir] ?? 0;
+    // Map click on a car: open the Vehicles tab with that car's card highlighted.
+    window.showVehicleCard = function(id) {
+      const set = (sel, val) => { const el = document.getElementById(sel); if (el) el[el.type === 'checkbox' ? 'checked' : 'value'] = val; };
+      set('veh-search', ''); set('veh-town', ''); set('veh-drivable', false);
+      const v = (pzData.vehicles || []).find(x => String(x.id) === String(id));
+      if (v && isVehicleDestroyed(v)) set('veh-show-destroyed', true);
+      setView('vehicles'); renderVehicles();
+      const card = document.getElementById(`veh-card-${id}`);
+      if (!card) return;
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      card.style.transition = 'box-shadow .3s'; card.style.boxShadow = '0 0 0 2px var(--accent)';
+      setTimeout(() => { card.style.boxShadow = ''; }, 2500);
+    };
+    // Hover text: only what the discovery tier has revealed.
+    function vehTooltip(v) {
+      const pct = x => x == null ? '?' : Math.round(x * 100) + '%';
+      const lines = [vehName(v.type) + (v.town ? ` · ${v.town}` : '')];
+      if (isVehicleDestroyed(v)) { lines.push('Wrecked'); return lines.join('\n'); }
+      const p = v.parts || {};
+      if (v.disc === 'spotted') lines.push('Spotted from a distance', 'Walk up to check tyres and glass');
+      else {
+        if (vehKnown(v)) {
+          lines.push(`Condition ${pct(vehCondition(v))}${vehDrivable(v) ? ' · drivable' : ' · not drivable'}`);
+          lines.push(`Engine ${pct(p.Engine)} · Battery ${pct(p.Battery)}${v.fuel != null ? ` · Fuel ${pct(v.fuel)}` : ''}`);
+        } else lines.push('Looked over (get in to check engine and fuel)');
+        lines.push(`Tyres ${['TireFrontLeft', 'TireFrontRight', 'TireRearLeft', 'TireRearRight'].map(k => pct(p[k])).join(' ')}`);
+        if (p.Windshield != null) lines.push(`Windshield ${pct(p.Windshield)}`);
+      }
+      if (v.driver) lines.push(`Driven by ${v.driver}`);
+      if (v.seen) lines.push(`Seen ${vehSeenAgo(v.seen)}`);
+      return lines.join('\n');
+    }
     function vehFamily(type) {
       const t = String(type || '').replace(/^Base\./, '');
       const sc = VEH_ICONS?.scripts || {};
@@ -1713,7 +1756,8 @@
           }),
           zIndexOffset: -100,
         }).addTo(leafletMap);
-        marker.bindTooltip(escHtml(`${vehName(v.type)} (${destroyed ? 'destroyed' : !vehKnown(v) ? (v.disc === 'looked' ? 'looked over' : 'spotted') : Math.round(vehCondition(v) * 100) + '% cond' + (v.fuel != null ? ', ' + Math.round(v.fuel * 100) + '% fuel' : '') + (vehDrivable(v) ? ', drivable' : '')})`), { direction: 'top', offset: [0, -4], className: 'player-label' });
+        marker.bindTooltip(escHtml(vehTooltip(v)).replace(/\n/g, '<br>'), { direction: 'top', offset: [0, -4], className: 'player-label' });
+        if (v.id != null) marker.on('click', e => { L.DomEvent.stopPropagation(e); showVehicleCard(v.id); });
         vehicleMarkerMap.set(id, { marker, key });
       });
 
@@ -2433,6 +2477,38 @@
       }
 
       // Vehicle art laid flat on the iso ground: image width -> world x, length -> world y.
+      // Rendered 3D sprite: one of 8 facings, scaled to the map, with a ground shadow
+      // that takes the condition colour once someone has looked the car over.
+      function drawVehicle3d(v, label) {
+        const sheet = veh3dSheet(v);
+        const p0 = vpToPx(v.x, v.y, 0), px = vpToPx(v.x + 1, v.y, 0), py = vpToPx(v.x, v.y + 1, 0);
+        if (!sheet || !p0 || !px || !py) return false;
+        const wx = { x: px.x - p0.x, y: px.y - p0.y }, wy = { x: py.x - p0.x, y: py.y - p0.y };
+        const tile = Math.hypot(wx.x, wx.y);
+        if (tile < 1.5) return false;
+        const F = VEH_3D.frame, idx = Math.max(0, (VEH_3D.dirs || []).indexOf(v.dir || 'N'));
+        // one game unit along the ground x axis is pxPerUnit * 0.7906 px in the render (2:1 dimetric)
+        const s = tile * VEH_TILES_PER_UNIT / (VEH_3D.pxPerUnit * 0.7906);
+        const wrecked = isVehicleDestroyed(v);
+        const cond = wrecked ? null : vehKnown(v) ? vehCondition(v)
+          : v.disc === 'looked' ? (() => { const t = ['TireFrontLeft', 'TireFrontRight', 'TireRearLeft', 'TireRearRight']
+              .map(k => v.parts?.[k]).filter(x => x != null); return t.length ? t.reduce((a, b) => a + b, 0) / t.length : null; })() : null;
+        ctx.save();
+        ctx.setTransform(wx.x, wx.y, wy.x, wy.y, p0.x, p0.y);       // ground plane, world units
+        ctx.beginPath(); ctx.arc(0, 0, 2.1, 0, Math.PI * 2);
+        ctx.fillStyle = cond == null ? 'rgba(0,0,0,0.35)' : vehCondRgb(cond) + '73';
+        ctx.fill();
+        ctx.restore();
+        ctx.save();
+        ctx.globalAlpha = wrecked ? 0.75 : v.disc === 'spotted' ? 0.85 : 1;
+        if (wrecked) ctx.filter = 'grayscale(0.6) brightness(0.45)';
+        else if (v.disc === 'spotted') ctx.filter = 'grayscale(0.7) brightness(0.92)';
+        ctx.drawImage(sheet, idx * F, 0, F, F, p0.x - F * s / 2, p0.y - F * s / 2, F * s, F * s);
+        ctx.restore();
+        if (label) _isoCanvasHits.push({ x: p0.x, y: p0.y, r: Math.max(8, tile * 2), label, veh: v.id });
+        return true;
+      }
+
       function drawVehicle(v, alpha, label) {
         const url = vehIconUrl(v);
         const p0 = vpToPx(v.x, v.y, 0), px = vpToPx(v.x + 1, v.y, 0), py = vpToPx(v.x, v.y + 1, 0);
@@ -2455,7 +2531,7 @@
         ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 2;
         ctx.drawImage(img, 0, 0);
         ctx.restore();
-        if (label) _isoCanvasHits.push({ x: p0.x, y: p0.y, r: Math.max(8, Math.hypot(ey.x, ey.y) * 2.5), label });
+        if (label) _isoCanvasHits.push({ x: p0.x, y: p0.y, r: Math.max(8, Math.hypot(ey.x, ey.y) * 2.5), label, veh: v.id });
         return true;
       }
 
@@ -2484,8 +2560,8 @@
           if (!destroyed && !chk('map-show-vehicles')) return;
           const engine = v.parts?.Engine ?? 0;
           const color  = destroyed ? '#6b7280' : !vehKnown(v) ? '#94a3b8' : engine > 0.6 ? '#60a5fa' : engine > 0.3 ? '#f59e0b' : '#ef4444';
-          const lbl = `${vehName(v.type)}\n${destroyed ? 'Destroyed' : !vehKnown(v) ? (v.disc === 'looked' ? 'Looked over' : 'Spotted') : Math.round(engine * 100) + '% engine'}`;
-          if (!drawVehicle(v, destroyed ? 0.6 : 1, lbl)) drawDot(v.x, v.y, color, 5, destroyed ? 0.5 : 0.85, lbl);
+          const lbl = vehTooltip(v);
+          if (!drawVehicle3d(v, lbl) && !drawVehicle(v, destroyed ? 0.6 : 1, lbl)) drawDot(v.x, v.y, color, 5, destroyed ? 0.5 : 0.85, lbl);
           if (!destroyed) drawLabel(v.x, v.y, 0, vehName(v.type), '#93c5fd');
         });
       }
@@ -2830,6 +2906,16 @@
           const tip = document.getElementById('pixi-tooltip');
           if (tip) tip.style.display = 'none';
         });
+        // Click a car on the iso map: jump to its card (drags don't count).
+        let _isoDown = null;
+        isoWrap.addEventListener('pointerdown', e => { _isoDown = [e.clientX, e.clientY]; });
+        isoWrap.addEventListener('click', e => {
+          if (_isoDown && Math.hypot(e.clientX - _isoDown[0], e.clientY - _isoDown[1]) > 4) return;
+          const rect = isoWrap.getBoundingClientRect();
+          const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+          const h = _isoCanvasHits.find(h => h.veh != null && (mx - h.x) ** 2 + (my - h.y) ** 2 <= h.r * h.r);
+          if (h) { e.stopPropagation(); showVehicleCard(h.veh); }
+        }, true);
         isoWrap.addEventListener('mouseleave', () => {
           const tip = document.getElementById('pixi-tooltip');
           if (tip) tip.style.display = 'none';
