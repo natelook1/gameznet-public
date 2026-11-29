@@ -450,6 +450,7 @@
 
       <section class="view" id="view-players">
         <div class="card"><div id="players-table" class="muted">Loading...</div></div>
+        <div class="card"><h3>Building activity</h3><div id="players-building" class="muted">Loading...</div></div>
       </section>
 
       <section class="view" id="view-saves">
@@ -2469,6 +2470,30 @@
       $('players-table').innerHTML = `<table><thead><tr><th>Name</th><th>Status</th><th class="num">Health</th><th>Last position</th></tr></thead><tbody>${rows}</tbody></table>`;
       $('players-table').querySelectorAll('a[data-x]').forEach(a => a.onclick = e => { e.preventDefault(); showView('map'); view.cx = +a.dataset.x; view.cy = +a.dataset.y; view.scale = 0.004; if (a.dataset.on) { openTrain(a.dataset.n, 'players'); followTrain = true; renderTrain(); } draw(); });
     } catch { $('players-table').textContent = 'Live data offline.'; }
+    loadBuildingSummary();
+  }
+
+  // Building activity per player (sf_activity counts, 7 days): 24 h and 7 day totals,
+  // a bar per day (green built, red dismantled), last build and the busiest areas.
+  async function loadBuildingSummary() {
+    const el = $('players-building');
+    let s;
+    try { s = await getJSON(`${API}/activity/summary`); } catch { el.textContent = 'Unavailable.'; return; }
+    if (!s.players.length) { el.textContent = 'Nobody has built anything in the last 7 days.'; return; }
+    const ago = t => { const m = Math.round((s.now - t) / 60000); return m < 60 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
+    const pm = c => `<span style="color:var(--green)">+${fmt(c.built)}</span> <span style="color:var(--red)">−${fmt(c.dismantled)}</span>`;
+    const maxDay = Math.max(1, ...s.players.flatMap(p => p.days.map(d => d.built + d.dismantled)));
+    const bars = days => `<div style="display:flex;align-items:flex-end;gap:2px;height:28px" title="Last 7 days, oldest first">` + days.map(d => {
+      const h = v => Math.round(26 * v / maxDay);
+      return `<div style="width:8px;display:flex;flex-direction:column;justify-content:flex-end" title="+${d.built} / −${d.dismantled}">` +
+        `<i style="display:block;height:${h(d.dismantled)}px;background:var(--red)"></i><i style="display:block;height:${h(d.built)}px;background:var(--green)"></i></div>`;
+    }).join('') + '</div>';
+    const rows = s.players.map(p => `<tr><td>${esc(p.name)}</td><td class="num">${pm(p.day)}</td><td class="num">${pm(p.week)}</td><td>${bars(p.days)}</td>` +
+      `<td>${p.areas.map(a => `<a href="#" data-x="${a.x}" data-y="${a.y}">${esc(a.near || `${fmt(a.x / 100)}, ${fmt(a.y / 100)} m`)}</a>`).join(', ')}</td>` +
+      `<td class="muted">${p.last ? ago(p.last) : '–'}</td></tr>`).join('');
+    el.classList.remove('muted');
+    el.innerHTML = `<table><thead><tr><th>Player</th><th class="num">24 h</th><th class="num">7 days</th><th>Per day</th><th>Busiest areas</th><th>Last build</th></tr></thead><tbody>${rows}</tbody></table>`;
+    el.querySelectorAll('a[data-x]').forEach(a => a.onclick = e => { e.preventDefault(); showView('map'); view.cx = +a.dataset.x; view.cy = +a.dataset.y; view.scale = 0.004; draw(); });
   }
 
   async function loadSaves() {
