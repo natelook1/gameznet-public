@@ -177,6 +177,10 @@
     .vehicle-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
     .vehicle-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
     .vehicle-type { font-size: 14px; font-weight: 600; }
+    .vehicle-card.fav { border-color: #facc15; box-shadow: 0 0 0 1px rgba(250,204,21,.35); }
+    .veh-fav { float: right; background: none; border: none; cursor: pointer; font-size: 18px; line-height: 1; padding: 0 2px; color: var(--muted); }
+    .veh-fav.on { color: #facc15; }
+    .veh-fav:hover { color: #fde047; }
     .parts-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; }
     .part-row { display: flex; align-items: center; gap: 6px; }
     .part-name { font-size: 11px; color: var(--muted); width: 72px; flex-shrink: 0; }
@@ -618,6 +622,39 @@
       if (rest.length) n += ' (' + split(rest.join(' ')) + ')';
       return n;
     };
+    // Favourite vehicles: up to 3 per player, saved on the server (follows you between
+    // the desktop app and mobile). Pinned to the top of the Vehicles list, starred on the map.
+    let VEH_FAVS = new Set(), VEH_FAV_MAX = 3;
+    const vehIsFav = v => v && v.id != null && VEH_FAVS.has(v.id);
+    function vehFavsRedraw() {
+      if (typeof renderVehicles === 'function') renderVehicles();
+      if (typeof _mapMode !== 'undefined' && _mapMode === 'iso') { if (typeof isoRedrawMarkers === 'function') isoRedrawMarkers(); }
+      else if (typeof redrawVehicles === 'function') redrawVehicles();
+    }
+    async function loadVehFavs() {
+      if (typeof GZN_TOKEN === 'undefined' || !GZN_TOKEN) return;   // a 401 here would stop live updates
+      try {
+        const r = await fetch(`${API_BASE}/api/pz/vehicles/favourites`);
+        if (!r.ok) return;
+        const d = await r.json();
+        VEH_FAVS = new Set(d.ids || []); VEH_FAV_MAX = d.max || 3;
+        vehFavsRedraw();
+      } catch (_) {}
+    }
+    window.toggleVehFav = async function(id) {
+      const fav = !VEH_FAVS.has(id);
+      if (typeof GZN_TOKEN === 'undefined' || !GZN_TOKEN) { alert('Open this in the GamezNET app to save favourites.'); return; }
+      try {
+        const r = await fetch(`${API_BASE}/api/pz/vehicles/favourites`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, fav }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { alert(d.error || (r.status === 401 ? 'Sign in to GamezNET to save favourites.' : 'Could not save favourite.')); return; }
+        VEH_FAVS = new Set(d.ids || []);
+        vehFavsRedraw();
+      } catch (_) { alert('Could not save favourite.'); }
+    };
+    setTimeout(loadVehFavs, 0);
+
     let leafletMap = null;
     let playerMarkers = [];
 
@@ -1254,6 +1291,8 @@
         type: (a, b) => vehName(a.type).localeCompare(vehName(b.type)),
       }[sort];
       vehicles = [...vehicles].sort(cmp);
+      const favs = allVehicles.filter(vehIsFav).sort(cmp);
+      vehicles = [...favs, ...vehicles.filter(v => !vehIsFav(v))];
 
       document.getElementById('veh-count').textContent = vehicles.length === allVehicles.length ? allVehicles.length : `${vehicles.length} / ${allVehicles.length}`;
       document.getElementById('veh-drivable-count').textContent = allVehicles.filter(vehDrivable).length;
@@ -1274,8 +1313,10 @@
         const drivable = vehDrivable(v);
         const destroyed = isVehicleDestroyed(v);
         const thumb = vehIconUrl(v);
-        return `<div class="vehicle-card" id="veh-card-${v.id}">
-          <div class="vehicle-type">${thumb ? `<img src="${thumb}" style="height:28px;vertical-align:middle;margin-right:8px;transform:rotate(90deg);${destroyed ? 'opacity:.6;' : ''}">` : ''}${escHtml(vehName(v.type))} <span style="font-size:11px;color:var(--muted);">#${v.id}</span>
+        const fav = vehIsFav(v);
+        const star = v.id == null ? '' : `<button class="veh-fav${fav ? ' on' : ''}" title="${fav ? 'Remove from favourites' : `Add to favourites (up to ${VEH_FAV_MAX})`}" onclick="toggleVehFav(${Number(v.id)})">${fav ? '★' : '☆'}</button>`;
+        return `<div class="vehicle-card${fav ? ' fav' : ''}" id="veh-card-${v.id}">
+          <div class="vehicle-type">${star}${thumb ? `<img src="${thumb}" style="height:28px;vertical-align:middle;margin-right:8px;transform:rotate(90deg);${destroyed ? 'opacity:.6;' : ''}">` : ''}${escHtml(vehName(v.type))} <span style="font-size:11px;color:var(--muted);">#${v.id}</span>
             ${drivable ? '<span class="tag trait-pos" style="margin-left:6px;">drivable</span>' : ''}
             ${v.driver ? `<span class="online-badge" style="margin-left:6px;">🚗 ${escHtml(v.driver)}</span>` : ''}</div>
           <div style="font-size:11px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap;">
@@ -1754,7 +1795,7 @@
     // Hover text: only what the discovery tier has revealed.
     function vehTooltip(v) {
       const pct = x => x == null ? '?' : Math.round(x * 100) + '%';
-      const lines = [vehName(v.type) + (v.town ? ` · ${v.town}` : '')];
+      const lines = [(vehIsFav(v) ? '★ ' : '') + vehName(v.type) + (v.town ? ` · ${v.town}` : '')];
       if (isVehicleDestroyed(v)) { lines.push('Wrecked'); return lines.join('\n'); }
       const p = v.parts || {};
       if (v.disc === 'spotted') lines.push('Spotted from a distance', 'Walk up to check tyres and glass');
@@ -1826,7 +1867,7 @@
     function _vehicleMarkerKey(v) {
       const destroyed = isVehicleDestroyed(v);
       const engine = v.parts?.Engine ?? 0;
-      return `${Math.round(vehHeading(v))}:${VEH_ICON_H}:${_vehImg.size}:${JSON.stringify(v.parts || {})}:${v.disc || ''}:${destroyed ? 1 : 0}:${Math.round(engine * 10)}:${Math.round((v.fuel ?? -0.1) * 10)}:${v.x.toFixed(1)}:${v.y.toFixed(1)}`;
+      return `${vehIsFav(v) ? 'f' : ''}${Math.round(vehHeading(v))}:${VEH_ICON_H}:${_vehImg.size}:${JSON.stringify(v.parts || {})}:${v.disc || ''}:${destroyed ? 1 : 0}:${Math.round(engine * 10)}:${Math.round((v.fuel ?? -0.1) * 10)}:${v.x.toFixed(1)}:${v.y.toFixed(1)}`;
     }
 
     function redrawVehicles() {
@@ -1871,7 +1912,7 @@
         const marker = L.marker(pzToLatLng(v.x, v.y), {
           icon: url ? L.divIcon({
             className: '',
-            html: `<div style="width:${box}px;height:${box}px;display:flex;align-items:center;justify-content:center;"><img src="${url}" style="width:${iw}px;height:${ih}px;opacity:${destroyed ? 0.6 : 1};filter:drop-shadow(0 0 1px #000);transform:rotate(${vehHeading(v)}deg)"></div>`,
+            html: `<div style="position:relative;width:${box}px;height:${box}px;display:flex;align-items:center;justify-content:center;">${vehIsFav(v) ? '<span style="position:absolute;top:-9px;right:-7px;font-size:11px;color:#facc15;text-shadow:0 0 2px #000,0 0 2px #000;">★</span>' : ''}<img src="${url}" style="width:${iw}px;height:${ih}px;opacity:${destroyed ? 0.6 : 1};filter:drop-shadow(0 0 1px #000);transform:rotate(${vehHeading(v)}deg)"></div>`,
             iconSize: [box, box], iconAnchor: [box / 2, box / 2],
           }) : L.divIcon({
             className: '',
@@ -2744,6 +2785,7 @@
           const color  = destroyed ? '#6b7280' : !vehKnown(v) ? '#94a3b8' : engine > 0.6 ? '#60a5fa' : engine > 0.3 ? '#f59e0b' : '#ef4444';
           const lbl = vehTooltip(v);
           if (!drawVehicle3d(v, lbl) && !drawVehicle(v, destroyed ? 0.6 : 1, lbl)) drawDot(v.x, v.y, color, 5, destroyed ? 0.5 : 0.85, lbl);
+          if (vehIsFav(v)) drawEmoji(v.x - 1.5, v.y - 1.5, 0, '⭐', 7);
         });
         // No permanent names: vehicle info shows on hover only (2026-11-29, keeps the map clean).
       }
