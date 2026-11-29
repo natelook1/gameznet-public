@@ -87,7 +87,8 @@
     .gear-icon.blank { border-radius: 4px; background: var(--border); opacity: .5; }
     .gear-name { font-size: 10px; line-height: 1.2; text-align: center; color: var(--text); overflow: hidden;
       display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
-    .gear-tip { display: none; position: absolute; z-index: 30; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%);
+    /* fixed + placed by placeGearTip() so cards with overflow:hidden and the sidebar can't clip it */
+    .gear-tip { display: none; position: fixed; z-index: 1000; left: 0; top: 0;
       width: 200px; padding: 8px 10px; background: var(--surface, #111827); border: 1px solid var(--border); border-radius: 6px;
       box-shadow: 0 6px 18px rgba(0,0,0,.45); font-size: 11px; color: var(--text); text-align: left; pointer-events: none; }
     .gear-slot:hover .gear-tip, .gear-slot:focus .gear-tip { display: block; }
@@ -737,6 +738,20 @@
         <div class="gear-tip"><b>${name}</b>${loc}${rows.join('')}${note}</div></div>`;
     }
 
+    function placeGearTip(e) {
+      const slot = e.target.closest?.('.gear-slot'); if (!slot) return;
+      const tip = slot.querySelector('.gear-tip'); if (!tip) return;
+      tip.style.display = 'block';
+      const s = slot.getBoundingClientRect(), t = tip.getBoundingClientRect(), m = 8;
+      let left = s.left + s.width / 2 - t.width / 2;
+      left = Math.max(m, Math.min(left, window.innerWidth - t.width - m));
+      let top = s.top - t.height - 6;
+      if (top < m) top = s.bottom + 6;
+      tip.style.left = left + 'px'; tip.style.top = top + 'px'; tip.style.display = '';
+    }
+    document.addEventListener('mouseover', placeGearTip);
+    document.addEventListener('focusin', placeGearTip);
+
     function prettifyWound(id) {
       return id.replace(/^Base\.Wound_/, '').replace(/_/g, ' ').replace(/Male|Female/g, '').trim();
     }
@@ -980,7 +995,9 @@
           hasWoundData = bites.length || wounds.length;
         }
         const traitTagsHtml = traits.map(t => `<span class="tag ${NEG_TRAITS.has(t) ? 'trait-neg' : 'trait-pos'}">${t}</span>`).join('');
-        const gearTagsHtml = clothing.map(gearSlotHtml).join('');
+        // The blob scrape also catches inventory items (keys, water bottles, tools); once
+        // the wearables table is loaded, only show IDs it knows.
+        const gearTagsHtml = clothing.filter(id => !PZ_ITEMS || pzItem(id)).map(gearSlotHtml).join('');
 
         const killTotal = Object.values(p.kills || {}).reduce((s, v) => s + v, 0);
         const weaponKills = Object.keys(p.kills_by_weapon || {}).length ? p.kills_by_weapon : (life?.alive ? life.weapons : null);
