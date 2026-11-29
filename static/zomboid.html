@@ -493,8 +493,8 @@
                 <button id="map-mode-btn" onclick="toggleMapMode()" style="background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.4);color:#ef4444;padding:3px 8px;border-radius:5px;cursor:pointer;font-size:12px;">Iso View</button>
               </div>
               <div id="map-layers">
-                  <div class="map-chip-group"><span class="map-chip-group-name">Survivors</span><label class="map-chip" title="Players (🟢 healthy, 🔴 infected)"><input type="checkbox" id="map-show-players" checked onchange="mapRedrawAll()"><span>🟢</span>Players</label><label class="map-chip" title="Dead"><input type="checkbox" id="map-show-dead" checked onchange="mapRedrawAll()"><span>💀</span>Dead</label><label class="map-chip" title="Graves"><input type="checkbox" id="map-show-graves" checked onchange="mapRedrawAll()"><span>🪦</span>Graves</label><label class="map-chip" title="Dead players' zombies, last seen spot"><input type="checkbox" id="map-show-reanimated" checked onchange="mapRedrawAll()"><span>🧟</span>Reanimated</label></div>
-                  <div class="map-chip-group"><span class="map-chip-group-name">Bases</span><label class="map-chip" title="Safehouses"><input type="checkbox" id="map-show-safehouses" checked onchange="mapRedrawAll()"><span>🏠</span>Safehouses</label><label class="map-chip" title="Campfires"><input type="checkbox" id="map-show-campfires" checked onchange="mapRedrawAll()"><span>🔥</span>Campfires</label><label class="map-chip" title="Farming"><input type="checkbox" id="map-show-farming" checked onchange="mapRedrawAll()"><span>🌿</span>Farming</label><label class="map-chip" title="Traps"><input type="checkbox" id="map-show-traps" checked onchange="mapRedrawAll()"><span>🕷</span>Traps</label><label class="map-chip" title="Animals"><input type="checkbox" id="map-show-animals" checked onchange="mapRedrawAll()"><span>🐄</span>Animals</label><label class="map-chip" title="Generators (last known; faded = not in the latest scan)"><input type="checkbox" id="map-show-generators" checked onchange="mapRedrawAll()"><span>⚡</span>Generators</label></div>
+                  <div class="map-chip-group"><span class="map-chip-group-name">Survivors</span><label class="map-chip" title="Players (🟢 healthy, 🔴 infected)"><input type="checkbox" id="map-show-players" checked onchange="mapRedrawAll()"><span>🟢</span>Players</label><label class="map-chip" title="Graves"><input type="checkbox" id="map-show-graves" checked onchange="mapRedrawAll()"><span>🪦</span>Graves</label><label class="map-chip" title="Dead players' zombies, last seen spot"><input type="checkbox" id="map-show-reanimated" checked onchange="mapRedrawAll()"><span>🧟</span>Reanimated</label></div>
+                  <div class="map-chip-group"><span class="map-chip-group-name">Bases</span><label class="map-chip" title="Safehouses"><input type="checkbox" id="map-show-safehouses" checked onchange="mapRedrawAll()"><span>🏠</span>Safehouses</label><label class="map-chip" title="Campfires"><input type="checkbox" id="map-show-campfires" checked onchange="mapRedrawAll()"><span>🔥</span>Campfires</label><label class="map-chip" title="Farming"><input type="checkbox" id="map-show-farming" checked onchange="mapRedrawAll()"><span>🌿</span>Farming</label><label class="map-chip" title="Traps"><input type="checkbox" id="map-show-traps" checked onchange="mapRedrawAll()"><span>🕷</span>Traps</label><label class="map-chip" title="Animals"><input type="checkbox" id="map-show-animals" checked onchange="mapRedrawAll()"><span>🐄</span>Animals</label><label class="map-chip" title="Generators (as last seen; faded = nobody nearby now)"><input type="checkbox" id="map-show-generators" checked onchange="mapRedrawAll()"><span>⚡</span>Generators</label></div>
                   <div class="map-chip-group"><span class="map-chip-group-name">Vehicles</span><label class="map-chip" title="Vehicles"><input type="checkbox" id="map-show-vehicles" checked onchange="mapRedrawAll()"><span>⬜</span>Vehicles</label><label class="map-chip" title="Wrecked"><input type="checkbox" id="map-show-destroyed" checked onchange="mapRedrawAll()"><span>💥</span>Wrecked</label></div>
                   <div class="map-chip-group"><span class="map-chip-group-name">Loot</span><label class="map-chip" title="Rare"><input type="checkbox" id="map-show-rare" checked onchange="toggleRareFilters();mapRedrawAll()"><span>💎</span>Rare</label><label class="map-chip" title="Crates"><input type="checkbox" id="map-show-crates" checked onchange="mapRedrawAll()"><span>📦</span>Crates</label><label class="map-chip" title="Warning: may show 300+ markers and lag the map"><input type="checkbox" id="map-show-empty-crates" checked onchange="mapRedrawAll()"><span>⚠</span>Empty crates</label><label class="map-chip" title="Containers the game spawned: treasure-map stashes, survivor stories, basements. Not base inventory."><input type="checkbox" id="map-show-caches" checked onchange="mapRedrawAll()"><span>🎁</span>Stashes</label></div>
                   <div class="map-chip-group"><span class="map-chip-group-name">Overlays</span><label class="map-chip" title="Heatmap"><input type="checkbox" id="map-show-heatmap" checked onchange="mapRedrawAll()"><span>🌡</span>Heatmap</label><label class="map-chip" title="Zombie hordes near players (8+), arrow = walking direction"><input type="checkbox" id="map-show-hordes" checked onchange="mapRedrawAll()"><span>🧟</span>Hordes</label><label class="map-chip" title="Zombie density change over the last 6 hours (red gained, blue lost)"><input type="checkbox" id="map-show-drift" checked onchange="pzLoadDrift(true); mapRedrawAll()"><span>↗</span>Drift 6h</label><label class="map-chip" title="Towns"><input type="checkbox" id="map-show-towns" checked onchange="mapRedrawAll()"><span>🏘</span>Towns</label></div>
@@ -1909,49 +1909,32 @@
       const showCampfires = document.getElementById('map-show-campfires')?.checked;
       const showFarming   = document.getElementById('map-show-farming')?.checked;
       const showTraps     = document.getElementById('map-show-traps')?.checked;
-      const showDead      = document.getElementById('map-show-dead')?.checked;
       const showDensity   = document.getElementById('map-show-heatmap')?.checked;
 
       const ovl = pzData.overlays || {};
 
-      function addPointMarkers(list, emoji, label, show) {
+      function addPointMarkers(list, emoji, label, show, kind) {
         if (!show || !list) return;
         list.forEach(pt => {
           if (pt.x < MAP_MIN_X || pt.x > MAP_MAX_X || pt.y < MAP_MIN_Y || pt.y > MAP_MAX_Y) return;
           const m = L.marker(pzToLatLng(pt.x, pt.y), {
             icon: L.divIcon({
               className: '',
-              html: `<div style="font-size:14px;line-height:1;text-shadow:0 0 3px #000,0 0 3px #000;">${emoji}</div>`,
+              html: `<div style="font-size:14px;line-height:1;text-shadow:0 0 3px #000,0 0 3px #000;opacity:${knownAlpha(pt)};${kind ? knownRingCss(knownRing(kind, pt)) : ''}">${emoji}</div>`,
               iconSize: [16, 16], iconAnchor: [8, 8],
             }),
             zIndexOffset: -50,
           }).addTo(leafletMap);
-          m.bindTooltip(label + (pt.name ? ': ' + pt.name : ''), { direction: 'top', offset: [0, -6], className: 'player-label' });
+          m.bindTooltip(escHtml(withNote(label + (pt.name ? ': ' + pt.name : ''), kind, pt)).replace(/\n/g, '<br>'), { direction: 'top', offset: [0, -6], className: 'player-label' });
           overlayMarkers.push(m);
         });
       }
 
-      addPointMarkers(ovl.campfires, '🔥', 'Campfire', showCampfires);
-      addPointMarkers(ovl.traps,     '🕷', 'Trap', showTraps);
+      addPointMarkers(ovl.campfires, '🔥', 'Campfire', showCampfires, 'campfire');
+      addPointMarkers(ovl.traps,     '🕷', 'Trap', showTraps, 'trap');
       addPointMarkers(ovl.drums,     '🛢', 'Metal drum', showCampfires);
-      addPointMarkers(ovl.barrels,   '💧', 'Rain barrel', showCampfires);
-      addPointMarkers(ovl.troughs,   '🌾', 'Feeding trough', showCampfires);
-
-      if (showDead && ovl.dead) {
-        ovl.dead.forEach(pt => {
-          if (pt.x < MAP_MIN_X || pt.x > MAP_MAX_X || pt.y < MAP_MIN_Y || pt.y > MAP_MAX_Y) return;
-          const m = L.marker(pzToLatLng(pt.x, pt.y), {
-            icon: L.divIcon({
-              className: '',
-              html: `<div style="width:10px;height:10px;background:#6b7280;border:2px solid #000;border-radius:50%;opacity:0.8;"></div>`,
-              iconSize: [10, 10], iconAnchor: [5, 5],
-            }),
-            zIndexOffset: -200,
-          }).addTo(leafletMap);
-          m.bindTooltip('💀 ' + (pt.name || 'Dead player'), { direction: 'top', offset: [0, -6], className: 'player-label' });
-          overlayMarkers.push(m);
-        });
-      }
+      addPointMarkers(ovl.barrels,   '💧', 'Rain barrel', showCampfires, 'barrel');
+      addPointMarkers(ovl.troughs,   '🌾', 'Feeding trough', showCampfires, 'trough');
 
       if (showDensity && ovl.density && ovl.density.length > 0) {
         const densityLevels = [
@@ -2215,16 +2198,59 @@
       return `🏠 ${s.title || 'Safehouse'} · ${s.owner || '?'}${members}`;
     }
 
+    // Known base objects (generators, crops, campfires, traps, barrels, troughs) work
+    // like cars: the backend only sends what players have seen, at the tier they saw it
+    // (spotted / looked / checked), as of when they last saw it. live = someone is near now.
+    const KNOWN_TIER = { spotted: 'spotted from a distance', looked: 'looked over', checked: 'checked up close' };
+    const KNOWN_HINT = {
+      generator: { spotted: 'walk up to see fuel and condition', looked: 'stand at it for power use' },
+      plot: { spotted: 'walk up to see growth, water and health', looked: 'stand at it to check for pests' },
+      campfire: { spotted: 'walk up to see its fuel' },
+      trap: { spotted: 'walk up to see if it caught something', looked: 'stand at it to see who set it' },
+      barrel: { spotted: 'walk up to see how full it is' },
+      trough: { spotted: 'walk up to see feed and water' },
+    };
+    const knownAgo = s => { const m = Math.max(0, Math.round((Date.now() / 1000 - s) / 60)); return m < 60 ? `${m}m ago` : m < 2880 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`; };
+    function knownNote(kind, o) {
+      if (!o || !o.disc) return '';
+      const bits = [KNOWN_TIER[o.disc] || o.disc];
+      if (!o.live && o.seen) bits.push(`last seen ${knownAgo(o.seen)}`);
+      const hint = KNOWN_HINT[kind]?.[o.disc];
+      if (hint) bits.push(hint);
+      return bits.join(' · ');
+    }
+    const knownAlpha = o => o.disc && !o.live ? 0.6 : 1;
+    // Status ring once the state is known (like a car's condition outline).
+    function knownRing(kind, o) {
+      const R = '#ef4444', A = '#f59e0b', G = '#22c55e';
+      if (!o.disc) return null;
+      if (o.disc === 'spotted') return kind === 'generator' && o.on ? '#facc15' : null;
+      if (kind === 'generator') return o.fuel_pct == null ? null : o.fuel_pct < 20 ? R : o.fuel_pct < 50 ? A : G;
+      if (kind === 'plot') {
+        if (PLOT_DEAD.has(o.state)) return R;
+        if (o.ready) return G;
+        const pests = (o.mildew || 0) + (o.aphids || 0) + (o.flies || 0) + (o.slugs || 0);
+        return pests > 0 || o.weeds || (o.water_needed && o.water != null && o.water < o.water_needed * 0.5) ? A : null;
+      }
+      if (kind === 'trap') return o.animal ? G : null;
+      if (kind === 'campfire') return o.lit ? '#fb923c' : null;
+      if (kind === 'barrel') return o.max ? (o.water / o.max < 0.2 ? A : null) : null;
+      if (kind === 'trough') return (o.max_feed && (o.feed || 0) / o.max_feed < 0.2) || (o.max_water && (o.water || 0) / o.max_water < 0.2) ? A : null;
+      return null;
+    }
+    const knownRingCss = c => c ? `border:2px solid ${c};border-radius:50%;padding:1px;box-shadow:0 0 4px ${c};` : '';
+    const withNote = (label, kind, o) => { const n = knownNote(kind, o); return n ? `${label}\n${n}` : label; };
+
     // Generators (mod 2.2.0+): last-known state; live = seen in the latest scan.
     const genEmoji = g => g.on ? (g.fuel_pct != null && g.fuel_pct < 20 ? '🪫' : '⚡') : '🔌';
     function generatorLabel(g) {
       const bits = [g.on ? 'Generator ON' : 'Generator off'];
       if (g.fuel_pct != null) bits.push(`${Math.round(g.fuel_pct)}% fuel`);
       if (g.condition != null) bits.push(`${Math.round(g.condition)}% condition`);
-      if (g.on && !g.connected) bits.push('not connected');
+      if (g.on && g.connected === false) bits.push('not connected');
+      if (g.power != null) bits.push(`${Math.round(g.power * 10) / 10} power use`);
       if (g.town) bits.push(g.town);
-      if (!g.live && g.seen) bits.push(`last seen ${new Date(g.seen * 1000).toLocaleString()}`);
-      return bits.join(' · ');
+      return withNote(bits.join(' · '), 'generator', g);
     }
     const generatorsInView = () => (pzData.generators || []).filter(g => g.x != null && g.y != null
       && g.x >= MAP_MIN_X && g.x <= MAP_MAX_X && g.y >= MAP_MIN_Y && g.y <= MAP_MAX_Y);
@@ -2233,7 +2259,7 @@
     const PLOT_DEAD = new Set(['dead', 'rotten', 'destroyed']);
     const plotEmoji = p => PLOT_DEAD.has(p.state) ? '🥀' : p.ready ? '🧺' : p.crop ? '🌱' : '🟫';
     function plotLabel(p) {
-      if (!p.crop) return 'Plowed land' + (p.owner ? ` · ${p.owner}` : '');
+      if (!p.crop) return withNote('Plowed land' + (p.owner ? ` · ${p.owner}` : ''), 'plot', p);
       const bits = [p.crop.replace(/([a-z])([A-Z])/g, '$1 $2')];
       if (PLOT_DEAD.has(p.state)) bits.push(p.state);
       else if (p.ready) bits.push('ready to harvest');
@@ -2244,7 +2270,7 @@
       if (pests.length) bits.push('⚠ ' + pests.join(', '));
       if (p.weeds) bits.push('weeds');
       if (p.owner) bits.push(p.owner);
-      return bits.join(' · ');
+      return withNote(bits.join(' · '), 'plot', p);
     }
     const plotsInView = () => (pzData.farming || []).filter(p => p.x != null && p.y != null
       && p.x >= MAP_MIN_X && p.x <= MAP_MAX_X && p.y >= MAP_MIN_Y && p.y <= MAP_MAX_Y);
@@ -2367,11 +2393,11 @@
         plotsInView().forEach(p => {
           const m = L.marker(pzToLatLng(p.x, p.y), {
             icon: L.divIcon({ className: '',
-              html: `<div style="font-size:10px;line-height:1;text-shadow:0 0 2px #000,0 0 2px #000;">${plotEmoji(p)}</div>`,
+              html: `<div style="font-size:10px;line-height:1;text-shadow:0 0 2px #000,0 0 2px #000;opacity:${knownAlpha(p)};${knownRingCss(knownRing('plot', p))}">${plotEmoji(p)}</div>`,
               iconSize: [10, 10], iconAnchor: [5, 5] }),
             zIndexOffset: -70,
           }).addTo(leafletMap);
-          m.bindTooltip(escHtml(plotLabel(p)), { direction: 'top', offset: [0, -5], className: 'player-label' });
+          m.bindTooltip(escHtml(plotLabel(p)).replace(/\n/g, '<br>'), { direction: 'top', offset: [0, -5], className: 'player-label' });
           modLayerMarkers.push(m);
         });
       }
@@ -2391,11 +2417,11 @@
         generatorsInView().forEach(g => {
           const m = L.marker(pzToLatLng(g.x, g.y), {
             icon: L.divIcon({ className: '',
-              html: `<div style="font-size:14px;line-height:1;opacity:${g.live ? 1 : 0.55};text-shadow:0 0 3px #000,0 0 3px #000;">${genEmoji(g)}</div>`,
+              html: `<div style="font-size:14px;line-height:1;opacity:${knownAlpha(g)};text-shadow:0 0 3px #000,0 0 3px #000;${knownRingCss(knownRing('generator', g))}">${genEmoji(g)}</div>`,
               iconSize: [14, 14], iconAnchor: [7, 7] }),
             zIndexOffset: -50,
           }).addTo(leafletMap);
-          m.bindTooltip(escHtml(generatorLabel(g)), { direction: 'top', offset: [0, -6], className: 'player-label' });
+          m.bindTooltip(escHtml(generatorLabel(g)).replace(/\n/g, '<br>'), { direction: 'top', offset: [0, -6], className: 'player-label' });
           modLayerMarkers.push(m);
         });
       }
@@ -2577,11 +2603,15 @@
         return isoViewer.viewport.viewportToViewerElementCoordinates(vp);
       }
 
-      function drawEmoji(sx, sy, layer, emoji, size, label, alpha) {
+      function drawEmoji(sx, sy, layer, emoji, size, label, alpha, ring) {
         const pt = vpToPx(sx, sy, layer);
         if (!pt) return;
         const img = _isoEmojiImage(emoji, size);
         ctx.globalAlpha = alpha ?? 1;
+        if (ring) {
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, size + 2, 0, Math.PI * 2);
+          ctx.lineWidth = 2; ctx.strokeStyle = ring; ctx.shadowColor = ring; ctx.shadowBlur = 4; ctx.stroke(); ctx.shadowBlur = 0;
+        }
         ctx.drawImage(img, pt.x - size, pt.y - size, size * 2, size * 2);
         ctx.globalAlpha = 1;
         if (label) _isoCanvasHits.push({ x: pt.x, y: pt.y, r: size, label });
@@ -2719,20 +2749,20 @@
 
       // Campfires / drums
       if (chk('map-show-campfires')) {
-        const lbl = (t, pt) => t + (pt.name ? ': ' + pt.name : '');
-        (ovl.campfires || []).forEach(pt => drawEmoji(pt.x, pt.y, pt.z || 0, '🔥', 10, lbl('Campfire', pt)));
+        const lbl = (t, pt, kind) => withNote(t + (pt.name ? ': ' + pt.name : ''), kind, pt);
+        const draw = (pt, emoji, t, kind) => drawEmoji(pt.x, pt.y, pt.z || 0, emoji, 10, lbl(t, pt, kind), knownAlpha(pt), knownRing(kind, pt));
+        (ovl.campfires || []).forEach(pt => draw(pt, '🔥', 'Campfire', 'campfire'));
         (ovl.drums     || []).forEach(pt => drawEmoji(pt.x, pt.y, pt.z || 0, '🛢', 10, lbl('Metal drum', pt)));
-        (ovl.barrels   || []).forEach(pt => drawEmoji(pt.x, pt.y, pt.z || 0, '💧', 10, lbl('Rain barrel', pt)));
-        (ovl.troughs   || []).forEach(pt => drawEmoji(pt.x, pt.y, pt.z || 0, '🌾', 10, lbl('Feeding trough', pt)));
+        (ovl.barrels   || []).forEach(pt => draw(pt, '💧', 'Rain barrel', 'barrel'));
+        (ovl.troughs   || []).forEach(pt => draw(pt, '🌾', 'Feeding trough', 'trough'));
       }
 
       // Farming / traps
       if (chk('map-show-traps'))
-        (ovl.traps || []).forEach(pt => drawEmoji(pt.x, pt.y, pt.z || 0, '🕷', 9, 'Trap' + (pt.name ? ': ' + pt.name : '')));
+        (ovl.traps || []).forEach(pt => drawEmoji(pt.x, pt.y, pt.z || 0, '🕷', 9,
+          withNote('Trap' + (pt.name ? ': ' + pt.name : ''), 'trap', pt), knownAlpha(pt), knownRing('trap', pt)));
 
       // Dead players
-      if (chk('map-show-dead'))
-        (ovl.dead || []).slice(-20).forEach(d => drawEmoji(d.x, d.y, 0, '💀', 9, '💀 ' + (d.name || 'Dead player'), 0.8));
 
       // Rare
       if (chk('map-show-rare')) {
@@ -2761,13 +2791,13 @@
           .forEach(h => drawEmoji(h.x, h.y, 0, hordeDrifting(h) ? hordeArrow(h, true) : '🧟', Math.min(22, 11 + Math.sqrt(h.count)), hordeLabel(h)));
       if (chk('map-show-farming'))
         plotsInView().filter(p => inBounds(p.x, p.y))
-          .forEach(p => drawEmoji(p.x, p.y, p.z || 0, plotEmoji(p), 7, plotLabel(p)));
+          .forEach(p => drawEmoji(p.x, p.y, p.z || 0, plotEmoji(p), 7, plotLabel(p), knownAlpha(p), knownRing('plot', p)));
       if (chk('map-show-fluids'))
         fluidsInView().filter(f => inBounds(f.x, f.y))
           .forEach(f => drawEmoji(f.x, f.y, f.z || 0, fluidEmoji(f), 9, fluidLabel(f), f.live ? 1 : 0.55));
       if (chk('map-show-generators'))
         generatorsInView().filter(g => inBounds(g.x, g.y))
-          .forEach(g => drawEmoji(g.x, g.y, g.z || 0, genEmoji(g), 10, generatorLabel(g), g.live ? 1 : 0.55));
+          .forEach(g => drawEmoji(g.x, g.y, g.z || 0, genEmoji(g), 10, generatorLabel(g), knownAlpha(g), knownRing('generator', g)));
       if (chk('map-show-graves'))
         graveLives().filter(l => inBounds(l.x, l.y)).forEach(l => drawEmoji(l.x, l.y, 0, '🪦', 10, graveLabel(l)));
       if (chk('map-show-reanimated'))
