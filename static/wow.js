@@ -4191,11 +4191,26 @@ function WowLeveling({ chars }) {
                   ${(() => {
                     // XP rate from this session (addon xpSession); only shown once
                     // there are 5+ minutes of data so one quest turn-in can't fake it.
-                    const xs = c.xpSession;
-                    if (atCap || !xs || !xs.gained || (xs.seconds || 0) < 300) return '';
-                    const perHr = xs.gained / xs.seconds * 3600;
+                    // From the addon's xpLog: XP between consecutive samples taken
+                    // less than 20 minutes apart (gaps longer than that are time
+                    // offline, not play), over the most recent 3 hours of samples.
+                    if (atCap) return '';
+                    const log = (c.xpLog || []).filter(e => e && e.t);
+                    let gained = 0, secs = 0;
+                    const cutoff = (log.length ? log[log.length - 1].t : 0) - 3 * 3600;
+                    for (let i = 1; i < log.length; i++) {
+                      const a = log[i - 1], b = log[i];
+                      if (b.t < cutoff) continue;
+                      const dt = b.t - a.t;
+                      if (dt <= 0 || dt > 1200) continue;
+                      const dx = b.level === a.level ? b.xp - a.xp
+                        : b.level === a.level + 1 ? (a.xpMax - a.xp) + b.xp : 0;
+                      if (dx > 0) { gained += dx; secs += dt; }
+                    }
+                    if (gained <= 0 || secs < 300) return '';
+                    const perHr = gained / secs * 3600;
                     const toNext = Math.max(0, (p.xpMax || 0) - (p.xp || 0));
-                    return html`<div>${Math.round(perHr).toLocaleString()} XP/hour this session · next level in ~${mins(toNext / perHr * 3600)}</div>`;
+                    return html`<div>${Math.round(perHr).toLocaleString()} XP/hour recently · next level in ~${mins(toNext / perHr * 3600)}</div>`;
                   })()}
                   ${(() => {
                     const lv = (c.levels || []).filter(l => l.t).slice(-6);
