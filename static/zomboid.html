@@ -356,6 +356,11 @@
             </div>
           </div>
 
+          <div id="stats-weapons" style="display:none;">
+            <h3 style="margin-bottom: 14px; font-size: 15px; font-weight: 600;">Deadliest Weapons</h3>
+            <div class="table-container"><div class="table-rows" id="stats-weapons-table"></div></div>
+          </div>
+
           <div>
             <h3 style="margin-bottom: 14px; font-size: 15px; font-weight: 600;">Death Leaderboard</h3>
             <div class="table-container">
@@ -1040,6 +1045,27 @@
         </div>`;
         }).join('') || '<div class="table-row" style="grid-column:1/-1;text-align:center;color:var(--muted);">No kill data</div>';
       document.getElementById('stats-kills-table').innerHTML = killRows;
+
+      // Deadliest weapons and weapon families, everyone across all lives (mod 2.12.0+ / 2.15.0+).
+      const wTotals = {}, tTotals = {}, wBest = {};
+      for (const l of (livesData.lives || [])) {
+        for (const [w, n] of Object.entries(l.weapons || {})) {
+          wTotals[w] = (wTotals[w] || 0) + n;
+          if (!wBest[w] || n > wBest[w].n) wBest[w] = { n, who: l.character || l.username };
+        }
+        for (const [t, n] of Object.entries(l.weapon_types || {})) tTotals[t] = (tTotals[t] || 0) + n;
+      }
+      const wRows = Object.entries(wTotals).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 10);
+      const wEl = document.getElementById('stats-weapons');
+      if (wEl) {
+        wEl.style.display = wRows.length ? '' : 'none';
+        const tLine = Object.entries(tTotals).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])
+          .map(([t, n]) => `${escHtml(t)} ${n}`).join(' · ');
+        document.getElementById('stats-weapons-table').innerHTML = wRows.map(([w, n], i) => `<div class="table-row" style="grid-template-columns:2fr 1fr 2fr;">
+            <div style="font-weight:600">${i + 1}. ${escHtml(w)}</div><div>${n} kills</div>
+            <div style="font-size:11px;color:var(--muted)">best: ${escHtml(wBest[w].who)} (${wBest[w].n})</div></div>`).join('')
+          + (tLine ? `<div class="table-row" style="grid-template-columns:1fr;font-size:12px;color:var(--muted)">By type: ${tLine}</div>` : '');
+      }
 
       // Skill leaders — for each skill, find the player with the highest level
       const skillLeaders = {};
