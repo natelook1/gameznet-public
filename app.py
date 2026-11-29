@@ -886,8 +886,13 @@ def api_auto_update():
     try:
         with open(CONFIG_FILE) as f:
             cfg = json.load(f)
-    except Exception:
+    except FileNotFoundError:
         cfg = {}
+    except Exception as e:
+        # Never replace an unreadable config with a settings-only one: that
+        # silently drops the player's key and VPN IP.
+        log.error("Auto-update: config unreadable, not saving: %s", e)
+        return jsonify({"error": "config unreadable"}), 500
     cfg["auto_update"] = enabled
     _write_config(cfg)
     log.info("Auto-update %s", "enabled" if enabled else "disabled")
@@ -911,6 +916,10 @@ def api_connect():
         with open(CONFIG_FILE, "r") as f:
             config_data = json.load(f)
         log.info("Config loaded — player=%s vpn_ip=%s", config_data.get("name"), config_data.get("vpn_ip"))
+        if not config_data.get("private_key") or not config_data.get("vpn_ip"):
+            log.error("Config has no WireGuard identity (keys: %s)", sorted(config_data))
+            _connecting = False
+            return jsonify({"error": "This install isn't set up yet. Enter your GamezNET token to sign in again."}), 400
 
         # Pre-connect heartbeat: tells backend to re-add UDM peer before tunnel installs
         try:
@@ -1367,6 +1376,10 @@ def api_config():
     try:
         with open(CONFIG_FILE, "r") as f:
             data = json.load(f)
+        # A config with only settings in it (no WireGuard identity) is not
+        # provisioned: show the redeem screen instead of a Connect that crashes.
+        if not data.get("private_key") or not data.get("vpn_ip"):
+            return jsonify({"provisioned": False, "name": "", "client_ip": ""})
         return jsonify({
             "provisioned": True,
             "name":      data.get("name", "Player"),
