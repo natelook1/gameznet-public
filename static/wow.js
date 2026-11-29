@@ -4019,6 +4019,68 @@ function WowCharDetail({ character, rio, onBack, onOpen }) {
   `;
 }
 
+// Family leveling race + Forever extras (addon schema 15, Extras.lua):
+// level/XP/rested, Hardcore/Self-Found badges, zone, timed buffs, talents,
+// skills and the death log. Every character in the feed, not just mine.
+function WowLeveling({ chars }) {
+  const [open, setOpen] = useState(null);
+  const rows = chars.filter(c => c.progress && c.progress.level != null)
+    .sort((a, b) => (b.progress.level + (b.progress.xpMax ? b.progress.xp / b.progress.xpMax : 0))
+                  - (a.progress.level + (a.progress.xpMax ? a.progress.xp / a.progress.xpMax : 0)));
+  if (!rows.length) return null;
+  const deaths = chars.flatMap(c => (c.deaths || []).map(d => ({ ...d, who: c })))
+    .sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 8);
+  const ago = t => { const m = Math.floor((Date.now() / 1000 - t) / 60); return m < 60 ? `${m}m ago` : m < 1440 ? `${Math.floor(m / 60)}h ago` : `${Math.floor(m / 1440)}d ago`; };
+  const mins = sec => sec >= 3600 ? `${Math.floor(sec / 3600)}h ${Math.floor(sec % 3600 / 60)}m` : `${Math.floor(sec / 60)}m`;
+  const badge = (txt, col) => html`<span style="font-family:var(--wow-mono);font-size:9px;letter-spacing:1px;padding:1px 5px;border:1px solid ${col};color:${col};border-radius:3px;margin-left:6px;">${txt}</span>`;
+  return html`
+    <div class="wow-card" style="margin:0 0 12px;">
+      <div class="card-header"><div class="card-title"><div class="dot dot-gold"></div>Leveling</div></div>
+      <div class="card-body" style="padding:6px 14px;">
+        ${rows.map(c => {
+          const p = c.progress, r = c.ruleset || {};
+          const atCap = p.maxLevel && p.level >= p.maxLevel;
+          const pct = !atCap && p.xpMax ? Math.min(100, Math.round(p.xp / p.xpMax * 100)) : 100;
+          const restPct = !atCap && p.xpMax && p.rested ? Math.min(100 - pct, Math.round(p.rested / p.xpMax * 100)) : 0;
+          const isOpen = open === c.char_key;
+          return html`
+            <div key=${c.char_key} style="padding:7px 0;border-bottom:1px solid var(--wow-border);cursor:pointer;" onClick=${() => setOpen(isOpen ? null : c.char_key)}>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <b style="width:28px;font-family:var(--wow-display);color:var(--wow-gold);">${p.level}</b>
+                <span style="color:${classColor(c.class)};font-weight:600;">${c.name}</span>
+                ${r.hardcore && badge('HARDCORE', 'var(--wow-red)')}
+                ${r.selfFound && badge('SELF-FOUND', 'var(--wow-accent)')}
+                <span style="margin-left:auto;font-size:11px;color:var(--wow-muted);">${c.player_name}${c.zone?.zone ? ` · ${c.zone.zone}` : ''}</span>
+              </div>
+              <div style="height:6px;background:var(--wow-border);border-radius:3px;margin:5px 0 0 36px;overflow:hidden;display:flex;">
+                <div style="width:${pct}%;background:var(--wow-gold);"></div>
+                <div style="width:${restPct}%;background:var(--wow-accent);opacity:.55;" title="Rested XP"></div>
+              </div>
+              ${isOpen && html`
+                <div style="margin:8px 0 2px 36px;font-size:11px;color:var(--wow-muted);line-height:1.6;" onClick=${e => e.stopPropagation()}>
+                  ${!atCap && p.xpMax ? html`<div>XP ${p.xp.toLocaleString()} / ${p.xpMax.toLocaleString()} (${pct}%)${p.rested ? ` · rested ${p.rested.toLocaleString()}` : ''}</div>` : html`<div>Max level</div>`}
+                  ${c.zone?.questsCompleted != null && html`<div>Quests completed: ${c.zone.questsCompleted.toLocaleString()}</div>`}
+                  ${(c.buffs || []).length > 0 && html`<div>Buffs: ${c.buffs.map(b => `${b.name} (${mins(b.remaining)})`).join(', ')}</div>`}
+                  ${c.talents?.source === 'traits' && c.talents.nodes?.length > 0 && html`<div>Talents${c.talents.configName ? ` (${c.talents.configName})` : ''}: ${c.talents.nodes.filter(n => n.name).map(n => n.maxRank > 1 ? `${n.name} ${n.rank}/${n.maxRank}` : n.name).join(', ')}</div>`}
+                  ${c.talents?.source === 'tabs' && html`<div>Talents: ${c.talents.tabs.map(t => `${t.name} ${t.spent}`).join(' / ')}</div>`}
+                  ${(c.skills || []).length > 0 && html`<div>Skills: ${c.skills.filter(k => k.max > 1).map(k => `${k.name} ${k.rank}/${k.max}`).join(', ')}</div>`}
+                </div>`}
+            </div>`;
+        })}
+        ${deaths.length > 0 && html`
+          <div style="margin-top:10px;font-family:var(--wow-mono);font-size:10px;letter-spacing:1px;color:var(--wow-red);">RECENT DEATHS</div>
+          ${deaths.map(d => html`
+            <div style="font-size:11px;padding:3px 0;color:var(--wow-muted);">
+              💀 <span style="color:${classColor(d.who.class)};">${d.who.name}</span> (${d.level})
+              ${d.killer ? html` to <b style="color:var(--wow-text,inherit);">${d.killer}</b>${d.ability && d.ability !== 'Melee' ? ` (${d.ability})` : ''}` : ''}
+              ${d.zone ? ` in ${d.subzone ? d.subzone + ', ' : ''}${d.zone}` : ''}${d.hardcore ? ' · HARDCORE' : ''}
+              <span style="float:right;">${ago(d.t)}</span>
+            </div>`)}
+        `}
+      </div>
+    </div>`;
+}
+
 function WowHub({ addon, addonErr, onReload, charCacheRef, onOpen }) {
   const [detailChar, setDetailChar] = useState(null);
   if (addonErr) {
@@ -4094,6 +4156,8 @@ function WowHub({ addon, addonErr, onReload, charCacheRef, onOpen }) {
         <div class="hub-total"><i>keys</i><b class=${keys.length ? 'on' : 'off'}>${keys.length}</b></div>
         <div class="hub-total"><i>locked</i><b class=${lockouts.length ? 'on' : 'off'}>${lockouts.length}</b></div>
       </div>
+
+      <${WowLeveling} chars=${addon.characters || []} />
 
       ${alerts.length > 0 && html`
         <div class="hub-alerts">
@@ -4836,6 +4900,10 @@ export function WowTab({ me }) {
     () => allCharacters.filter(c => (c.flavor || 'retail') === game),
     [allCharacters, game]);
   const isForever = game === 'forever';
+  // loadAddon is called from timers/handlers that close over an old render;
+  // the ref always holds the game currently on screen.
+  const gameRef = useRef(game);
+  gameRef.current = game;
   const [activeChar, setActiveChar] = useState(-1); // -1 = Overview/Roster
   const [subTab, setSubTab] = useState(
     (typeof window !== 'undefined' && window.GZN_WOW_ROUTE) || HOST.defaultTab || 'overview');
@@ -4873,8 +4941,10 @@ export function WowTab({ me }) {
 
   const PTR_THRESHOLD = 65;
 
-  const loadAddon = () => {
-    req('/api/wow/addon/data')
+  const loadAddon = (arg) => {
+    // Called as an onReload handler too, where arg is an event, not a game.
+    const g = typeof arg === 'string' ? arg : gameRef.current;
+    req(`/api/wow/addon/data?flavor=${g}`)
       .then(res => {
         if (!res.ok) throw new Error(res.status === 401 ? 'Not authorised' : `HTTP ${res.status}`);
         return res.json();
@@ -4983,7 +5053,7 @@ export function WowTab({ me }) {
       // characters-list change, so a page left open never saw new activity.
       const REFRESH_MS = 120000;
       await Promise.all(characters.map(async (c) => {
-        const cacheKey = `${c.flavor || 'retail'}-${c.region}-${c.realm}-${c.name}`;
+        const cacheKey = `${c.region}-${c.realm}-${c.name}`;
         try {
           const have = charCacheRef.current[cacheKey]?._bnet;
           const usable = have && (have.equipment?.equipped_items?.length || have._noGear);
@@ -5054,6 +5124,9 @@ export function WowTab({ me }) {
     if (g === game) return;
     try { localStorage.setItem(WOW_GAME_KEY, g); } catch {}
     setActiveChar(-1);
+    setAddon(null);
+    gameRef.current = g;
+    loadAddon(g);
     // Forever has no auction house in Blizzard's API yet (dynamic-forever is empty).
     if (g === 'forever' && subTab === 'ah') setSubTab('overview');
     setGameState(g);
