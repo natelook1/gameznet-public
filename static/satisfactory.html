@@ -813,6 +813,42 @@
   // of the cached static layer. The activity panel refreshes a few seconds after.
   const BUILD_FLASH_MS = 8000;
   let buildFlash = [], activityTimer = null;
+  // Pieces built/dismantled while the page is open, from the 'builds' stream event (mod
+  // v14: exact spot + yaw). Foundations and walls never come through the map deltas
+  // (no actor), so their footprints are drawn here until the next full static load.
+  let liveBuilds = [];
+  const pieceSize = cls => {
+    const m = /(\d+)x(\d+)/.exec(cls || ''), w = /Wall|Railing|Fence|Barrier/i.test(cls || '');
+    if (w) return [800, 60];
+    if (/Quarter/i.test(cls || '')) return [400, 400];
+    return m && /Foundation|Ramp|Frame|Catwalk|Walkway/i.test(cls) ? [800, 800] : [800, 800];
+  };
+  function onBuilds(d) {
+    const now = Date.now();
+    for (const b of d.points || []) {
+      const [w, h] = pieceSize(b.cls);
+      if (b.built) liveBuilds.push({ ...b, w, h, at: now });
+      else liveBuilds = liveBuilds.filter(o => Math.hypot(o.x - b.x, o.y - b.y) > 50);   // built and dismantled while open
+      if (!b.exact) continue;
+      buildFlash.push({ at: now, add: !!b.built, x0: b.x - w / 2, y0: b.y - h / 2, x1: b.x + w / 2, y1: b.y + h / 2 });
+    }
+    if (liveBuilds.length > 5000) liveBuilds = liveBuilds.slice(-5000);
+    if (layerOn.recentBuilds) loadRecentBuilds(true);
+    draw();
+  }
+  function drawLiveBuilds() {
+    if (!liveBuilds.length || !layerOn.foundations) return;
+    ctx.fillStyle = 'rgba(120,128,140,0.6)'; ctx.strokeStyle = 'rgba(30,33,40,0.9)'; ctx.lineWidth = 1;
+    for (const b of liveBuilds) {
+      if (!b.exact) continue;
+      const [x, y] = toScreen(b.x, b.y);
+      const w = b.w * view.scale, h = b.h * view.scale;
+      if (x < -w || y < -w || x > W + w || y > H + w) continue;
+      ctx.save(); ctx.translate(x, y); ctx.rotate((b.yaw || 0) * Math.PI / 180);
+      ctx.fillRect(-w / 2, -h / 2, Math.max(w, 1), Math.max(h, 1)); if (w > 4) ctx.strokeRect(-w / 2, -h / 2, w, h);
+      ctx.restore();
+    }
+  }
   function drawBuildFlash() {
     const now = Date.now();
     buildFlash = buildFlash.filter(f => now - f.at < BUILD_FLASH_MS);
@@ -1039,6 +1075,7 @@
     es.addEventListener('frame', e => { lastFrameAt = Date.now(); try { ingest(JSON.parse(e.data)); } catch {} });
     es.addEventListener('mapdelta', e => { try { applyMapDelta(JSON.parse(e.data)); } catch {} });
     es.addEventListener('stats', e => { try { onStats(JSON.parse(e.data)); } catch {} });
+    es.addEventListener('builds', e => { try { onBuilds(JSON.parse(e.data)); } catch {} });
     es.addEventListener('offline', () => { lastFrameAt = 0; });
     es.onerror = () => { lastFrameAt = 0; };   // EventSource reconnects by itself
   }
@@ -1318,6 +1355,7 @@
       if (ft) { view.cx = ft.x; view.cy = ft.y; }
     }
     if (layerOn.bottlenecks && geo) drawBottlenecks();
+    drawLiveBuilds();
     drawAreas();
     drawRecentBuilds();
     if (buildFlash.length) drawBuildFlash();
