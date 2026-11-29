@@ -595,6 +595,7 @@
     // Game-sourced strings (animal names, safehouse titles, item names) go into innerHTML.
     const escHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
     // Friendly names for vehicle script IDs (CarNormal -> Sedan, StepVan_MarineBites -> Step Van (Marine Bites)).
+    // server.js has a copy (PZ_VEH_NAMES/pzVehName) for the in-game map: keep both in sync.
     const VEH_NAMES = { CarNormal: 'Sedan', CarTaxi: 'Taxi', CarTaxi2: 'Taxi', ModernCar: 'Modern Sedan', ModernCar02: 'Modern Sedan',
       SmallCar: 'Hatchback', SmallCar02: 'Compact Car', CarStationWagon: 'Station Wagon', CarStationWagon2: 'Station Wagon',
       SportsCar: 'Sports Car', CarLuxury: 'Luxury Car', SUV: 'SUV', OffRoad: 'Off-Road', PickUpTruck: 'Pickup Truck',
@@ -613,7 +614,7 @@
       if (!t) return 'Vehicle';
       const [b, ...rest] = t.split('_');
       const split = s => s.replace(/([a-z])([A-Z0-9])/g, '$1 $2').replace(/([A-Z])([A-Z][a-z])/g, '$1 $2');
-      let n = VEH_NAMES[b] || split(b.replace(/\d+$/, '')).replace(/Pick Up/g, 'Pickup');
+      let n = VEH_NAMES[b] || split(/^[A-Z]\d+$/.test(b) ? b : b.replace(/\d+$/, '')).replace(/Pick Up/g, 'Pickup');
       if (rest.length) n += ' (' + split(rest.join(' ')) + ')';
       return n;
     };
