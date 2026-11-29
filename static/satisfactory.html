@@ -581,6 +581,7 @@
     { id: 'extraction', label: 'Extraction', color: '#2dd4bf', re: /Miner|OilPump|WaterPump|Fracking/i },
     { id: 'transport',  label: 'Stations',   color: '#a78bfa', re: /TrainStation|TrainDocking|DroneStation|TruckStation/i },
     { id: 'special',    label: 'HUB / Elevator', color: '#f8fafc', re: /SpaceElevator|HubTerminal/i },
+    { id: 'storage',    label: 'Storage',    color: '#60a5fa', re: /StorageContainer|StorageIntegrated|StoragePlayer|CentralStorage|IndustrialTank|PipeStorageTank|StorageTank/i },
     { id: 'other',      label: 'Other buildings', color: '#94a3b8', re: /./ },
   ];
   const catOf = cls => CATS.find(c => c.re.test(cls)) || CATS[CATS.length - 1];
@@ -816,49 +817,58 @@
   // Pieces built/dismantled while the page is open, from the 'builds' stream event (mod
   // v14: exact spot + yaw). Foundations and walls never come through the map deltas
   // (no actor), so their footprints are drawn here until the next full static load.
-  let liveBuilds = [];
   const pieceSize = cls => {
     const m = /(\d+)x(\d+)/.exec(cls || ''), w = /Wall|Railing|Fence|Barrier/i.test(cls || '');
     if (w) return [800, 60];
     if (/Quarter/i.test(cls || '')) return [400, 400];
     return m && /Foundation|Ramp|Frame|Catwalk|Walkway/i.test(cls) ? [800, 800] : [800, 800];
   };
+  // Foundations/ramps go into the structure layer's floors, walls into its walls
+  // ([x/10, y/10, yawDeg, z/100], the /map-data format), and dismantled ones are cut
+  // out, so live edits look exactly like saved ones until the next autosave reload.
+  let structureTimer = null;
+  const isFloor = cls => /Foundation|Ramp|Frame_?Floor|Pillar_?Base/i.test(cls || '');
+  const isWall = cls => /Wall/i.test(cls || '');
   function onBuilds(d) {
     const now = Date.now();
+    let changed = false;
     for (const b of d.points || []) {
       const [w, h] = pieceSize(b.cls);
-      if (b.built) liveBuilds.push({ ...b, w, h, at: now });
-      else liveBuilds = liveBuilds.filter(o => Math.hypot(o.x - b.x, o.y - b.y) > 50);   // built and dismantled while open
+      if (b.exact) buildFlash.push({ at: now, add: !!b.built, cx: b.x, cy: b.y, w, h, yaw: b.yaw || 0 });
       if (!b.exact) continue;
-      buildFlash.push({ at: now, add: !!b.built, x0: b.x - w / 2, y0: b.y - h / 2, x1: b.x + w / 2, y1: b.y + h / 2 });
+      const list = isFloor(b.cls) ? lastStructure.floors : isWall(b.cls) ? lastStructure.walls : null;
+      if (!list) continue;
+      if (b.built) list.push([b.x / 10, b.y / 10, b.yaw || 0, b.z / 100]);
+      else {
+        // the closest piece within 1 m of the removed one's centre
+        let best = -1, bd = 100;
+        for (let i = 0; i < list.length; i++) {
+          const dd = Math.hypot(list[i][0] * 10 - b.x, list[i][1] * 10 - b.y);
+          if (dd < bd && Math.abs((list[i][3] ?? 0) * 100 - b.z) < 300) { bd = dd; best = i; }
+        }
+        if (best >= 0) list.splice(best, 1);
+      }
+      changed = true;
     }
-    if (liveBuilds.length > 5000) liveBuilds = liveBuilds.slice(-5000);
+    if (changed) { clearTimeout(structureTimer); structureTimer = setTimeout(rebuildGeo, 800); }
     if (layerOn.recentBuilds) loadRecentBuilds(true);
     draw();
   }
-  function drawLiveBuilds() {
-    if (!liveBuilds.length || !layerOn.foundations) return;
-    ctx.fillStyle = 'rgba(120,128,140,0.6)'; ctx.strokeStyle = 'rgba(30,33,40,0.9)'; ctx.lineWidth = 1;
-    for (const b of liveBuilds) {
-      if (!b.exact) continue;
-      const [x, y] = toScreen(b.x, b.y);
-      const w = b.w * view.scale, h = b.h * view.scale;
-      if (x < -w || y < -w || x > W + w || y > H + w) continue;
-      ctx.save(); ctx.translate(x, y); ctx.rotate((b.yaw || 0) * Math.PI / 180);
-      ctx.fillRect(-w / 2, -h / 2, Math.max(w, 1), Math.max(h, 1)); if (w > 4) ctx.strokeRect(-w / 2, -h / 2, w, h);
-      ctx.restore();
-    }
-  }
+
   function drawBuildFlash() {
     const now = Date.now();
     buildFlash = buildFlash.filter(f => now - f.at < BUILD_FLASH_MS);
     if (!buildFlash.length) return;
     const pulse = 0.5 + 0.5 * Math.sin(now / 180);
     for (const f of buildFlash) {
-      const [x0, y0] = toScreen(f.x0, f.y0), [x1, y1] = toScreen(f.x1, f.y1);
-      if (x1 < -20 || y1 < -20 || x0 > W + 20 || y0 > H + 20) continue;
+      // centre/size/yaw (live builds) or a box (map deltas); drawn around the centre
+      const cx = f.cx ?? (f.x0 + f.x1) / 2, cy = f.cy ?? (f.y0 + f.y1) / 2;
+      const [sx, sy] = toScreen(cx, cy);
+      const w = Math.max((f.w ?? (f.x1 - f.x0)) * view.scale, 6), h = Math.max((f.h ?? (f.y1 - f.y0)) * view.scale, 6);
+      if (sx < -w - 20 || sy < -h - 20 || sx > W + w + 20 || sy > H + h + 20) continue;
       const fade = 1 - (now - f.at) / BUILD_FLASH_MS, pad = 3;
-      const w = Math.max(x1 - x0, 6), h = Math.max(y1 - y0, 6);
+      ctx.save(); ctx.translate(sx, sy); ctx.rotate((f.yaw || 0) * Math.PI / 180);
+      const x0 = -w / 2, y0 = -h / 2;
       ctx.lineWidth = 2;
       if (f.add) {
         ctx.strokeStyle = `rgba(74,222,128,${fade})`;
@@ -871,6 +881,7 @@
       }
       ctx.strokeRect(x0 - pad, y0 - pad, w + pad * 2, h + pad * 2);
       ctx.setLineDash([]);
+      ctx.restore();
     }
     draw();   // keep animating while anything is flashing
   }
@@ -1355,7 +1366,6 @@
       if (ft) { view.cx = ft.x; view.cy = ft.y; }
     }
     if (layerOn.bottlenecks && geo) drawBottlenecks();
-    drawLiveBuilds();
     drawAreas();
     drawRecentBuilds();
     if (buildFlash.length) drawBuildFlash();
