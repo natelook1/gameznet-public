@@ -1388,9 +1388,9 @@ const FOREVER_DUNGEONS = [
   { name: 'Sunken Temple', min: 50, max: 60, tile: ZT + 'the-temple-of-atalhakkar-small.jpg' },
   { name: 'Blackrock Depths', min: 52, max: 60, tile: ZT + 'blackrock-depths-small.jpg' },
   { name: 'Lower Blackrock Spire', min: 55, max: 60, tile: ZT + 'lower-blackrock-spire-small.jpg' },
-  { name: 'Dire Maul', min: 55, max: 60, tile: ZT + 'dire-maul---capital-gardens-small.jpg' },
+  { name: 'Dire Maul', min: 55, max: 60, tile: ZT + 'dire-maul-small.jpg' },
   { name: 'Scholomance', min: 58, max: 60, tile: ZT + 'scholomance-small.jpg' },
-  { name: 'Stratholme', min: 58, max: 60, tile: ZT + 'stratholme---main-gate-small.jpg' },
+  { name: 'Stratholme', min: 58, max: 60, tile: ZT + 'stratholme-small.jpg' },
   { name: 'Upper Blackrock Spire', min: 58, max: 60, tile: ZT + 'lower-blackrock-spire-small.jpg' },
   { name: 'Barrow Deeps (10-player raid)', min: 60, max: 60, raid: true, isNew: true },
   { name: 'Hyjal Summit (20-player raid)', min: 60, max: 60, raid: true, isNew: true },
@@ -2941,14 +2941,27 @@ function WowWorld({ characters, activeChar, charCacheRef, bnetTokenRef, collecti
           <div class="card-body">${renderAchv()}</div>
         </div>
 
-        <div class="wow-card">
+        ${!isForeverChar && html`<div class="wow-card">
           <div class="card-header"><div class="card-title"><div class="dot dot-green"></div> Player Estate</div></div>
           <div class="card-body">${renderHousing()}</div>
-        </div>
+        </div>`}
       </div>
       
       <div class="col-side">
-        <div class="wow-card">
+        ${isForeverChar ? html`<div class="wow-card">
+          <div class="card-header"><div class="card-title"><div class="dot dot-green"></div> Talents</div></div>
+          <div class="card-body">${(() => {
+            // Forever has no retail specs; its talent build comes from the addon.
+            const t = addonChar?.talents;
+            if (!t) return html`<div class="empty">No talent data yet. It arrives with the next addon sync.</div>`;
+            if (t.source === 'tabs') return html`${t.tabs.map(tb => html`<div style="font-size:12px;padding:2px 0;">${tb.name}: <b>${tb.spent}</b></div>`)}`;
+            const nodes = (t.nodes || []).filter(n => n.name);
+            return html`
+              ${nodes.length ? nodes.map(n => html`<div style="display:flex;justify-content:space-between;font-size:12px;padding:3px 0;border-bottom:1px solid var(--wow-border);"><span>${n.name}</span><span style="font-family:var(--wow-mono);color:var(--wow-gold);">${n.rank}/${n.maxRank}</span></div>`) : html`<div class="empty">No talent points spent yet.</div>`}
+              ${t.loadout ? html`<div style="margin-top:8px;font-size:10px;color:var(--wow-muted);">Loadout string (import in game):</div>
+                <input readonly value=${t.loadout} onFocus=${e => e.target.select()} style="width:100%;box-sizing:border-box;font-family:var(--wow-mono);font-size:10px;padding:4px;background:var(--wow-surface2);color:var(--wow-text);border:1px solid var(--wow-border2);border-radius:3px;" />` : ''}`;
+          })()}</div>
+        </div>` : html`<div class="wow-card">
           <div class="card-header"><div class="card-title"><div class="dot dot-green"></div> Specialization</div></div>
           <div class="card-body">${renderSpec()}</div>
         </div>
@@ -2956,7 +2969,7 @@ function WowWorld({ characters, activeChar, charCacheRef, bnetTokenRef, collecti
         <div class="wow-card">
           <div class="card-header"><div class="card-title"><div class="dot dot-green"></div> Khaz Algar Renown</div></div>
           <div class="card-body">${renderRenown()}</div>
-        </div>
+        </div>`}
 
         <div class="wow-card">
           <div class="card-header"><div class="card-title"><div class="dot dot-green"></div> Reputations</div></div>
@@ -4293,6 +4306,164 @@ function WowLeveling({ chars, roster = [] }) {
     </div>`;
 }
 
+// ─── Gear upgrade hints (Forever) ───────────────────────────────────────────
+// Slot names/numbers as the addon reports them (GetInventoryItemLink slots).
+const GEAR_SLOTS = { 1: 'Head', 2: 'Neck', 3: 'Shoulder', 5: 'Chest', 6: 'Waist', 7: 'Legs', 8: 'Feet', 9: 'Wrist',
+  10: 'Hands', 11: 'Ring 1', 12: 'Ring 2', 13: 'Trinket 1', 14: 'Trinket 2', 15: 'Back', 16: 'Main Hand', 17: 'Off Hand', 18: 'Ranged' };
+// Blizzard inventory_type (API) and INVTYPE_* (addon) to the slots they fit.
+const INV_SLOTS = {
+  HEAD: [1], NECK: [2], SHOULDER: [3], CHEST: [5], ROBE: [5], WAIST: [6], LEGS: [7], FEET: [8], WRIST: [9],
+  HAND: [10], HANDS: [10], FINGER: [11, 12], TRINKET: [13, 14], CLOAK: [15], BACK: [15],
+  WEAPON: [16, 17], TWOHWEAPON: [16], '2HWEAPON': [16], WEAPONMAINHAND: [16], WEAPONOFFHAND: [17],
+  SHIELD: [17], HOLDABLE: [17], RANGED: [18], RANGEDRIGHT: [18], THROWN: [18], RELIC: [18],
+};
+const invSlots = t => INV_SLOTS[String(t || '').replace(/^INVTYPE_/, '')] || [];
+// Item subclass to the skill line that allows it (skills come from the addon).
+const SUBCLASS_SKILL = {
+  Cloth: 'Cloth', Leather: 'Leather', Mail: 'Mail', Plate: 'Plate Mail', Shields: 'Shield', Shield: 'Shield',
+  Staff: 'Staves', Dagger: 'Daggers', Wand: 'Wands', Bow: 'Bows', Gun: 'Guns', Crossbow: 'Crossbows',
+  Polearm: 'Polearms', 'Fist Weapon': 'Fist Weapons', Thrown: 'Thrown',
+};
+function canUseItem(it, skills, twoHand) {
+  if (!skills || !skills.length) return true;
+  const have = new Set(skills.map(k => k.name));
+  const sc = it.subclass || '';
+  if (it.slot === 'CLOAK' || it.slot === 'BACK') return true;
+  if (['Miscellaneous', 'Junk'].includes(sc)) return true;
+  let need = SUBCLASS_SKILL[sc];
+  if (!need && /Sword|Mace|Axe/.test(sc)) {
+    const base = sc.includes('Sword') ? 'Swords' : sc.includes('Mace') ? 'Maces' : 'Axes';
+    need = `${twoHand ? 'Two' : 'One'}-Handed ${base}`;
+  }
+  return need ? have.has(need) : true;
+}
+const dungeonKey = n => String(n || '').toLowerCase().replace(/^the /, '').split(' - ')[0].replace(/[^a-z]/g, '');
+
+function WowGearHints({ chars }) {
+  const pool = chars.filter(c => (c.equipped || []).length);
+  const [who, setWho] = useState(null);
+  const [slotSel, setSlotSel] = useState('auto');
+  const [loot, setLoot] = useState(null);
+  useEffect(() => {
+    req('/api/wow/forever/loot').then(r => r.ok ? r.json() : null).then(d => setLoot(d)).catch(() => setLoot(null));
+  }, []);
+  if (!pool.length) return null;
+  const c = pool.find(x => x.char_key === who) || pool.find(x => x.mine) || pool[0];
+  const lvl = c.level || c.progress?.level || 1;
+  const eq = Object.fromEntries((c.equipped || []).map(e => [e.slot, e]));
+  const slots = Object.keys(GEAR_SLOTS).map(Number);
+  // Default: the equipped piece with the lowest item level (shirt/tabard are
+  // not in GEAR_SLOTS). Empty slots are reachable through the slot picker.
+  const filled = slots.filter(sl => eq[sl]);
+  const weakest = (filled.length ? filled : slots).reduce((best, sl) =>
+    best == null || (eq[sl]?.ilvl ?? 0) < (eq[best]?.ilvl ?? 0) ? sl : best, null);
+  const slot = slotSel === 'auto' ? weakest : Number(slotSel);
+  const cur = eq[slot];
+  const curIlvl = cur?.ilvl ?? 0;
+  const reachable = new Set(FOREVER_DUNGEONS.filter(d => d.min <= lvl + 5).map(d => dungeonKey(d.name)));
+  const drops = (loot?.items || []).filter(it => invSlots(it.slot).includes(slot)
+      && (it.req_level ?? 0) <= lvl + 3 && (it.ilvl ?? 0) > curIlvl
+      && reachable.has(dungeonKey(it.instance)) && canUseItem(it, c.skills, it.slot === 'TWOHWEAPON'))
+    .sort((a, b) => Math.abs((a.req_level ?? 0) - lvl) - Math.abs((b.req_level ?? 0) - lvl) || (b.ilvl - a.ilvl))
+    .slice(0, 6);
+  const bag = (c.bagGear || []).filter(it => invSlots(it.gear.equipLoc).includes(slot)
+    && (it.gear.ilvl ?? 0) > curIlvl && (it.gear.reqLevel ?? 0) <= lvl);
+  const qColor = q => ({ POOR: '#9d9d9d', COMMON: '#ffffff', UNCOMMON: '#1eff00', RARE: '#0070dd', EPIC: '#a335ee' }[q] || 'inherit');
+  const sel = 'background:var(--wow-surface2);color:var(--wow-text);border:1px solid var(--wow-border2);border-radius:3px;font-size:11px;padding:2px 4px;';
+  return html`
+    <div class="wow-card" style="margin:0 0 12px;">
+      <div class="card-header" style="gap:8px;flex-wrap:wrap;">
+        <div class="card-title"><div class="dot dot-gold"></div>Gear Upgrades</div>
+        <div style="margin-left:auto;display:flex;gap:6px;">
+          ${pool.length > 1 && html`<select style=${sel} value=${c.char_key} onChange=${e => setWho(e.target.value)}>${pool.map(x => html`<option value=${x.char_key}>${x.name}</option>`)}</select>`}
+          <select style=${sel} value=${slotSel} onChange=${e => setSlotSel(e.target.value)}>
+            <option value="auto">Weakest slot (${GEAR_SLOTS[weakest]})</option>
+            ${slots.map(sl => html`<option value=${sl}>${GEAR_SLOTS[sl]}${eq[sl] ? ` (ilvl ${eq[sl].ilvl ?? '?'})` : ' (empty)'}</option>`)}
+          </select>
+        </div>
+      </div>
+      <div class="card-body" style="padding:8px 14px;font-size:12px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+          ${cur?.icon ? html`<img src=${blizzIcon(cur.icon)} alt="" style="width:28px;height:28px;border-radius:3px;" />` : html`<div style="width:28px;height:28px;border:1px dashed var(--wow-border2);border-radius:3px;"></div>`}
+          <div><b>${GEAR_SLOTS[slot]}</b>: ${cur ? html`${cur.name || 'item ' + cur.id} <span style="color:var(--wow-muted);">ilvl ${curIlvl}</span>` : html`<span style="color:var(--wow-red);">empty</span>`}</div>
+        </div>
+        ${bag.length > 0 && html`<div style="color:var(--wow-green);margin-bottom:6px;">In your bags: ${bag.map(b => `${b.name} (ilvl ${b.gear.ilvl})`).join(', ')}</div>`}
+        ${!loot ? html`<div class="empty">Loading dungeon loot…</div>`
+          : loot.building ? html`<div class="empty">Building the dungeon loot table from Blizzard's journal. Check back in a few minutes.</div>`
+          : drops.length === 0 ? html`<div class="empty">No dungeon upgrades for this slot within reach of level ${lvl}.</div>`
+          : drops.map(it => html`
+            <div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--wow-border);">
+              ${it.icon_url ? html`<img src=${it.icon_url} alt="" style="width:22px;height:22px;border-radius:2px;" />` : ''}
+              <a href=${`https://www.wowhead.com/classic/item=${it.item_id}`} target="_blank" rel="noopener" style="color:${qColor(it.quality)};text-decoration:none;flex:1;">${it.name}</a>
+              <span style="color:var(--wow-muted);font-size:11px;">${it.instance}${it.boss ? ` · ${it.boss}` : ''}</span>
+              <span style="font-family:var(--wow-mono);font-size:11px;width:110px;text-align:right;">ilvl ${it.ilvl} · req ${it.req_level}</span>
+            </div>`)}
+        <div style="margin-top:6px;font-size:10px;color:var(--wow-muted);">Vanilla drop data from Blizzard's Classic journal; Forever may have changed some items.</div>
+      </div>
+    </div>`;
+}
+
+// ─── Quest log ──────────────────────────────────────────────────────────────
+// Difficulty colors follow the game: red 5+ levels above you, orange 3-4,
+// yellow within 2, green down to greenRange below, grey past that (little XP).
+function questColor(qLvl, lvl, green) {
+  const d = (qLvl || lvl) - lvl;
+  if (d >= 5) return '#ff2020';
+  if (d >= 3) return '#ff8040';
+  if (d >= -2) return '#ffff00';
+  if (d >= -(green || 5)) return '#40c040';
+  return '#808080';
+}
+function WowQuestLog({ chars }) {
+  const pool = chars.filter(c => c.questLog?.quests?.length);
+  const [who, setWho] = useState(null);
+  const [open, setOpen] = useState(null);
+  if (!pool.length) return null;
+  const c = pool.find(x => x.char_key === who) || pool.find(x => x.mine) || pool[0];
+  const ql = c.questLog, lvl = ql.level || c.level || 1, green = ql.greenRange || 5;
+  const quests = ql.quests;
+  const ready = quests.filter(q => q.complete);
+  const grey = quests.filter(q => (q.level || lvl) < lvl - green);
+  // These turn grey at the next level-up: exactly at the bottom of the green band.
+  const greySoon = quests.filter(q => !q.complete && (q.level || lvl) === lvl - green);
+  const totalXp = quests.reduce((n, q) => n + (q.xp || 0), 0);
+  const zones = {};
+  for (const q of quests) (zones[q.zone || 'Other'] ||= []).push(q);
+  const chip = (t, col) => html`<span style="font-family:var(--wow-mono);font-size:10px;padding:2px 6px;border:1px solid ${col};color:${col};border-radius:3px;">${t}</span>`;
+  return html`
+    <div class="wow-card" style="margin:0 0 12px;">
+      <div class="card-header" style="gap:8px;flex-wrap:wrap;">
+        <div class="card-title"><div class="dot dot-gold"></div>Quest Log · ${c.name} (${quests.length})</div>
+        ${pool.length > 1 && html`<select style="margin-left:auto;background:var(--wow-surface2);color:var(--wow-text);border:1px solid var(--wow-border2);border-radius:3px;font-size:11px;" value=${c.char_key} onChange=${e => setWho(e.target.value)}>${pool.map(x => html`<option value=${x.char_key}>${x.name}</option>`)}</select>`}
+      </div>
+      <div class="card-body" style="padding:8px 14px;font-size:12px;">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+          ${ready.length > 0 && chip(`${ready.length} ready to turn in`, 'var(--wow-green)')}
+          ${greySoon.length > 0 && chip(`${greySoon.length} turn grey next level`, '#ff8040')}
+          ${grey.length > 0 && chip(`${grey.length} grey`, '#808080')}
+          ${totalXp > 0 && chip(`${totalXp.toLocaleString()} XP in log`, 'var(--wow-gold)')}
+        </div>
+        ${Object.entries(zones).map(([zone, qs]) => html`
+          <div style="font-family:var(--wow-mono);font-size:10px;letter-spacing:1px;color:var(--wow-muted);margin:8px 0 2px;text-transform:uppercase;">${zone}</div>
+          ${qs.sort((a, b) => (a.level || 0) - (b.level || 0)).map(q => {
+            const isOpen = open === q.id;
+            const col = questColor(q.level, lvl, green);
+            return html`
+              <div style="padding:3px 0;cursor:pointer;" onClick=${() => setOpen(isOpen ? null : q.id)}>
+                <span style="font-family:var(--wow-mono);color:${col};">[${q.level || '?'}${q.group ? '+' : ''}]</span>
+                <span style="color:${col};"> ${q.title}</span>
+                ${q.complete ? html` <span style="color:var(--wow-green);font-size:10px;">COMPLETE</span>` : ''}
+                ${q.failed ? html` <span style="color:var(--wow-red);font-size:10px;">FAILED</span>` : ''}
+                ${q.group ? html` <span style="color:var(--wow-muted);font-size:10px;">group ${q.group}</span>` : ''}
+                ${q.xp ? html` <span style="color:var(--wow-muted);font-size:10px;float:right;">${q.xp.toLocaleString()} XP</span>` : ''}
+                ${isOpen && (q.objectives || []).map(o => html`<div style="margin-left:34px;font-size:11px;color:${o.done ? 'var(--wow-green)' : 'var(--wow-muted)'};">${o.done ? '✓' : '•'} ${o.text}</div>`)}
+              </div>`;
+          })}
+        `)}
+      </div>
+    </div>`;
+}
+
 function WowHub({ addon, addonErr, onReload, charCacheRef, onOpen, roster = [] }) {
   const [detailChar, setDetailChar] = useState(null);
   if (addonErr) {
@@ -4370,6 +4541,8 @@ function WowHub({ addon, addonErr, onReload, charCacheRef, onOpen, roster = [] }
       </div>
 
       <${WowLeveling} chars=${addon.characters || []} roster=${roster} />
+      <${WowQuestLog} chars=${addon.characters || []} />
+      ${(addon.characters || []).some(c => c.flavor === 'forever') && html`<${WowGearHints} chars=${(addon.characters || []).filter(c => c.flavor === 'forever')} />`}
 
       ${alerts.length > 0 && html`
         <div class="hub-alerts">
