@@ -1,5 +1,5 @@
 import { h } from './vendor/preact.mjs';
-import { useState, useEffect, useRef, useCallback } from './vendor/hooks.mjs';
+import { useState, useEffect, useRef, useCallback, useMemo } from './vendor/hooks.mjs';
 import htm from './vendor/htm.mjs';
 const html = htm.bind(h);
 
@@ -605,6 +605,10 @@ function injectWowAssets() {
     .wow-wrap .reset-divider { color: var(--wow-border2); }
     .wow-wrap .wow-token-chip { display: inline-flex; align-items: center; gap: 6px; cursor: help; }
     .wow-wrap .wow-roster-count { display: inline-flex; align-items: center; gap: 6px; }
+    .wow-wrap .wow-game-switch { display: inline-flex; border: 1px solid var(--wow-border2); border-radius: 6px; overflow: hidden; }
+    .wow-wrap .wow-game-switch button { background: transparent; border: 0; color: var(--wow-muted); font-family: var(--wow-mono); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; padding: 4px 10px; cursor: pointer; }
+    .wow-wrap .wow-game-switch button + button { border-left: 1px solid var(--wow-border2); }
+    .wow-wrap .wow-game-switch button.on { background: var(--wow-gold); color: #111; font-weight: 700; }
     .wow-wrap .wow-roster-count svg { width: 13px; height: 13px; opacity: 0.75; flex-shrink: 0; }
     .wow-wrap .wow-token-icon { width: 13px; height: 13px; opacity: 0.9; }
     .wow-wrap .wow-token-label { font-family: var(--wow-mono); font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--wow-muted); }
@@ -3217,7 +3221,7 @@ function WowPVP({ character, charCacheRef, dataTick }) {
   `;
 }
 
-function WowAccount({ me, characters, onRefresh, privacy, onPrivacyChange }) {
+function WowAccount({ me, characters, onRefresh, privacy, onPrivacyChange, game = 'retail' }) {
   const [busy, setBusy] = useState(null);
   const [bnetStatus, setBnetStatus] = useState(null);
   const [bnetChars, setBnetChars] = useState([]);
@@ -3235,7 +3239,8 @@ function WowAccount({ me, characters, onRefresh, privacy, onPrivacyChange }) {
         setBnetStatus(data);
         if (data.linked) {
           setBnetLoading(true);
-          const charsRes = await req('/api/wow/bnet/characters');
+          setBnetChars([]);
+          const charsRes = await req(`/api/wow/bnet/characters?flavor=${game}`);
           if (charsRes.ok) {
             const charsData = await charsRes.json();
             setBnetChars(Array.isArray(charsData) ? charsData : []);
@@ -3250,7 +3255,7 @@ function WowAccount({ me, characters, onRefresh, privacy, onPrivacyChange }) {
         }
       }
     } catch(e) { setBnetLoading(false); }
-  }, []);
+  }, [game]);
 
   useEffect(() => {
     loadBnetStatus();
@@ -3282,7 +3287,7 @@ function WowAccount({ me, characters, onRefresh, privacy, onPrivacyChange }) {
     if (selectedChars.length > 0 && !selectedChars.some(c => c.isMain)) selectedChars[0].isMain = true;
     setBusy(id + '-remove');
     try {
-      await req('/api/wow/characters/sync', { method: 'POST', body: JSON.stringify({ characters: selectedChars }) });
+      await req('/api/wow/characters/sync', { method: 'POST', body: JSON.stringify({ characters: selectedChars, flavor: game }) });
       if (onRefresh) onRefresh();
     } catch(e) {}
     setBusy(null);
@@ -3357,7 +3362,7 @@ function WowAccount({ me, characters, onRefresh, privacy, onPrivacyChange }) {
     }
 
     try {
-      await req('/api/wow/characters/sync', { method: 'POST', body: JSON.stringify({ characters: selectedChars }) });
+      await req('/api/wow/characters/sync', { method: 'POST', body: JSON.stringify({ characters: selectedChars, flavor: game }) });
       if (onRefresh) onRefresh();
     } catch(e) {}
     setPickerSaving(false);
@@ -4817,8 +4822,20 @@ function WowCharBar({ characters, activeChar, subTab, onSelect, charCacheRef, da
 }
 
 // ── Root tab component ───────────────────────────────────────────────────────
+// Which game the panel shows. Retail and WoW Forever keep separate rosters
+// (see the flavor column in server.js); the choice is a per-viewer setting.
+const WOW_GAME_KEY = 'gzn_wow_game';
+function wowSavedGame() {
+  try { return localStorage.getItem(WOW_GAME_KEY) === 'forever' ? 'forever' : 'retail'; } catch { return 'retail'; }
+}
+
 export function WowTab({ me }) {
-  const [characters, setCharacters] = useState([]);
+  const [allCharacters, setCharacters] = useState([]);
+  const [game, setGameState] = useState(wowSavedGame);
+  const characters = useMemo(
+    () => allCharacters.filter(c => (c.flavor || 'retail') === game),
+    [allCharacters, game]);
+  const isForever = game === 'forever';
   const [activeChar, setActiveChar] = useState(-1); // -1 = Overview/Roster
   const [subTab, setSubTab] = useState(
     (typeof window !== 'undefined' && window.GZN_WOW_ROUTE) || HOST.defaultTab || 'overview');
@@ -4966,13 +4983,13 @@ export function WowTab({ me }) {
       // characters-list change, so a page left open never saw new activity.
       const REFRESH_MS = 120000;
       await Promise.all(characters.map(async (c) => {
-        const cacheKey = `${c.region}-${c.realm}-${c.name}`;
+        const cacheKey = `${c.flavor || 'retail'}-${c.region}-${c.realm}-${c.name}`;
         try {
           const have = charCacheRef.current[cacheKey]?._bnet;
           const usable = have && (have.equipment?.equipped_items?.length || have._noGear);
           const fresh = usable && (Date.now() - (charCacheRef.current[cacheKey]._fetchedAt || 0)) < REFRESH_MS;
           if (!fresh) {
-            const res = await req(`/api/wow/profile?region=${c.region||'us'}&realm=${c.realm}&name=${c.name}`);
+            const res = await req(`/api/wow/profile?region=${c.region||'us'}&realm=${c.realm}&name=${c.name}&flavor=${c.flavor || 'retail'}`);
             if (res.ok) {
               const data = await res.json();
               // A character can genuinely have no equipment (fresh alt), so mark
@@ -5033,7 +5050,16 @@ export function WowTab({ me }) {
   // screenshot. A hand-picked short label reads correctly at every width
   // that tier applies to, instead of depending on where the ellipsis
   // happens to land.
-  const tabs = [
+  const setGame = (g) => {
+    if (g === game) return;
+    try { localStorage.setItem(WOW_GAME_KEY, g); } catch {}
+    setActiveChar(-1);
+    // Forever has no auction house in Blizzard's API yet (dynamic-forever is empty).
+    if (g === 'forever' && subTab === 'ah') setSubTab('overview');
+    setGameState(g);
+  };
+
+  const allTabs = [
     { id: 'hub',      icon: '🏠', label: 'Hub',            short: 'Hub' },
     { id: 'overview', icon: '🌐', label: 'Overview',       short: 'Overview' },
     { id: 'world',    icon: '🌍', label: 'Collections',    short: 'Collect.' },
@@ -5048,6 +5074,7 @@ export function WowTab({ me }) {
     // Tabs the host adds - desktop appends Addon here; mobile adds none.
     ...(HOST.extraTabs || []),
   ];
+  const tabs = isForever ? allTabs.filter(t => t.id !== 'ah') : allTabs;
 
   // Host tabs render an empty slot; the host fills it. This fires after the
   // slot is in the DOM and again on every tab change, so switching away and
@@ -5077,6 +5104,10 @@ export function WowTab({ me }) {
       <div class="wow-topbar">
         <div style="font-family:var(--wow-display);font-size:16px;font-weight:700;color:var(--wow-accent);letter-spacing:2px;">GamezNET <span style="color:var(--wow-border2)">/</span> <span style="color:var(--wow-gold);display:inline-flex;align-items:center;gap:6px;"><img src="${ASSETS}/WoW_icon.svg" style="height:16px;" alt="WoW"/></span></div>
         <div style="display:flex;align-items:center;gap:12px;font-family:var(--wow-mono);font-size:11px;color:var(--wow-muted);">
+          <div class="wow-game-switch" role="group" aria-label="Game">
+            <button class=${!isForever ? 'on' : ''} onClick=${() => setGame('retail')}>Retail</button>
+            <button class=${isForever ? 'on' : ''} onClick=${() => setGame('forever')}>Forever</button>
+          </div>
           <div class="wow-roster-count">
             <svg viewBox="0 0 16 16" aria-hidden="true">
               <circle cx="6" cy="5.5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.4"/>
@@ -5093,12 +5124,12 @@ export function WowTab({ me }) {
         <div class="reset-time">${resetStr}</div>
         <div class="reset-divider">|</div>
         <div class="reset-label">tue 15:00 utc · na</div>
-        <div class="reset-divider">|</div>
-        <div class="wow-token-chip" title="WoW Token — current buy price on the US region auction house. ${tokenTrend ? (tokenTrend === 'up' ? 'Up' : 'Down') + ' from a week ago. ' : ''}Updates roughly every 20 minutes.">
+        ${!isForever && html`<div class="reset-divider">|</div>`}
+        ${!isForever && html`<div class="wow-token-chip" title="WoW Token — current buy price on the US region auction house. ${tokenTrend ? (tokenTrend === 'up' ? 'Up' : 'Down') + ' from a week ago. ' : ''}Updates roughly every 20 minutes.">
           <img src="${ASSETS}/wow-token.svg" class="wow-token-icon" alt="" onerror=${e => { e.target.style.display = 'none'; }} />
           <span class="wow-token-label">token</span>
           <span class="wow-token-price">${tokenPrice}${tokenTrend === 'up' ? html`<span style="color:var(--wow-red);"> ▲</span>` : tokenTrend === 'down' ? html`<span style="color:var(--wow-green);"> ▼</span>` : ''}</span>
-        </div>
+        </div>`}
       </div>
       <div class="wow-nav-tabs">
         ${tabs.map(t => html`
@@ -5122,7 +5153,7 @@ export function WowTab({ me }) {
         ${subTab === 'group'   && html`<${WowGroup} addon=${addon} addonErr=${addonErr} onReload=${loadAddon} />`}
         ${subTab === 'keys'    && html`<${WowKeys}  addon=${addon} addonErr=${addonErr} onReload=${loadAddon} />`}
         ${subTab === 'pulls'   && html`<${WowPulls} />`}
-        ${subTab === 'account' && html`<${WowAccount} me=${me} characters=${characters} onRefresh=${loadCharacters} privacy=${privacy} onPrivacyChange=${setPrivacy} />`}
+        ${subTab === 'account' && html`<${WowAccount} me=${me} characters=${characters} onRefresh=${loadCharacters} privacy=${privacy} onPrivacyChange=${setPrivacy} game=${game} />`}
         ${(HOST.extraTabs || []).some(t => t.id === subTab) && html`<div id="wow-host-panel"></div>`}
       `}
     </div>
