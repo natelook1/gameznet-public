@@ -924,13 +924,41 @@
   // dismantled (red) in the last 24 h, newest brightest; hollow = position is where the
   // player stood (foundations and other lightweight pieces have no exact spot). ──
   // Named map areas (mod v14): the game's own areas ("Grass Fields", ...) as outlines.
-  let mapAreas = null;
+  let mapAreas = null, mapBiomes = null;
   async function loadAreas() {
     if (mapAreas) return;
-    try { mapAreas = (await getJSON(`${API}/areas`)).areas || []; draw(); } catch {}
+    try {
+      const r = await getJSON(`${API}/areas`);
+      mapAreas = r.areas || [];
+      if (r.biomes) {
+        // Region grid (baked from a painted map of the world) -> a faint tinted image.
+        const b = r.biomes, bytes = Uint8Array.from(atob(b.data), c => c.charCodeAt(0));
+        const cv = document.createElement('canvas'); cv.width = b.w; cv.height = b.h;
+        const cx = cv.getContext('2d'), im = cx.createImageData(b.w, b.h);
+        const rgb = b.colors.map(h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]);
+        for (let i = 0; i < bytes.length; i++) { const c = rgb[bytes[i]] || [0, 0, 0]; im.data.set([c[0], c[1], c[2], 255], i * 4); }
+        cx.putImageData(im, 0, 0);
+        mapBiomes = { ...b, canvas: cv };
+      }
+      draw();
+    } catch {}
+  }
+  function drawBiomes() {
+    const b = mapBiomes;
+    const [x0, y0] = toScreen(b.bounds.west, b.bounds.north), [x1, y1] = toScreen(b.bounds.east, b.bounds.south);
+    ctx.save(); ctx.globalAlpha = 0.22; ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(b.canvas, x0, y0, x1 - x0, y1 - y0); ctx.restore();
+    ctx.font = '600 13px -apple-system, Segoe UI, sans-serif'; ctx.textAlign = 'center';
+    for (const l of b.labels) {
+      const [x, y] = toScreen(l.x, l.y);
+      if (x < -100 || y < -20 || x > W + 100 || y > H + 20) continue;
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.strokeText(l.name, x, y);
+      ctx.fillStyle = '#f5f3ff'; ctx.fillText(l.name, x, y);
+    }
   }
   function drawAreas() {
-    if (!layerOn.areas || !mapAreas?.length) return;
+    if (!layerOn.areas) return;
+    if (!mapAreas?.length) { if (mapBiomes) drawBiomes(); return; }
     ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(196,181,253,0.45)'; ctx.setLineDash([6, 4]);
     const labels = [];
     for (const a of mapAreas) {
