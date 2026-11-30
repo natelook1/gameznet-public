@@ -639,6 +639,8 @@
       const u = new URL(location.href);
       if (v === def) u.searchParams.delete('view'); else u.searchParams.set('view', v);
       if (u.href !== location.href) history[push ? 'pushState' : 'replaceState']({ view: v }, '', u);
+      // Inside the desktop app's tab: show it in the app's address too (#factory/<view>).
+      if (window.parent !== window && window.parent.gznGameRoute) window.parent.gznGameRoute('factory', v === def ? '' : v);
     } catch (_) {}
   }
   function showView(v, fromHistory) {

@@ -5409,7 +5409,7 @@
     } else if (name === 'zomboid') {
       zomboid.classList.add('zomboid-active');
       const iframe = document.getElementById('zomboid-iframe');
-      if (!iframe.src || iframe.src === window.location.href + '/') iframe.src = '/zomboid';
+      if (!iframe.src || iframe.src === window.location.href + '/') iframe.src = '/zomboid' + gznGameViewQuery('zomboid');
     } else if (name === 'wow') {
       wow.style.display = 'flex';
       if (window.wowEnsureMounted) window.wowEnsureMounted();
@@ -7413,7 +7413,7 @@
   function factoryInit() {
     if (_factoryInitialized) return;
     _factoryInitialized = true;
-    document.getElementById('factory-iframe').src = '/satisfactory';
+    document.getElementById('factory-iframe').src = '/satisfactory' + gznGameViewQuery('factory');
   }
   // Server card "Open the full guide": the Factory tab on its How to join view.
   function openFactoryGuide() {
@@ -7474,12 +7474,26 @@
     _routing = true;
     try {
       if (tab === 'wow' && sub) window.GZN_WOW_ROUTE = sub;
+      if ((tab === 'factory' || tab === 'zomboid') && sub) window.GZN_GAME_VIEW[tab] = sub;
       switchTab(tab, document.querySelector(`.tab-btn.${tab}-tab`));
       // Module scripts are deferred, so wowEnsureMounted may not exist yet
       // during init; record the intent and let the module pick it up.
       if (tab === 'wow') window.GZN_WOW_PENDING = true;
     } finally { _routing = false; }
   }
+
+  // Game pages (Factory, Zomboid) are iframes with their own pages (?view=…). The
+  // iframe reports its page through gznGameRoute, which becomes #factory/power, and a
+  // refresh opens the iframe on it. 2026-11-30.
+  window.GZN_GAME_VIEW = {};
+  function gznGameViewQuery(tab) {
+    const v = window.GZN_GAME_VIEW[tab];
+    return v ? '?view=' + encodeURIComponent(v) : '';
+  }
+  window.gznGameRoute = function(tab, view) {
+    window.GZN_GAME_VIEW[tab] = view || '';
+    if (!_routing && location.hash.split('/')[0] === '#' + tab) _setRoute(tab, view || '');
+  };
 
   window.addEventListener('hashchange', _applyRoute);
   // The WoW component reports its own sub-tab so #wow/keys survives a refresh.
