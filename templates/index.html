@@ -6839,6 +6839,14 @@
             if (remoteState._countdown <= 0) { declineRemoteRequest(); }
           }, 1000);
         }
+        // The request moved past pending (accepted in another open page, or
+        // cancelled): drop this page's popup and countdown so it can't decline.
+        if (!remoteState.active && remoteState.requester && ev.status !== 'pending') {
+          _stopRemoteAlert();
+          clearInterval(remoteState._toastTimer);
+          document.getElementById('remote-incoming').classList.remove('active');
+          remoteState.requester = null;
+        }
         // Session ended by peer (while active)
         if (remoteState.active && ev.status === 'none') {
           if (!remoteState.ended) { endRemoteSession(); toast('Session ended by peer.', true); }
@@ -6916,7 +6924,7 @@
     _stopRemoteAlert();
     clearInterval(remoteState._toastTimer);
     document.getElementById('remote-incoming').classList.remove('active');
-    fetch('/api/remote/end', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: state.name }) });
+    fetch('/api/remote/end', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: state.name, decline: true }) });
     remoteState.requester = null;
   }
 
@@ -6935,6 +6943,8 @@
     setTimeout(() => {
       remoteState.active = false; remoteState.requester = null;
       remoteState.ended = false; remoteState.overlayDismissed = false;
+      const sendBtn = document.getElementById('remote-send-btn');
+      if (sendBtn) sendBtn.disabled = false; // otherwise stuck until reload
       startRemoteStream(); // Reconnect SSE for next session
     }, 2000);
   }
