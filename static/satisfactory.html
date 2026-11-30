@@ -1395,7 +1395,8 @@
       ctx.restore();
     }
   }
-  const reasonOf = id => { const st = mStates && id && mStates[id]; return st && st[0] !== 1 && REASON[st[0]] ? REASON[st[0]][0] : null; };
+  // Generators that aren't producing report 5 ("no power"): for them it means no fuel.
+  const reasonOf = id => { const st = mStates && id && mStates[id]; if (!st || st[0] === 1 || !REASON[st[0]]) return null; return /Generator/.test(id) && (st[0] === 5 || st[0] === 0) ? 'out of fuel' : REASON[st[0]][0]; };
 
   function liveFrame() {
     if (!live) return null;
