@@ -1370,7 +1370,7 @@
   }
 
   // ── Bottleneck layer (mod v12 machine states, polled every 10 s while on) ──
-  const REASON = { 0: ['idle', '#64748b'], 2: ['paused', '#94a3b8'], 3: ['output full', '#ef4444'], 4: ['missing input', '#f59e0b'], 5: ['no power', '#a855f7'], 6: ['no recipe', '#94a3b8'] };
+  const REASON = { 0: ['idle', '#64748b'], 2: ['paused', '#94a3b8'], 3: ['output full', '#ef4444'], 4: ['missing input', '#f59e0b'], 5: ['no power', '#a855f7'], 6: ['no recipe', '#94a3b8'], 7: ['waste full', '#84cc16'] };
   let mStates = null, mStatesAt = 0, mStatesBusy = false;
   function pollStates() {
     if (mStatesBusy || Date.now() - mStatesAt < 10000) return;
