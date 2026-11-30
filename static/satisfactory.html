@@ -96,6 +96,16 @@
     .inc-step .arrow { color: var(--muted); width: 14px; text-align: center; flex: none; }
     .inc-fix { font-size: 12px; color: var(--muted); line-height: 1.5; margin-bottom: 8px; }
     .nav-item .pill { margin-left: 6px; padding: 1px 7px; }
+    .attn-grp { border-top: 1px solid rgba(255,255,255,.08); padding: 4px 0; }
+    .attn-grp > summary { cursor: pointer; padding: 6px 0; font-size: 13px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; list-style: none; }
+    .attn-grp > summary::-webkit-details-marker { display: none; }
+    .attn-grp > summary::before { content: '▸'; color: var(--muted); width: 10px; }
+    .attn-grp[open] > summary::before { content: '▾'; }
+    .attn-grp .pill { margin-left: 0; }
+    .attn-sum { color: var(--muted); font-size: 12px; font-weight: 400; }
+    .attn-grp[open] .attn-sum { display: none; }
+    .attn-sub { font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin: 8px 0 2px 18px; }
+    .attn-grp .attn-row { padding-left: 18px; }
     /* Power + Overview */
     .h3-sub { text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 12px; margin-left: 6px; }
     .attn { border-color: #7f1d1d; background: linear-gradient(0deg, rgba(127,29,29,.18), rgba(127,29,29,.18)), var(--surface); }
@@ -1077,6 +1087,15 @@
   // Build activity, last 15 min: the regions where building happened, tinted by net change
   // (green = net built, red = net dismantled, amber = built and removed evenly) and fading
   // with age, labelled "+built -dismantled". Falls back to 200 m squares without the region map.
+  // Region name at a world point, from the painted region grid (null outside / not loaded).
+  function regionAt(x, y) {
+    const b = mapBiomes;
+    if (!b || x == null || y == null) return null;
+    if (!b.bytes) b.bytes = Uint8Array.from(atob(b.data), c => c.charCodeAt(0));
+    const c = Math.floor((x - b.bounds.west) / (b.bounds.east - b.bounds.west) * b.w), r = Math.floor((y - b.bounds.north) / (b.bounds.south - b.bounds.north) * b.h);
+    if (c < 0 || r < 0 || c >= b.w || r >= b.h) return null;
+    return b.names[b.bytes[r * b.w + c]] || null;
+  }
   const regionMasks = new Map();   // "name|rgb" -> canvas with that region filled
   function regionMask(name, rgb) {
     const key = name + '|' + rgb;
@@ -2367,18 +2386,63 @@
     return out.filter(g => g.n);
   }
   const ico = (key, cls = 'mp-ico') => `<img class="${cls}" src="${ICON_BASE}/${key}.png" alt="" onerror="this.style.visibility='hidden'">`;
-  // Things to act on, worst first: [icon key, title html, why, target ({ view } or { x, y })]
+  // Things to act on, worst first: [icon key, title html, why, target ({ view } or { x, y }), category]
   function attentionItems({ power, stations, live }) {
     const out = [];
-    for (const c of power?.circuits || []) if (c.fuseTriggered) out.push(['PowerSwitch', `Circuit #${c.id}`, `fuse blown${c.maxConsumed ? `, needs ${fmtMW(c.maxConsumed)}` : ''}`, circuitFocus(c) ? { focus: circuitFocus(c) } : { view: 'power' }]);
-    for (const c of power?.circuits || []) if (c.batteryCapacity > 0 && c.batteryPercent < 2 && c.capacity < c.maxConsumed && !c.fuseTriggered) out.push(['PowerStorageMk1', `Circuit #${c.id}`, 'batteries empty', { view: 'power' }]);
+    for (const c of power?.circuits || []) if (c.fuseTriggered) out.push(['PowerSwitch', `Circuit #${c.id}`, `fuse blown${c.maxConsumed ? `, needs ${fmtMW(c.maxConsumed)}` : ''}`, circuitFocus(c) ? { focus: circuitFocus(c), x: c.place?.x, y: c.place?.y } : { view: 'power' }, 'power']);
+    for (const c of power?.circuits || []) if (c.batteryCapacity > 0 && c.batteryPercent < 2 && c.capacity < c.maxConsumed && !c.fuseTriggered) out.push(['PowerStorageMk1', `Circuit #${c.id}`, 'batteries empty', { view: 'power', x: c.place?.x, y: c.place?.y }, 'power']);
+    for (const t of (live?.trains || []).filter(t => t.derailed)) out.push(['Locomotive', esc(t.name), 'derailed', { x: t.x, y: t.y, train: t.id ?? t.name }, 'trains']);
+    for (const t of (live?.trains || []).filter(t => t.blocked && !t.derailed).sort((a, b) => b.blocked.sec - a.blocked.sec))
+      out.push(['Locomotive', esc(t.name), `stopped ${fmtDur(t.blocked.sec)} on the line${t.blocked.by ? `, behind ${esc(t.blocked.by)}` : ''}`, { x: t.x, y: t.y, train: t.id ?? t.name }, 'trains']);
     for (const d of (stations?.dronePorts || []).filter(d => d.status === 'cannot-unload' || d.status === 'no-fuel'))
-      out.push(['DroneStation', esc(d.name || 'Drone port'), d.status === 'no-fuel' ? 'drone port out of fuel' : "drone can't unload", { x: d.x, y: d.y }]);
+      out.push(['DroneStation', esc(d.name || 'Drone port'), d.status === 'no-fuel' ? 'drone port out of fuel' : "drone can't unload", { x: d.x, y: d.y }, 'drones']);
     for (const v of (live?.vehicles || []).filter(isStuck).sort((a, b) => b.stoppedSec - a.stoppedSec))
-      out.push([iconKey(v.cls), esc(v.name || 'Vehicle'), `stopped ${fmtDur(v.stoppedSec)} with fuel`, { x: v.x, y: v.y }]);
-    const dry = (live?.vehicles || []).filter(v => v.fuel === false && !v.ignored);
-    if (dry.length) out.push(['Tractor', `${dry.length} vehicle${dry.length > 1 ? 's' : ''}`, 'out of fuel', { view: 'map' }]);
+      out.push([iconKey(v.cls), esc(v.name || 'Vehicle'), `stopped ${fmtDur(v.stoppedSec)} with fuel`, { x: v.x, y: v.y }, 'vehicles']);
+    for (const v of (live?.vehicles || []).filter(v => v.fuel === false && !v.ignored))
+      out.push([iconKey(v.cls), esc(v.name || 'Vehicle'), 'out of fuel', { x: v.x, y: v.y }, 'vehicles']);
     return out;
+  }
+  const ATTN_CATS = { power: ['⚡', 'Power'], trains: ['🚆', 'Trains'], vehicles: ['🚚', 'Vehicles'], drones: ['🛸', 'Drones'] };
+  // Small boxes on Overview/Power/Shipping: one row per vehicle would flood them, so
+  // vehicles out of fuel fold into a single row there (the Alerts view lists each).
+  function foldForBox(items) {
+    const dry = items.filter(it => it[4] === 'vehicles' && it[2] === 'out of fuel');
+    if (dry.length < 2) return items;
+    return [...items.filter(it => !dry.includes(it)), ['Tractor', `${dry.length} vehicles`, 'out of fuel', { view: 'alerts' }, 'vehicles']];
+  }
+  let attnGroup = (() => { try { return localStorage.getItem('sf-attn-group') || 'cat'; } catch { return 'cat'; } })();
+  const attnOpen = new Map();   // group key -> open? (default: open when 5 items or fewer)
+  function renderAttentionGrouped(el, items) {
+    const reg = it => regionAt(it[3].x ?? it[3].focus?.x, it[3].y ?? it[3].focus?.y) || 'Elsewhere';
+    const catName = c => ATTN_CATS[c] || ['•', c];
+    const byTop = new Map();
+    for (const [i, it] of items.entries()) {
+      const top = attnGroup === 'cat' ? it[4] : reg(it), sub = attnGroup === 'cat' ? reg(it) : it[4];
+      const g = byTop.get(top) || byTop.set(top, new Map()).get(top);
+      (g.get(sub) || g.set(sub, []).get(sub)).push(i);
+    }
+    const tops = [...byTop].sort((a, b) => attnGroup === 'cat' ? Object.keys(ATTN_CATS).indexOf(a[0]) - Object.keys(ATTN_CATS).indexOf(b[0])
+      : [...b[1].values()].flat().length - [...a[1].values()].flat().length);
+    const topLabel = k => attnGroup === 'cat' ? `${catName(k)[0]} ${catName(k)[1]}` : `📍 ${esc(k)}`;
+    const subLabel = k => attnGroup === 'cat' ? esc(k) : `${catName(k)[0]} ${catName(k)[1]}`;
+    const row = i => { const it = items[i]; return `<div class="attn-row">${ico(it[0])}<a href="#" data-i="${i}">${it[1]}</a><span class="why">${it[2]}</span></div>`; };
+    el.innerHTML = `<div class="attn-head"><h3>Needs attention <span class="pill bad">${items.length}</span></h3>` +
+      `<div class="seg" id="attn-group"><button data-g="cat" class="${attnGroup === 'cat' ? 'on' : ''}">By type</button><button data-g="reg" class="${attnGroup === 'reg' ? 'on' : ''}">By region</button></div></div>` +
+      tops.map(([top, subs]) => {
+        const n = [...subs.values()].flat().length, key = attnGroup + ':' + top, open = attnOpen.has(key) ? attnOpen.get(key) : n <= 5;
+        const summary = [...subs].sort((a, b) => b[1].length - a[1].length).map(([k, ids]) => `${subLabel(k)} ${ids.length}`).join(' · ');
+        return `<details class="attn-grp" data-k="${esc(key)}"${open ? ' open' : ''}><summary><b>${topLabel(top)}</b> <span class="pill bad">${n}</span><span class="attn-sum">${summary}</span></summary>` +
+          [...subs].sort((a, b) => b[1].length - a[1].length).map(([sub, ids]) => (subs.size > 1 ? `<div class="attn-sub">${subLabel(sub)} <span class="muted">${ids.length}</span></div>` : '') + ids.map(row).join('')).join('') + '</details>';
+      }).join('');
+    el.querySelectorAll('details.attn-grp').forEach(d => d.ontoggle = () => attnOpen.set(d.dataset.k, d.open));
+    el.querySelectorAll('#attn-group button').forEach(b => b.onclick = () => { attnGroup = b.dataset.g; try { localStorage.setItem('sf-attn-group', attnGroup); } catch {} renderAttentionGrouped(el, items); });
+    el.querySelectorAll('a[data-i]').forEach(a => a.onclick = e => { e.preventDefault(); goAttention(items[+a.dataset.i][3]); });
+  }
+  function goAttention(t) {
+    if (t.train != null) { mapFocus({ x: t.x, y: t.y }); return openTrain(t.train); }
+    if (t.view) return showView(t.view);
+    if (t.focus) return mapFocus(t.focus);
+    showView('map'); view.cx = t.x; view.cy = t.y; view.scale = 0.008; draw();
   }
   // "Needs attention" can be folded to one line; remembered per browser, all views at once.
   let attnHidden = (() => { try { return localStorage.getItem('sf-attn-hidden') === '1'; } catch { return false; } })();
@@ -2393,18 +2457,16 @@
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-attn]'); if (b) { e.preventDefault(); setAttnHidden(b.dataset.attn === 'hide'); } });
   function renderAttention(el, items, all = false) {
+    if (!all) items = foldForBox(items);
     el.style.display = items.length ? '' : 'none';
     if (!items.length || (!all && attnCollapsed(el, items.length))) return;
-    if (all) el.classList.remove('attn-min');
-    const show = all ? items : items.slice(0, 6);
+    if (all) { el.classList.remove('attn-min'); return renderAttentionGrouped(el, items); }
+    const show = items.slice(0, 6);
     el.innerHTML = attnHead(items.length, all) +
       show.map((it, i) => `<div class="attn-row">${ico(it[0])}<a href="#" data-i="${i}">${it[1]}</a><span class="why">${it[2]}</span></div>`).join('') +
       (items.length > show.length ? `<div class="attn-more">and ${items.length - show.length} more: see <a href="#" data-alerts="1" style="color:var(--accent)">Alerts</a></div>` : '');
     el.querySelectorAll('a[data-i]').forEach(a => a.onclick = e => {
-      e.preventDefault(); const t = show[+a.dataset.i][3];
-      if (t.view) return showView(t.view);
-      if (t.focus) return mapFocus(t.focus);
-      showView('map'); view.cx = t.x; view.cy = t.y; view.scale = 0.008; draw();
+      e.preventDefault(); goAttention(show[+a.dataset.i][3]);
     });
     el.querySelectorAll('a[data-go]').forEach(a => a.onclick = e => { e.preventDefault(); showView(a.dataset.go); });
   }
@@ -2843,6 +2905,7 @@
     mapFocus({ pts });
   }
   async function loadAlerts() {
+    loadAreas();   // region grid for grouping by region
     const [d, p, lv, sh] = await Promise.all([getJSON(`${API}/alerts?hours=${alHours}`).catch(() => null), getJSON(`${API}/power`).catch(() => null),
       getJSON(`${API}/map/live`).catch(() => null), getJSON(`${API}/stations?hours=1`).catch(() => null)]);
     alData = d; alPower = p; alLive = lv;
