@@ -323,6 +323,21 @@
     .mp-ico { width: 20px; height: 20px; object-fit: contain; vertical-align: middle; margin-right: 6px; }
     .mp-sec { margin-top: 10px; }
     .mp-sec h4 { font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); font-weight: 600; margin: 0 0 4px; }
+    .st-range { display: flex; gap: 4px; margin: 2px 0 8px; }
+    .st-range button { flex: 1; border: 1px solid #33333d; background: #22222a; color: var(--muted); border-radius: 4px; padding: 4px 0; font-size: 11px; cursor: pointer; }
+    .st-range button.sel { border-color: var(--accent); color: var(--accent); }
+    .st-sum { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .st-sum div { background: #1c1c22; border-radius: 4px; padding: 6px 8px; display: flex; flex-direction: column; }
+    .st-sum span { font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); }
+    .st-sum b { font-size: 18px; }
+    .st-sum i { font-style: normal; font-size: 11px; color: var(--muted); }
+    .st-ihead { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+    .st-ihead img { width: 20px; height: 20px; object-fit: contain; }
+    .st-ihead .r { margin-left: auto; font-size: 12px; white-space: nowrap; }
+    .st-kv { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; font-size: 11px; margin: 4px 0; }
+    .st-kv span { color: var(--muted); }
+    .st-kv b { font-weight: 600; text-align: right; }
+    .st-bars { width: 100%; height: 44px; display: block; background: #18181d; border-radius: 3px; }
     .tt { list-style: none; margin: 0; padding: 0; counter-reset: tt; }
     .tt li { counter-increment: tt; position: relative; padding: 5px 0 5px 26px; border-left: 2px solid #2f2f3a; margin-left: 9px; }
     .tt li::before { content: counter(tt); position: absolute; left: -10px; top: 5px; width: 18px; height: 18px; border-radius: 50%; background: #2f2f3a; color: var(--muted); font-size: 10px; font-weight: 700; display: grid; place-items: center; }
@@ -1991,6 +2006,7 @@
       if (lastHit && lastHit.train) { $('tip').style.display = 'none'; openTrain(lastHit.train); }
       else if (lastHit && lastHit.unit) { $('tip').style.display = 'none'; openTrain(lastHit.unit, lastHit.kind); }
       else if (lastHit && lastHit.stack) { $('tip').style.display = 'none'; openStack(lastHit.stack); }
+      else if (lastHit && lastHit.stationKey) { $('tip').style.display = 'none'; openStation(lastHit.stationKey, lastHit.stationName); }
       else if (lastHit && lastHit.id) { $('tip').style.display = 'none'; openMachine(lastHit); }
     }
   });
@@ -2063,12 +2079,110 @@
     el.querySelectorAll('.mp-pick').forEach(r => r.onclick = () => { const m = floors[+r.dataset.f].items[+r.dataset.j]; if (m.id) openMachine(m); });
   }
 
+  // ── Station panel (click a train station, truck station or drone port) ──
+  // Throughput history from sf_station_flow: per item totals, average and last-hour
+  // rates, busiest hour and an hourly bar chart, plus the station's live state.
+  // Recording started: trains 1.15.x, trucks 1.15.6, drone ports 2026-11-30.
+  let stKey = null, stName = '', stHours = 24, stTimer = null;
+  const ST_RANGES = [[6, '6 h'], [24, '24 h'], [168, '7 days'], [720, '30 days']];
+  function openStation(key, name) {
+    closeMachine();
+    if (trainPanelId) { trainPanelId = null; followTrain = false; clearInterval(trainTimer); }
+    stKey = key; stName = name || '';
+    $('mpanel').classList.add('open');
+    renderStation(null);
+    loadStation();
+    clearInterval(stTimer);
+    stTimer = setInterval(() => { if (stKey === key && !document.hidden && $('mpanel').classList.contains('open')) loadStation(); else if (stKey !== key) clearInterval(stTimer); }, 30000);
+  }
+  async function loadStation() {
+    const key = stKey; if (!key) return;
+    try { const d = await getJSON(`${API}/station-flow?key=${encodeURIComponent(key)}&hours=${stHours}`); if (stKey === key) renderStation(d); }
+    catch { if (stKey === key) renderStation({ error: true }); }
+  }
+  function stBars(hours, since, now) {
+    // One bar per hour across the window; loaded up (amber), unloaded down (blue).
+    const n = Math.max(1, Math.ceil((now - since) / 3600000)), byH = new Map(hours.map(h => [h[0], h]));
+    const max = Math.max(1, ...hours.map(h => Math.max(h[1], h[2])));
+    const W = 280, H = 44, bw = W / n, mid = hours.some(h => h[1]) && hours.some(h => h[2]) ? H / 2 : (hours.some(h => h[1]) ? H : 0);
+    let r = '';
+    for (let i = 0; i < n; i++) {
+      const h = byH.get(since + i * 3600000); if (!h) continue;
+      const x = (i * bw).toFixed(1), w = Math.max(1, bw - (bw > 3 ? 1 : 0)).toFixed(1);
+      const up = mid ? h[1] / max * mid : 0, dn = mid < H ? h[2] / max * (H - mid) : 0;
+      const t = new Date(h[0]).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+      if (up) r += `<rect x="${x}" y="${(mid - up).toFixed(1)}" width="${w}" height="${up.toFixed(1)}" fill="var(--accent)"><title>${t}: ${fmt(h[1])} loaded</title></rect>`;
+      if (dn) r += `<rect x="${x}" y="${mid.toFixed(1)}" width="${w}" height="${dn.toFixed(1)}" fill="var(--blue)"><title>${t}: ${fmt(h[2])} unloaded</title></rect>`;
+    }
+    return `<svg class="st-bars" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${mid && mid < H ? `<line x1="0" x2="${W}" y1="${mid}" y2="${mid}" stroke="#3a3a45" stroke-width="0.5"/>` : ''}${r}</svg>`;
+  }
+  function renderStation(d) {
+    const el = $('mpanel'), kind = stKey.startsWith('truck:') ? 'truck' : stKey.startsWith('drone:') ? 'drone' : 'train';
+    const live = d?.live, name = live?.name || stName || (kind === 'drone' ? 'Drone port' : 'Station');
+    const iconKey = kind === 'truck' ? 'TruckStation' : kind === 'drone' ? 'DroneStation' : 'TrainStation';
+    const sub = kind === 'truck' ? `Truck station${live ? ' · ' + (live.mode === 'load' ? 'loading' : 'unloading') : ''}`
+      : kind === 'drone' ? `Drone port${live ? ' · ' + esc(DRONE_ST[live.status] || live.status || '') : ''}` : 'Train station';
+    let h = `<div class="mp-head"><img class="mp-icon" src="${ICON_BASE}/${iconKey}.png" alt="" onerror="this.remove()"><h3>${esc(name)}<div class="sub" style="font-size:11px;color:var(--muted);font-weight:400">${sub}</div></h3><button class="mp-close" title="Close">✕</button></div>`;
+    h += `<div class="st-range">${ST_RANGES.map(([n, l]) => `<button data-h="${n}" class="${n === stHours ? 'sel' : ''}">${l}</button>`).join('')}</div>`;
+    if (!d) h += '<div class="muted" style="padding:8px 0">Loading...</div>';
+    else if (d.error) h += '<div class="muted" style="padding:8px 0">Throughput unavailable right now.</div>';
+    else {
+      // Rates over the time actually recorded inside the window.
+      const from = Math.max(d.since, d.firstRecorded || d.since), mins = Math.max(1, (d.now - from) / 60000);
+      const lastH = Math.floor(d.now / 3600000) * 3600000 - 3600000;
+      const L = d.items.reduce((a, i) => a + i.loaded, 0), U = d.items.reduce((a, i) => a + i.unloaded, 0);
+      const verbs = kind === 'drone' ? ['sent', 'received'] : ['loaded', 'unloaded'];
+      h += `<div class="mp-sec"><div class="st-sum">` +
+        `<div><span>${verbs[0]}</span><b style="color:var(--accent)">${fmt(L)}</b><i>${fmt(L / mins, L / mins < 10 ? 1 : 0)}/min</i></div>` +
+        `<div><span>${verbs[1]}</span><b style="color:var(--blue)">${fmt(U)}</b><i>${fmt(U / mins, U / mins < 10 ? 1 : 0)}/min</i></div></div>` +
+        (d.firstRecorded && d.firstRecorded > d.since ? `<div class="muted" style="font-size:11px;margin-top:4px">Recorded since ${new Date(d.firstRecorded).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</div>` : '') + '</div>';
+      if (!d.items.length) h += `<div class="mp-sec"><div class="muted">Nothing ${verbs.join(' or ')} in this window.${kind === 'drone' ? ' Drone port history starts 2026-11-30.' : ''}</div></div>`;
+      for (const it of d.items) {
+        const last = it.hours.find(x => x[0] === lastH), peak = it.hours.reduce((m, x) => x[1] + x[2] > m[1] + m[2] ? x : m, [0, 0, 0]);
+        const cls = stItemCls(it.item, live);
+        h += `<div class="mp-sec st-item"><div class="st-ihead">${cls ? icon(cls) : ic(null, RES_ICON[it.item])}<b>${esc(it.item)}</b>` +
+          `<span class="r">${it.loaded ? `<span style="color:var(--accent)">↑${fmt(it.loaded)}</span>` : ''} ${it.unloaded ? `<span style="color:var(--blue)">↓${fmt(it.unloaded)}</span>` : ''}</span></div>` +
+          `<div class="st-kv"><span>average</span><b>${fmt((it.loaded + it.unloaded) / mins, (it.loaded + it.unloaded) / mins < 10 ? 1 : 0)}/min</b>` +
+          `<span>last hour</span><b>${last ? fmt((last[1] + last[2]) / 60, (last[1] + last[2]) / 60 < 10 ? 1 : 0) + '/min' : '–'}</b>` +
+          `<span>busiest hour</span><b>${peak[0] ? `${fmt((peak[1] + peak[2]) / 60)}/min <span class="muted">${new Date(peak[0]).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</span>` : '–'}</b></div>` +
+          stBars(it.hours, d.since, d.now) + '</div>';
+      }
+      h += stLive(kind, live);
+    }
+    el.innerHTML = h;
+    el.querySelector('.mp-close').onclick = () => { stKey = null; clearInterval(stTimer); closeMachine(); };
+    el.querySelectorAll('.st-range [data-h]').forEach(b => b.onclick = () => { stHours = +b.dataset.h; renderStation(null); loadStation(); });
+    if (live && live.x != null) { const m = document.createElement('div'); m.className = 'mp-sec'; m.innerHTML = '<button class="circ-map">Show on map</button>'; m.firstChild.onclick = () => mapFocus({ x: live.x, y: live.y, pts: [{ x: live.x, y: live.y }] }); el.appendChild(m); }
+  }
+  // Item icon class: from the station's live stock when it has the item, else the
+  // production list's classes (loaded once).
+  let stClsMap = null;
+  function stItemCls(name, live) {
+    for (const list of [live?.stock, live?.stockIn, live?.stockOut, ...(live?.platforms || []).map(p => p.stock)]) { const g = (list || []).find(g => g.name === name); if (g?.cls) return g.cls; }
+    if (!stClsMap) { stClsMap = {}; getJSON(`${API}/production`).then(r => { for (const i of r.items || []) if (i.name && i.cls) stClsMap[i.name] = i.cls; }).catch(() => {}); }
+    return stClsMap[name] || null;
+  }
+  function stLive(kind, live) {
+    if (!live) return '<div class="mp-sec"><div class="muted">Live state unavailable (station removed, or live data offline).</div></div>';
+    const items = list => (list || []).length ? list.map(g => `<div class="mp-item"><span>${icon(g.cls)}${esc(g.name)}</span><span class="r">${fmt(g.amount)}</span></div>`).join('') : '<div class="muted">Empty</div>';
+    if (kind === 'truck') return `<div class="mp-sec"><h4>Now</h4><div class="mp-item"><span>Truck docked</span><span class="r">${live.docked ? 'yes' : 'no'}</span></div>` +
+      `<div class="mp-item"><span>Fuel for trucks</span><span class="r">${(live.fuel || [])[0] ? fmt(live.fuel[0].amount) + ' ' + esc(live.fuel[0].name) : 'none'}</span></div></div><div class="mp-sec"><h4>In stock</h4>${items(live.stock)}</div>`;
+    if (kind === 'drone') return `<div class="mp-sec"><h4>Now</h4>` +
+      (live.pairedName ? `<div class="mp-item"><span>Paired with</span><span class="r">${esc(live.pairedName)}</span></div>` : '') +
+      (live.tripSec ? `<div class="mp-item"><span>Round trip</span><span class="r">${fmt(live.tripSec)} s</span></div>` : '') +
+      `<div class="mp-item"><span>Game's own rate</span><span class="r">↓${fmt(live.inPerMin, 1)} ↑${fmt(live.outPerMin, 1)} /min</span></div>` +
+      `<div class="mp-item"><span>Drone fuel</span><span class="r">${(live.fuel || [])[0] ? fmt(live.fuel[0].amount) + ' ' + esc(live.fuel[0].name) : 'none'}</span></div></div>` +
+      `<div class="mp-sec"><h4>Waiting to be sent</h4>${items(live.stockIn)}</div><div class="mp-sec"><h4>Received, waiting to be taken away</h4>${items(live.stockOut)}</div>`;
+    const pl = live.platforms || [];
+    return pl.length ? `<div class="mp-sec"><h4>Platforms now</h4>${pl.map((p, i) => `<div class="mp-item"><span>${i + 1}. ${p.mode === 'load' ? 'loading' : p.mode === 'unload' ? 'unloading' : esc(p.mode || 'platform')}</span><span class="r">${(p.stock || []).length ? p.stock.slice(0, 3).map(g => `${fmt(g.amount)} ${esc(g.name)}`).join(', ') : '<span class="muted">empty</span>'}</span></div>`).join('')}</div>` : '';
+  }
+
   // ── Train panel (click a train) ──
   // Also used for vehicles and drones (trainKind = the live list the id belongs to).
   let trainPanelId = null, trainTimer = null, followTrain = false, trainKind = 'trains';
   function findTrain(id) { const m = t => (t.id ?? t.name) === id; return liveView?.[trainKind]?.find(m) || live?.[trainKind]?.find(m) || null; }
   function openTrain(id, kind = 'trains') {
-    closeMachine();
+    closeMachine(); closeStationPanel();
     trainPanelId = id; trainKind = kind; followTrain = false;
     $('mpanel').classList.add('open');
     renderTrain();
@@ -2157,7 +2271,9 @@
     el.querySelector('#tp-follow').onclick = () => { followTrain = !followTrain; renderTrain(); draw(); };
   }
   function closeMachine() { panelId = null; clearInterval(panelTimer); $('mpanel').classList.remove('open'); }
+  const closeStationPanel = () => { if (typeof stKey !== 'undefined' && stKey) { stKey = null; clearInterval(stTimer); } };
   async function openMachine(b) {
+    closeStationPanel();
     if (trainPanelId) { trainPanelId = null; followTrain = false; clearInterval(trainTimer); }
     panelId = b.id;
     const el = $('mpanel');
@@ -2372,7 +2488,7 @@
     }
     if (!html && layerOn.hubs) {
       const h = hubs.find(h => near(h, 10));
-      if (h) html = hubCard(h);
+      if (h) { html = hubCard(h) + '<div class="tc-note" style="color:var(--accent)">click for throughput</div>'; lastHit = { stationKey: (h.kind === 'truck' ? 'truck:' : 'drone:') + h.id, stationName: h.name }; }
     }
     if (!html && layerOn.recentBuilds && recentBuilds) {
       const b = recentBuilds.points.find(b => near(b, 5));
@@ -2401,7 +2517,11 @@
           (stack.length > 6 ? '<br>…' : '') + '<br><span style="color:var(--muted)">click to choose</span>';
         b = null;
       } else lastHit = b;
-      if (b) html = /Station/i.test(b.cls) && geo.stations ? (st => st ? stationCard(st) : machineCard(b))(geo.stations.reduce((m, s) => { const dd = Math.hypot(s.x - b.cx, s.y - b.cy); return !m || dd < m.dd ? { ...s, dd } : m; }, null)) : machineCard(b);
+      if (b) html = /Station/i.test(b.cls) && geo.stations ? (st => {
+        if (!st) return machineCard(b);
+        lastHit = { stationKey: st.name, stationName: st.name };   // a train station opens its throughput panel
+        return stationCard(st) + '<div class="tc-note" style="color:var(--accent)">click for throughput</div>';
+      })(geo.stations.reduce((m, s) => { const dd = Math.hypot(s.x - b.cx, s.y - b.cy); return !m || dd < m.dd ? { ...s, dd } : m; }, null)) : machineCard(b);
     }
     if (!html && geo && layerOn.nodes) {
       const n = geo.nodes.find(n => near(n, 6));
