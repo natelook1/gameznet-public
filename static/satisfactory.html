@@ -96,6 +96,7 @@
     .inc-step .arrow { color: var(--muted); width: 14px; text-align: center; flex: none; }
     .inc-fix { font-size: 12px; color: var(--muted); line-height: 1.5; margin-bottom: 8px; }
     .nav-item .pill { margin-left: 6px; padding: 1px 7px; }
+    .mp-why { background: rgba(127,29,29,.22); border: 1px solid #7f1d1d; border-radius: 8px; padding: 8px 10px; margin: 8px 0; font-size: 12px; line-height: 1.5; }
     .attn-grp { border-top: 1px solid rgba(255,255,255,.08); padding: 4px 0; }
     .attn-grp > summary { cursor: pointer; padding: 6px 0; font-size: 13px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; list-style: none; }
     .attn-grp > summary::-webkit-details-marker { display: none; }
@@ -2132,10 +2133,17 @@
       return `<div class="mp-item"><span>${icon(i.cls)}${esc(i.name)}</span><span class="r">${fmtRate(i.rate)} / ${fmtRate(i.maxRate)} /min</span>` +
         `<div class="bar"><div style="width:${pct}%;background:${pct >= 99 ? 'var(--green)' : pct > 0 ? 'var(--accent)' : 'var(--red)'}"></div></div></div>`;
     }).join('');
-    const inv = list => list.length ? list.map(i => `<div class="mp-item"><span>${icon(i.cls)}${esc(i.name)}</span><span class="r">${fmt(i.amount)}${i.max ? ' / ' + fmt(i.max) : ''}</span></div>`).join('') : '<div class="muted">Empty</div>';
+    const inv = list => list.length ? list.map(i => `<div class="mp-item"><span>${icon(i.cls)}${esc(i.name)}</span><span class="r">${fmt(i.amount)}${i.max ? ' / ' + fmt(i.max) : ''}${i.fluid ? ' m³' : ''}</span></div>`).join('') : '<div class="muted">Empty</div>';
     const kv = rows => `<div class="mp-kv">${rows.filter(r => r[1] != null && r[1] !== '').map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join('')}</div>`;
     let h = `<div class="mp-head">${icon(m.cls, 'mp-icon')}<h3>${esc(m.name)}</h3><span class="pill ${pill}">${esc(m.state)}</span><button class="mp-close" title="Close">✕</button></div>`;
     if (m.recipe) h += `<div class="mp-recipe">${icon(m.outputs[0]?.cls)}${esc(m.recipe)}</div>`;
+    if (m.why) {
+      const w = m.why, miss = (w.missing || []).map(x => x === '!waste' ? 'room for Nuclear Waste (waste slot probably full)' : x === '!demand' ? 'demand: it has fuel but nothing needs the power, or it is switched off' : esc(x));
+      h += `<div class="mp-why"><div><b>Why it's stopped:</b> ${esc(w.state)}${w.since ? ` for ${fmtDur((Date.now() - w.since) / 1000)}` : ''}</div>` +
+        (miss.length ? `<div>Missing: <b>${miss.join(', ')}</b></div>` : '') +
+        (w.outputs?.length ? `<div>Output full: <b>${w.outputs.map(esc).join(', ')}</b> isn't being taken away</div>` : '') +
+        (w.incident ? `<div style="margin-top:4px">Root cause: <a href="#" data-alerts="1" style="color:var(--accent)">${esc(w.incident.title)}</a>${w.incident.affected > 1 ? ` <span class="muted">(${w.incident.affected} machines)</span>` : ''}</div>` : '') + '</div>';
+    }
     h += `<div class="mp-sec">${kv([
       ['Clock speed', m.clock != null ? fmt(m.clock, 1) + ' %' : null],
       ['Power shards', m.shards || null],
@@ -2886,7 +2894,7 @@
     death: 'Your stuff is in a crate where you died. It shows on the map.',
     blocked: 'A self-driving train stopped away from any station for 3+ minutes. If a derailed train shares its route, it is queued behind it and moves once that one is re-railed. Otherwise check the signals where it stands (a deadlock), or whether its path still reaches the next station.',
   };
-  const INC_ICON = { derail: '🚆', trainjam: '🚧', fuse: '⚡', nopower: '🔌', supply: '📦', shortfall: '📉', paused: '⏸️', norecipe: '❔', loop: '🔁' };
+  const INC_ICON = { derail: '🚆', trainjam: '🚧', waste: '☢️', nodemand: '💤', fuse: '⚡', nopower: '🔌', supply: '📦', shortfall: '📉', paused: '⏸️', norecipe: '❔', loop: '🔁' };
   let alKind = 'all', alHours = 168, alOpenOnly = false, alData = null, alPower = null, alLive = null;
   let alOpenId = +(new URLSearchParams(location.search).get('alert') || 0) || null;
   const agoTs = ts => { const s = (Date.now() - ts) / 1000; return s < 60 ? 'just now' : fmtDur(s) + ' ago'; };
@@ -2921,7 +2929,7 @@
     renderMutes(d);
     updateAlertBadge();
   }
-  const lacksText = s => s === 'blocked' ? 'stopped on the line behind it' : s === 'power' ? 'without power' : s === 'paused' ? 'paused' : s === 'no recipe' ? 'no recipe set' : `missing ${esc(s)}`;
+  const lacksText = s => s === '!waste' ? 'waste slot probably full' : s === '!demand' ? 'idle with fuel' : s === 'blocked' ? 'stopped on the line behind it' : s === 'power' ? 'without power' : s === 'paused' ? 'paused' : s === 'no recipe' ? 'no recipe set' : `missing ${esc(s)}`;
   function renderFaults(f, lv) {
     const el = $('al-faults');
     if (!f) { el.innerHTML = '<h3>Why machines are stopped</h3><div class="muted">Waiting for machine states from the server mod.</div>'; return; }
