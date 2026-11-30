@@ -1521,7 +1521,7 @@
       if (layerOn.hubs) for (const h of hubs) iconMarker({ x: h.x, y: h.y }, h.kind === 'truck' ? 'TruckStation' : 'DroneStation', hubColor(h), 9) || marker(h, 'diamond', hubColor(h), 5);
       if (layerOn.drones) for (const d of live.drones) iconMarker(d, 'DroneTransport', '#f472b6', 9) || marker(d, 'tri', '#f472b6', 5);
       if (layerOn.vehicles) for (const v of live.vehicles) {
-        const empty = v.fuel === false, col = empty ? '#ef4444' : isStuck(v) ? '#facc15' : '#fb923c';
+        const empty = v.fuel === false && !v.ignored, col = v.ignored ? '#94a3b8' : empty ? '#ef4444' : isStuck(v) ? '#facc15' : '#fb923c';   // grey: ignored (display/parked)
         iconMarker(v, iconKey(v.cls), col, 10) || marker(v, 'diamond', col, 5);
         if (empty) fuelBadge(v);
       }
@@ -2045,9 +2045,21 @@
         (t.dest ? `<span>Heading to</span><span>${esc(t.dest)}</span>` : '') + z + routeKv +
         `</div>${followBtn}</div>`;
       if ((t.cargo || []).length) h += `<div class="mp-sec"><h4>Carrying</h4>${t.cargo.map(g => `<div class="mp-item"><span>${icon(g.cls)}${esc(g.name)}</span><span class="r">${fmt(g.amount)}</span></div>`).join('')}</div>`;
+      // Admin: ignore display/parked vehicles (grey on the map, no fuel/stuck flags or alerts).
+      const nearby = !drone ? (liveView?.vehicles || []).filter(v => v.id !== t.id && !!v.ignored === !!t.ignored && Math.hypot(v.x - t.x, v.y - t.y) < 5000) : [];
+      if (!drone && sfMe.admin) h += `<div class="mp-sec"><div class="al-btns">${t.ignored
+        ? `<button class="al-btn" id="tp-ign" data-on="0">Watch this vehicle again</button>${nearby.length ? `<button class="al-btn" id="tp-ign-near" data-on="0">Watch again + ${nearby.length} nearby</button>` : ''}`
+        : `<button class="al-btn" id="tp-ign" data-on="1" title="Display, parked or disabled: no fuel or stuck warnings, no alerts">Ignore (display / parked)</button>${nearby.length ? `<button class="al-btn" id="tp-ign-near" data-on="1">Ignore + ${nearby.length} within 50 m</button>` : ''}`}</div>` +
+        `${t.ignored ? '<p class="muted" style="font-size:11px;margin-top:6px">Ignored: no fuel or stuck warnings, no alerts.</p>' : ''}</div>`;
       el.innerHTML = h;
       el.querySelector('.mp-close').onclick = closeTrain;
       el.querySelector('#tp-follow').onclick = () => { followTrain = !followTrain; renderTrain(); draw(); };
+      for (const b of el.querySelectorAll('#tp-ign, #tp-ign-near')) b.onclick = async () => {
+        const vs = b.id === 'tp-ign' ? [t] : [t, ...nearby];
+        b.disabled = true;
+        try { await ignoreVehicles(vs, b.dataset.on === '1'); for (const v of vs) v.ignored = b.dataset.on === '1' || undefined; renderTrain(); draw(); }
+        catch (e) { b.disabled = false; b.textContent = e.message === '403' ? 'Admins only' : 'Failed, try again'; }
+      };
       return;
     }
     const cars = t.carList || [];
@@ -2180,6 +2192,8 @@
   // Hover notes for trains in trouble.
   const trainTrouble = t => t.derailed ? '<div class="tc-note" style="color:#fca5a5;font-weight:700">⚠ Derailed: details in Alerts</div>'
     : t.blocked ? `<div class="tc-note" style="color:#fcd34d;font-weight:700">Stopped ${fmtDur(t.blocked.sec)} on the line${t.blocked.by ? `: likely behind ${esc(t.blocked.by)} (derailed)` : ': signal or path problem?'}</div>` : '';
+  let sfMe = { admin: false };
+  getJSON(`${API}/me`).then(m => { sfMe = m; }).catch(() => {});
   function carCard(tt, c, idx) {
     let h = head(ic(c.cls), esc(tt.name), `car ${idx + 1} of ${tt.carList.length} · ${esc(c.name)}`, statusPill(tt.status));
     h += trainTrouble(tt);
@@ -2263,7 +2277,7 @@
       if (p) lastHit = { unit: p.name, kind: 'players' }, html = head('', esc(p.name), p.dead ? 'dead' : 'Player') + (p.hp != null ? bar(p.hp, p.hp > 50 ? 'var(--green)' : p.hp > 20 ? 'var(--accent)' : 'var(--red)') + `<div class="tc-note">health ${fmt(p.hp)}</div>` : '');
       else if (car) { html = carCard(car.train, car.car, car.idx); lastHit = { train: car.train.id }; }
       else if (t) { html = trainCard(t); lastHit = { train: t.id }; }
-      else if (v) lastHit = { unit: v.id, kind: 'vehicles' }, html = head(ic(v.cls), esc(v.name), `${fmt(Math.abs(v.speed))} km/h${v.autopilot === true ? ' · autopilot' : ''}`) + (v.fuel === false ? '<div class="tc-note" style="color:var(--red);font-weight:600">out of fuel</div>'
+      else if (v) lastHit = { unit: v.id, kind: 'vehicles' }, html = head(ic(v.cls), esc(v.name), `${fmt(Math.abs(v.speed))} km/h${v.autopilot === true ? ' · autopilot' : ''}`) + (v.ignored ? '<div class="tc-note">ignored (display / parked)</div>' : v.fuel === false ? '<div class="tc-note" style="color:var(--red);font-weight:600">out of fuel</div>'
         : v.fuel === true ? (isStuck(v) ? `<div class="tc-note" style="color:#facc15;font-weight:600">stopped ${fmtDur(v.stoppedSec)}</div>` : '') + `<div class="tc-note">fuel: ${(v.fuelItems || []).length ? v.fuelItems.map(f => `${fmt(f.amount)} ${esc(f.name)}`).join(', ') : 'last piece burning'}</div>` : '');
       else if (d) lastHit = { unit: d.id, kind: 'drones' }, html = head(ic('BP_DroneTransport_C'), 'Drone', [d.mode, d.home && 'home ' + d.home, d.dest && 'to ' + d.dest].filter(Boolean).map(esc).join(' · '));
     }
@@ -2362,7 +2376,7 @@
       out.push(['DroneStation', esc(d.name || 'Drone port'), d.status === 'no-fuel' ? 'drone port out of fuel' : "drone can't unload", { x: d.x, y: d.y }]);
     for (const v of (live?.vehicles || []).filter(isStuck).sort((a, b) => b.stoppedSec - a.stoppedSec))
       out.push([iconKey(v.cls), esc(v.name || 'Vehicle'), `stopped ${fmtDur(v.stoppedSec)} with fuel`, { x: v.x, y: v.y }]);
-    const dry = (live?.vehicles || []).filter(v => v.fuel === false);
+    const dry = (live?.vehicles || []).filter(v => v.fuel === false && !v.ignored);
     if (dry.length) out.push(['Tractor', `${dry.length} vehicle${dry.length > 1 ? 's' : ''}`, 'out of fuel', { view: 'map' }]);
     return out;
   }
@@ -2904,7 +2918,7 @@
       (liveTrain ? `<button class="al-btn" data-a="train">Open the train</button>` : '') +
       (knock ? `<button class="al-btn" data-a="knock">Show the stopped machines</button>` : '') +
       (e.kind === 'fuse' || e.kind === 'battery' ? `<button class="al-btn" data-a="power">Power tab</button>` : '') +
-      (veh ? `<button class="al-btn" data-a="mute" title="For parked, display or disabled vehicles">Ignore this vehicle</button>` : '') + '</div>';
+      (veh && sfMe.admin ? `<button class="al-btn" data-a="mute" title="For parked, display or disabled vehicles">Ignore this vehicle</button>` : '') + '</div>';
   }
   function renderAlertList(d, lv) {
     const counts = {};
@@ -2943,10 +2957,18 @@
       }
     });
   }
-  async function muteRef(ref, label, mute) {
+  // Ignoring vehicles is for Satisfactory admins (SF_ADMINS whitelist, by GamezNET sign-in).
+  async function adminPost(url, body) {
     const h = { 'Content-Type': 'application/json' }; if (GZN_TOKEN) h['X-Token'] = GZN_TOKEN;
-    const r = await fetch(`${API}/alerts/mute`, { method: 'POST', headers: h, body: JSON.stringify({ ref, label, mute }) });
+    const r = await fetch(url, { method: 'POST', headers: h, body: JSON.stringify(body) });
     if (!r.ok) throw new Error(r.status);
+    return r.json();
+  }
+  const ignoreVehicles = (vs, on) => adminPost(`${API}/vehicles/ignore`, { ids: vs.map(v => v.id), labels: vs.map(v => v.name || ''), ignore: on });
+  async function muteRef(ref, label, mute) {
+    const vid = ref.slice(ref.indexOf(':') + 1);
+    if (/^(stuck|fuel):/.test(ref)) return ignoreVehicles([{ id: vid, name: label }], mute);
+    await adminPost(`${API}/alerts/mute`, { ref, label, mute });
   }
   function renderRepeats(d) {
     const latest = new Map();
@@ -2963,7 +2985,7 @@
     const byVeh = new Map();
     for (const m of d.mutes) { const id = m.ref.slice(m.ref.indexOf(':') + 1); if (!byVeh.has(id)) byVeh.set(id, m); }
     $('al-mutes-card').style.display = byVeh.size ? '' : 'none';
-    $('al-mutes').innerHTML = [...byVeh].map(([id, m]) => `<div class="attn-row"><span>${esc(m.label || id)}</span><span class="why">ignored${m.by ? ' by ' + esc(m.by) : ''}, ${agoTs(m.at)}</span><button class="al-btn" data-unmute="${esc(id)}" style="margin-left:auto">Watch again</button></div>`).join('');
+    $('al-mutes').innerHTML = [...byVeh].map(([id, m]) => `<div class="attn-row"><span>${esc(m.label || id)}</span><span class="why">ignored${m.by ? ' by ' + esc(m.by) : ''}, ${agoTs(m.at)}</span>${sfMe.admin ? `<button class="al-btn" data-unmute="${esc(id)}" style="margin-left:auto">Watch again</button>` : ''}</div>`).join('');
     $('al-mutes').querySelectorAll('[data-unmute]').forEach(b => b.onclick = async () => {
       b.disabled = true;
       try { for (const ref of ['stuck:' + b.dataset.unmute, 'fuel:' + b.dataset.unmute]) await muteRef(ref, '', false); loadAlerts(); } catch { b.disabled = false; }
