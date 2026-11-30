@@ -97,6 +97,18 @@
     .inc-fix { font-size: 12px; color: var(--muted); line-height: 1.5; margin-bottom: 8px; }
     .nav-item .pill { margin-left: 6px; padding: 1px 7px; }
     .mp-why { background: rgba(127,29,29,.22); border: 1px solid #7f1d1d; border-radius: 8px; padding: 8px 10px; margin: 8px 0; font-size: 12px; line-height: 1.5; }
+    .nuc-health { display: flex; gap: 18px; align-items: center; margin: 4px 0 12px; flex-wrap: wrap; }
+    .nuc-ring { --p: 0; --c: #22c55e; width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; align-content: center; flex: none;
+      background: radial-gradient(closest-side, var(--surface) 78%, transparent 80% 100%), conic-gradient(var(--c) calc(var(--p) * 1%), rgba(255,255,255,.08) 0); box-shadow: 0 0 18px -4px var(--c); }
+    .nuc-ring b { font-size: 20px; line-height: 1; color: var(--c); } .nuc-ring small { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+    .nuc-grid { display: grid; grid-template-columns: repeat(10, 22px); gap: 6px; }
+    .nuc { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; color: #1a1a1a; }
+    .nuc.on { background: radial-gradient(circle at 35% 35%, #bbf7d0, #22c55e 55%, #14532d); box-shadow: 0 0 8px #22c55e; animation: nucPulse 2.4s ease-in-out infinite; }
+    .nuc.waste { background: radial-gradient(circle at 35% 35%, #fef08a, #f59e0b 60%, #78350f); box-shadow: 0 0 8px #f59e0b; }
+    .nuc.off { background: #3f3f46; }
+    @keyframes nucPulse { 0%, 100% { box-shadow: 0 0 6px #22c55e; } 50% { box-shadow: 0 0 14px #4ade80; } }
+    @media (prefers-reduced-motion: reduce) { .nuc.on { animation: none; } }
+    @media (max-width: 500px) { .nuc-grid { grid-template-columns: repeat(5, 22px); } }
     .attn-grp { border-top: 1px solid rgba(255,255,255,.08); padding: 4px 0; }
     .attn-grp > summary { cursor: pointer; padding: 6px 0; font-size: 13px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; list-style: none; }
     .attn-grp > summary::-webkit-details-marker { display: none; }
@@ -475,6 +487,7 @@
       <section class="view" id="view-power">
         <div class="card attn" id="pw-attn" style="display:none"></div>
         <div class="card grid-card" id="pw-grid"><div class="muted">Loading...</div></div>
+        <div class="card" id="pw-waste"><div class="ch-head"><h3>☢️ Nuclear waste <span class="muted h3-sub" id="pw-waste-sub"></span></h3><div class="ch-range" id="pw-waste-range"><button data-h="6" class="on">6 h</button><button data-h="24">24 h</button><button data-h="168">7 d</button></div></div><div id="pw-waste-body"><div class="muted">Loading...</div></div></div>
         <div class="card"><h3>Generators</h3><div id="pw-gens" class="gen-grid"><div class="muted">Loading...</div></div></div>
         <div class="card"><div class="ch-head"><h3>Power use, last <span id="pw-hours-l">24 hours</span></h3>
           <div class="ch-range" id="pw-range"><button data-h="6">6 h</button><button data-h="24" class="on">24 h</button><button data-h="168">7 d</button></div></div>
@@ -2591,7 +2604,56 @@
   }
 
   // ── Power ──
+  // ── Nuclear waste (vital): level at each waste station over time, trend, reactors
+  // stopped on a full waste slot. A station above 90 % for 15 min raises an alert. ──
+  let wasteHours = 6, wasteAt = 0;
+  const WASTE_COLORS = ['#f59e0b', '#38bdf8', '#a78bfa', '#f472b6', '#34d399', '#f87171'];
+  async function loadWaste(force) {
+    if (!force && Date.now() - wasteAt < 60000) return;
+    wasteAt = Date.now();
+    let d; try { d = await getJSON(`${API}/waste?hours=${wasteHours}`); } catch { $('pw-waste-body').innerHTML = '<div class="muted">Waste history unavailable.</div>'; return; }
+    const names = Object.keys(d.series);
+    if (!d.current.length && !names.length) { $('pw-waste').style.display = 'none'; return; }
+    $('pw-waste').style.display = '';
+    const last = d.reactors[d.reactors.length - 1];
+    $('pw-waste-sub').textContent = last ? `reactors ${fmt(last[1], 0)} / ${last[3]} running${last[2] >= 0.5 ? `, ${fmt(last[2], 0)} stopped on waste` : ''}` : '';
+    // Trend over the last 15 min per station.
+    const trend = st => { const pts = d.series[st] || []; if (pts.length < 2) return ['→', 'steady', 'var(--muted)'];
+      const now = pts[pts.length - 1], then = pts.find(p => p[0] >= now[0] - 15 * 60000) || pts[0], dv = (now[1] - then[1]) / now[2] * 100;
+      return dv > 2 ? ['↑', `rising ${fmt(dv, 0)} pts / 15 min`, 'var(--red)'] : dv < -2 ? ['↓', `falling ${fmt(-dv, 0)} pts / 15 min`, 'var(--green)'] : ['→', 'steady', 'var(--muted)']; };
+    const rows = d.current.map((c, i) => { const pct = c.amount / c.cap * 100, [ar, tx, col] = trend(c.station);
+      return `<div class="mp-item"><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:${WASTE_COLORS[names.indexOf(c.station) % WASTE_COLORS.length] || '#888'}"></i>${esc(c.station)}</span>` +
+        `<span class="r">${fmt(c.amount)} / ${fmt(c.cap)} · <b style="color:${pct >= 90 ? 'var(--red)' : pct >= 75 ? 'var(--accent)' : 'var(--green)'}">${fmt(pct, 0)} %</b> <span style="color:${col}" title="${tx}">${ar}</span></span>` +
+        `<div class="bar"><div style="width:${Math.min(100, pct)}%;background:${pct >= 90 ? 'var(--red)' : pct >= 75 ? 'var(--accent)' : 'var(--green)'}"></div></div></div>`; }).join('');
+    // Chart: % full per station, 90 % line.
+    const Wc = $('pw-waste-body').clientWidth || 600, Hc = 150, L = 36, R = 8, T = 8, B = 20;
+    const all = names.flatMap(n => d.series[n]); const t0 = Math.min(...all.map(p => p[0])), t1 = Math.max(...all.map(p => p[0]));
+    const X = t => L + (t1 > t0 ? (t - t0) / (t1 - t0) : 1) * (Wc - L - R), Y = v => T + (1 - v / 100) * (Hc - T - B);
+    let svg = `<svg width="${Wc}" height="${Hc}" style="display:block">`;
+    for (const v of [0, 50, 100]) svg += `<line x1="${L}" x2="${Wc - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="rgba(255,255,255,.08)"/><text x="${L - 6}" y="${Y(v) + 4}" fill="var(--muted)" font-size="10" text-anchor="end">${v}%</text>`;
+    svg += `<line x1="${L}" x2="${Wc - R}" y1="${Y(90)}" y2="${Y(90)}" stroke="#ef4444" stroke-dasharray="4 4" opacity=".7"/><text x="${Wc - R}" y="${Y(90) - 3}" fill="#ef4444" font-size="10" text-anchor="end">alert 90 %</text>`;
+    names.forEach((n, i) => { const pts = d.series[n]; if (pts.length < 2) return;
+      svg += `<polyline fill="none" stroke="${WASTE_COLORS[i % WASTE_COLORS.length]}" stroke-width="2" points="${pts.map(p => `${X(p[0]).toFixed(1)},${Y(Math.min(100, p[1] / p[2] * 100)).toFixed(1)}`).join(' ')}"/>`; });
+    if (t1 > t0) for (const f of [0, 0.5, 1]) { const t = t0 + (t1 - t0) * f; svg += `<text x="${X(t)}" y="${Hc - 4}" fill="var(--muted)" font-size="10" text-anchor="${f === 0 ? 'start' : f === 1 ? 'end' : 'middle'}">${new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</text>`; }
+    svg += '</svg>';
+    // Reactor health: one tile per plant from the live states.
+    const [stt] = await Promise.all([getStaticForStats().catch(() => null), getLiveStates()]);
+    const plants = (stt?.buildings || []).filter(b => /GeneratorNuclear/.test(stt.classes[b[0]]?.c || ''));
+    let health = '';
+    if (plants.length) {
+      const stOf = b => liveStates?.[b[7]]?.[0] ?? b[6];
+      const run = plants.filter(b => stOf(b) === 1).length, waste = plants.filter(b => stOf(b) === 7).length, pct = Math.round(run / plants.length * 100);
+      const tiles = plants.map(b => { const v = stOf(b), cls = v === 1 ? 'on' : v === 7 ? 'waste' : 'off';
+        return `<div class="nuc ${cls}" title="${v === 1 ? 'running' : v === 7 ? 'waste slot full' : 'idle'}">${v === 7 ? '☢' : ''}</div>`; }).join('');
+      const ring = `<div class="nuc-ring" style="--p:${pct};--c:${pct >= 90 ? '#22c55e' : pct >= 60 ? '#f59e0b' : '#ef4444'}"><b>${pct}%</b><small>health</small></div>`;
+      health = `<div class="nuc-health">${ring}<div><div class="nuc-grid">${tiles}</div><div class="muted" style="font-size:12px;margin-top:6px">${run} running · ${waste} stopped on waste · ${plants.length - run - waste} idle</div></div></div>`;
+    }
+    $('pw-waste-body').innerHTML = health + rows + (all.length > 1 ? svg : '<div class="muted" style="font-size:12px;margin-top:6px">Collecting history: a point every minute.</div>');
+  }
+  document.querySelectorAll('#pw-waste-range button').forEach(b => b.onclick = () => {
+    wasteHours = +b.dataset.h; document.querySelectorAll('#pw-waste-range button').forEach(x => x.classList.toggle('on', x === b)); loadWaste(true); });
   async function loadPower(fromStream) {
+    loadWaste();
     if (!fromStream) loadPowerHistory();
     try {
       const [p, st] = await Promise.all([getJSON(`${API}/power`), getStaticForStats().catch(() => null), getLiveStates()]);
@@ -2925,7 +2987,7 @@
   // with each alert's details, repeat offenders, and muted vehicles. Linked from the
   // Overview feed, every "Needs attention" box, Power, and the Discord posts
   // (?view=alerts&alert=<id> opens one). ──
-  const ALERT_KIND = { derail: ['🚆', 'Derailments'], blocked: ['🚧', 'Blocked trains'], fuel: ['⛽', 'Out of fuel'], stuck: ['⏸️', 'Stuck'], fuse: ['⚡', 'Fuses'], battery: ['🔋', 'Batteries'], death: ['💀', 'Deaths'] };
+  const ALERT_KIND = { waste: ['☢️', 'Nuclear waste'], derail: ['🚆', 'Derailments'], blocked: ['🚧', 'Blocked trains'], fuel: ['⛽', 'Out of fuel'], stuck: ['⏸️', 'Stuck'], fuse: ['⚡', 'Fuses'], battery: ['🔋', 'Batteries'], death: ['💀', 'Deaths'] };
   const ALERT_FIX = {
     derail: 'Get in the locomotive and use the re-rail button, or dismantle and rebuild the derailed cars. Then fix what threw it: a too-tight curve, a train meeting another without block signals, or track changed under it.',
     fuel: 'Refuel it, or give its route a fuel station: a truck station with fuel in it refuels every vehicle that docks.',
@@ -2933,6 +2995,7 @@
     fuse: 'Reset the fuse at a power switch or Power Pole. If demand is over capacity it will blow again: add generators or batteries first, or switch part of the load off.',
     battery: 'The circuit uses more than it makes and the batteries ran dry. Add generation, or switch the least important part off.',
     death: 'Your stuff is in a crate where you died. It shows on the map.',
+    waste: 'Waste is arriving faster than it is used. If it fills, reactors stop on full waste slots. Check what consumes it at the drop-off (Fertile Uranium blenders and their Nitric Acid / Nitrogen), the trucks or trains moving it, and add storage at the drop-off for a buffer.',
     blocked: 'A self-driving train stopped away from any station for 3+ minutes. If a derailed train shares its route, it is queued behind it and moves once that one is re-railed. Otherwise check the signals where it stands (a deadlock), or whether its path still reaches the next station.',
   };
   const INC_ICON = { derail: '🚆', trainjam: '🚧', waste: '☢️', nodemand: '💤', fuse: '⚡', nopower: '🔌', supply: '📦', shortfall: '📉', paused: '⏸️', norecipe: '❔', loop: '🔁' };
@@ -2974,7 +3037,7 @@
   function renderFaults(f, lv) {
     const el = $('al-faults');
     if (!f) { el.innerHTML = '<h3>Why machines are stopped</h3><div class="muted">Waiting for machine states from the server mod.</div>'; return; }
-    const inc = f.incidents.filter(i => i.type !== 'unknown'), unk = f.incidents.find(i => i.type === 'unknown');
+    const inc = f.incidents.filter(i => i.type !== 'unknown' && !i.expected), unk = f.incidents.find(i => i.type === 'unknown'), expd = f.incidents.filter(i => i.expected);
     const cov = f.coverage.total ? Math.round(f.coverage.known / f.coverage.total * 100) : 0;
     let h = `<h3>Why machines are stopped <span class="muted h3-sub">${fmt(f.faulted)} stopped for a minute or more${inc.length ? `, traced to ${inc.length} cause${inc.length === 1 ? '' : 's'}` : ''}</span></h3>`;
     if (cov < 95) h += `<div class="muted" style="font-size:12px;margin-bottom:10px">Still learning what each machine makes: ${cov}% so far. The causes fill in as it goes.</div>`;
@@ -2987,6 +3050,8 @@
       (i.train && lv?.trains?.some(t => (t.id ?? t.name) === i.train) ? `<button class="al-btn" data-inc="${k}" data-act="train">Open the train</button>` : '') +
       (i.type === 'fuse' || i.type === 'nopower' ? `<button class="al-btn" data-inc="${k}" data-act="power">Power tab</button>` : '') +
       (i.ref && alData?.events.find(e => e.ref === i.ref && e.open) ? `<button class="al-btn" data-inc="${k}" data-act="alert">The alert</button>` : '') + '</div></div>').join('');
+    if (expd.length) h += `<details style="margin-top:10px"><summary class="muted" style="cursor:pointer;font-size:12px">Starved by design: ${fmt(expd.reduce((a, i) => a + i.affected, 0))} machines (${expd.map(i => esc(i.title.replace(/^(Not enough|No) /, '').replace(/ arriving$/, ''))).join(', ')}). Setting SF_EXPECTED_STARVED.</summary>` +
+      expd.map(i => `<div class="attn-row"><span>${INC_ICON[i.type] || '•'}</span><span>${esc(i.title)}</span><span class="why">${i.affected} machines</span></div>`).join('') + '</details>';
     if (unk) h += `<div class="muted" style="font-size:12px">${fmt(unk.affected)} more stopped machine${unk.affected === 1 ? '' : 's'} not traced yet (recipe not learnt).</div>`;
     if (f.backedUp.length) h += `<details style="margin-top:10px"><summary class="muted" style="cursor:pointer;font-size:12px">Backed up (output full): ${fmt(f.backedUp.reduce((s, b) => s + b.n, 0))} machines. Usually just more being made than used.</summary>` +
       f.backedUp.map((b, k) => `<div class="attn-row"><a href="#" data-full="${k}">${esc(b.item)}</a><span class="why">${b.n} × ${esc(Object.keys(b.classes).join(', '))}</span></div>`).join('') + '</details>';
@@ -3010,6 +3075,7 @@
     const cargo = c => c?.length ? c.map(i => `${fmt(i.amount)} ${esc(i.name)}`).join(', ') : 'empty';
     kv.push(['When', whenTs(e.ts)]);
     kv.push(['Status', e.open ? '<span style="color:#fca5a5;font-weight:600">still happening</span>' : e.resolved_at ? `fixed ${whenTs(e.resolved_at)}, after ${fmtDur((e.resolved_at - e.ts) / 1000)}` : 'not tracked (older alert)']);
+    if (e.kind === 'waste') kv.push(['Station', esc(d.station)], ['Level then', d.cap ? `${fmt(d.amount)} / ${fmt(d.cap)} (${fmt(d.amount / d.cap * 100, 0)} %)` : null], ['Trend', 'Power view, Nuclear waste card']);
     if (e.kind === 'blocked') kv.push(['Train', esc(d.train)], ['Behind', d.blockedBy ? esc(d.blockedBy) + ' (derailed)' : 'no derailment on its route: signals or path?'], ['Next stop', esc(d.next || 'none')], ['Cargo', d.cargo ? cargo(d.cargo) : null], ['Near', near(d.near)]);
     if (e.kind === 'derail') kv.push(['Train', esc(d.train)], ['Doing', esc(d.status || '?') + (d.selfDriving ? ', self-driving' : '')], ['Next stop', esc(d.next || 'none')],
       ['Cars', d.cars != null ? `${d.derailedCars} of ${d.cars} off the rails` : null], ['Cargo', d.cargo ? cargo(d.cargo) : null], ['Near', near(d.near)]);
