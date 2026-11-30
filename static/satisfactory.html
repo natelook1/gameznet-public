@@ -167,6 +167,31 @@
     .sw-row { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid #23232d; font-size: 13px; }
     .sw-row:last-child { border-bottom: 0; }
     .sw-row .sub { font-size: 11px; color: var(--muted); }
+    /* Switch panel, after the in-game Priority Power Switch screen. */
+    .swp-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; font-size: 13px; }
+    .swp-bar > span { flex: 1; min-width: 180px; }
+    .swp-all { background: var(--accent); color: #111; border: 0; border-radius: 4px; padding: 5px 10px; font-weight: 700; cursor: pointer; }
+    .swp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+    .swp { background: linear-gradient(#26262e, #1c1c22); border: 1px solid #33333d; border-top: 3px solid var(--accent); border-radius: 4px; padding: 10px; }
+    .swp.off { border-top-color: var(--red); }
+    .swp.busy { opacity: .75; }
+    .swp-top { display: flex; gap: 10px; align-items: center; }
+    .swp-ico { width: 40px; height: 40px; object-fit: contain; flex: none; }
+    .swp-name { flex: 1; min-width: 0; font-size: 13px; }
+    .swp-name b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .swp-name .sub { font-size: 11px; color: var(--muted); }
+    .swp-lever { position: relative; width: 64px; height: 30px; flex: none; border-radius: 4px; border: 1px solid #44444f; background: #3b1717; color: #fca5a5; font-weight: 700; font-size: 11px; letter-spacing: 1px; cursor: pointer; padding: 0 8px 0 30px; text-align: left; }
+    .swp-lever i { position: absolute; left: 4px; top: 4px; width: 20px; height: 20px; border-radius: 3px; background: #9ca3af; transition: left .15s; }
+    .swp-lever.on { background: #173b22; color: #86efac; padding: 0 30px 0 10px; }
+    .swp-lever.on i { left: 38px; background: var(--accent); }
+    .swp-lever:disabled { cursor: default; opacity: .8; }
+    .swp-prio { display: flex; gap: 3px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+    .swp-pl { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-right: 4px; }
+    .swp-prio button { width: 24px; height: 24px; border: 1px solid #44444f; background: #2a2a33; color: #d4d4d8; border-radius: 3px; font-weight: 700; font-size: 12px; cursor: pointer; padding: 0; }
+    .swp-prio button.sel { background: var(--accent); border-color: var(--accent); color: #111; }
+    .swp-prio button:disabled { cursor: default; }
+    .swp-prio button:not(:disabled):not(.sel):hover { border-color: var(--accent); }
+    .swp-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 11px; }
     .circ-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
     .circ { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; font-size: 12px; }
     .circ.main { grid-column: 1 / -1; }
@@ -2763,18 +2788,62 @@
 
   // Switches: on/off, priority, the circuits they join.
   const circuitOf = (p, raw) => p.circuits.find(c => (c.members || [c.id]).includes(raw));
+  // The switch panel, modelled on the in-game Priority Power Switch screen: the game's
+  // own icon, an ON/OFF lever and the 1-8 priority selector. Admins (SF_ADMINS) can
+  // flip and re-prioritise any switch remotely (mod v17); others see it read-only.
+  // A click shows at once and holds until the mod's next switch report confirms it.
+  const swPending = new Map();                   // id -> { on?, priority?, at }
+  let swShowAll = false, swLast = null;
+  function swView(w) {
+    const pd = swPending.get(w.id);
+    if (pd && (Date.now() - pd.at > 15000 || ((pd.on === undefined || pd.on === w.on) && (pd.priority === undefined || pd.priority === w.priority)))) swPending.delete(w.id);
+    const q = swPending.get(w.id) || {};
+    return { ...w, on: q.on ?? w.on, priority: q.priority ?? w.priority, busy: swPending.has(w.id) };
+  }
+  async function swSet(list) {
+    for (const x of list) swPending.set(x.id, { ...(swPending.get(x.id) || {}), ...x, at: Date.now() });
+    if (swLast) renderSwitches(swLast);
+    try { await adminPost(`${API}/switches/set`, { set: list }); }
+    catch (e) { list.forEach(x => swPending.delete(x.id)); if (swLast) renderSwitches(swLast); alert('Switch change failed (' + e.message + ')' + (e.message === '503' ? ': the server mod needs updating.' : '')); }
+  }
   function renderSwitches(p) {
+    swLast = p;
     // Switches wired on both sides; placed-but-unwired ones are counted on one line.
-    const sw = (p.switches || []).filter(w => w.c0 >= 0 && w.c1 >= 0), loose = (p.switches || []).length - sw.length;
+    const sw = (p.switches || []).filter(w => w.c0 >= 0 && w.c1 >= 0).map(swView), loose = (p.switches || []).length - sw.length;
     $('pw-sw-card').style.display = sw.length || loose ? '' : 'none';
-    const label = (p, raw) => { const c = circuitOf(p, raw); return raw < 0 ? 'nothing' : c ? `#${c.id}${c.fuseTriggered ? ' (fuse blown)' : ''}` : `#${raw}`; };
-    $('pw-switches').innerHTML = [...sw].sort((a, b) => a.on - b.on || (a.priority ?? 99) - (b.priority ?? 99)).map((w, i) =>
-      `<div class="sw-row"><div><b>${esc(w.name || (w.priority != null ? 'Priority switch' : 'Power switch'))}</b>${w.priority != null ? ` <span class="muted">priority ${w.priority}</span>` : ''}` +
-      `<div class="sub">joins ${label(p, w.c0)} and ${label(p, w.c1)}</div></div>` +
-      `<span class="pill ${w.on ? 'ok' : 'bad'}">${w.on ? 'on' : 'off'}</span><button class="circ-map" data-sw="${i}">Show on map</button></div>`).join('') +
+    const label = raw => { const c = circuitOf(p, raw); return raw < 0 ? 'nothing' : c ? `#${c.id}${c.fuseTriggered ? ' (fuse blown)' : ''}` : `#${raw}`; };
+    const adm = sfMe.admin;
+    const sorted = [...sw].sort((a, b) => (a.priority == null) - (b.priority == null) || (a.priority ?? 0) - (b.priority ?? 0) || a.on - b.on || (a.name || '').localeCompare(b.name || ''));
+    const prio = sorted.filter(w => w.priority != null), off = sorted.filter(w => !w.on);
+    const shown = swShowAll ? sorted : sorted.filter(w => w.priority != null || !w.on);
+    const plain = sw.length - prio.length;
+    const head = `<div class="swp-bar"><span>${prio.length} priority switch${prio.length === 1 ? '' : 'es'}, ${plain} power switch${plain === 1 ? '' : 'es'}` +
+      `${off.length ? `, <b style="color:var(--red)">${off.length} off</b>` : ''}</span>` +
+      (adm && off.length ? `<button class="swp-all" data-allon>Turn all ${off.length} on</button>` : '') +
+      (sorted.length > shown.length || swShowAll ? `<button class="circ-map" data-showall>${swShowAll ? 'Priority + off only' : `Show all ${sorted.length}`}</button>` : '') + '</div>' +
+      `<div class="muted" style="font-size:11px;margin:-4px 0 10px">When a grid overloads, the game turns priority switches off from the highest number down; 1 stays on longest.${adm ? '' : ' Only Satisfactory admins can change switches.'}</div>`;
+    $('pw-switches').innerHTML = head + '<div class="swp-grid">' + shown.map(w => {
+      const isP = w.priority != null, cls = isP ? 'Build_PriorityPowerSwitch_C' : 'Build_PowerSwitch_C';
+      return `<div class="swp${w.on ? '' : ' off'}${w.busy ? ' busy' : ''}" data-id="${esc(w.id)}">` +
+        `<div class="swp-top">${icon(cls, 'swp-ico')}<div class="swp-name"><b>${esc(w.name || (isP ? 'Priority Power Switch' : 'Power Switch'))}</b>` +
+        `<div class="sub">${label(w.c0)} ⇄ ${label(w.c1)}</div></div>` +
+        `<button class="swp-lever${w.on ? ' on' : ''}" data-tog ${adm ? '' : 'disabled'} title="${adm ? 'Turn ' + (w.on ? 'off' : 'on') : 'Admins only'}"><i></i><span>${w.on ? 'ON' : 'OFF'}</span></button></div>` +
+        (isP ? `<div class="swp-prio"><span class="swp-pl">Priority</span>${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<button data-p="${n}" class="${w.priority === n ? 'sel' : ''}" ${adm ? '' : 'disabled'}>${n}</button>`).join('')}` +
+          `<button data-p="0" class="none${w.priority === 0 ? ' sel' : ''}" title="No priority (never shed)" ${adm ? '' : 'disabled'}>–</button></div>` : '') +
+        `<div class="swp-foot"><button class="circ-map" data-map>Show on map</button>${w.busy ? '<span class="muted">sending…</span>' : ''}</div></div>`;
+    }).join('') + '</div>' +
+      (!shown.length && sorted.length ? '<div class="muted">All plain power switches are on. <a href="#" data-showall>Show them</a>.</div>' : '') +
       (loose ? `<div class="muted" style="font-size:12px;padding-top:8px">${loose} switch${loose > 1 ? 'es' : ''} not wired on both sides (not shown).</div>` : '');
-    const sorted = [...sw].sort((a, b) => a.on - b.on || (a.priority ?? 99) - (b.priority ?? 99));
-    $('pw-switches').querySelectorAll('[data-sw]').forEach(b => b.onclick = () => { const w = sorted[+b.dataset.sw]; mapFocus({ x: w.x, y: w.y, pts: [{ x: w.x, y: w.y }] }); });
+    const root = $('pw-switches'), byId = id => sorted.find(w => w.id === id);
+    root.querySelectorAll('[data-showall]').forEach(b => b.onclick = e => { e.preventDefault(); swShowAll = !swShowAll; renderSwitches(p); });
+    root.querySelector('[data-allon]')?.addEventListener('click', () => { if (confirm(`Turn on all ${off.length} switches that are off?`)) swSet(off.map(w => ({ id: w.id, on: true }))); });
+    root.querySelectorAll('.swp').forEach(card => {
+      const w = byId(card.dataset.id); if (!w) return;
+      card.querySelector('[data-map]').onclick = () => mapFocus({ x: w.x, y: w.y, pts: [{ x: w.x, y: w.y }] });
+      if (!adm) return;
+      card.querySelector('[data-tog]').onclick = () => swSet([{ id: w.id, on: !w.on }]);
+      card.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const n = +b.dataset.p; if (n !== w.priority) swSet([{ id: w.id, priority: n }]); });
+    });
   }
 
   // "What happened": a diagnosis of each blown circuit from its state now, plus the
@@ -2805,9 +2874,9 @@
       return `<div class="why"><b>Circuit #${c.id}: fuse blown.</b> ${why.length ? 'Likely cause: ' + why.join('; ') + '.' : ''}` +
         `${circuitFocus(c) ? ` <button class="circ-map" data-why="${c.id}">Show on map</button>` : ''}<div class="hint">${hint}</div></div>`;
     });
-    const names = { 'fuse': 'fuse blew', 'fuse-reset': 'fuse reset', 'switch-off': 'switch turned off', 'switch-on': 'switch turned on' };
+    const names = { 'fuse': 'fuse blew', 'fuse-reset': 'fuse reset', 'switch-off': 'switch turned off', 'switch-on': 'switch turned on', 'switch-priority': 'priority changed' };
     const log = ev.slice(0, 20).map(e => `<div class="why"><span class="t">${t(e.ts)}</span>` +
-      (e.kind.startsWith('switch') ? `<b>${esc(e.name || (e.priority != null ? 'Priority switch' : 'Power switch'))}</b> ${names[e.kind]}${e.priority != null && e.kind === 'switch-off' ? ' (priority load shedding?)' : ''}`
+      (e.kind.startsWith('switch') ? `<b>${esc(e.name || (e.priority != null ? 'Priority switch' : 'Power switch'))}</b> ${names[e.kind]}${e.kind === 'switch-priority' ? ` ${e.from ?? '–'} → ${e.to || '–'}` : ''}${e.by ? ` by ${esc(e.by)}` : e.priority != null && e.kind === 'switch-off' ? ' (priority load shedding?)' : ''}`
         : `<b>Circuit #${e.circuit}</b> ${names[e.kind] || e.kind}${e.kind === 'fuse' && e.before ? `: it was using ${fmtMW(e.before.consumed)} of ${fmtMW(e.before.capacity)}${e.before.batteryCapacity ? `, batteries ${fmt(e.before.batteryPercent)}%` : ''}${(e.switches || []).some(w => !w.on) ? ', with a switch off' : ''}` : ''}`) + '</div>').join('');
     $('pw-why-card').style.display = diag.length || log ? '' : 'none';
     $('pw-why').innerHTML = diag.join('') + (log ? `<div class="muted" style="font-size:11px;margin:10px 0 2px;text-transform:uppercase;letter-spacing:1px">Recent power events</div>${log}` : '') +
