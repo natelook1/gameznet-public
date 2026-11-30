@@ -2622,7 +2622,7 @@
       const now = pts[pts.length - 1], then = pts.find(p => p[0] >= now[0] - 15 * 60000) || pts[0], dv = (now[1] - then[1]) / now[2] * 100;
       return dv > 2 ? ['↑', `rising ${fmt(dv, 0)} pts / 15 min`, 'var(--red)'] : dv < -2 ? ['↓', `falling ${fmt(-dv, 0)} pts / 15 min`, 'var(--green)'] : ['→', 'steady', 'var(--muted)']; };
     const rows = d.current.map((c, i) => { const pct = c.amount / c.cap * 100, [ar, tx, col] = trend(c.station);
-      return `<div class="mp-item"><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:${WASTE_COLORS[names.indexOf(c.station) % WASTE_COLORS.length] || '#888'}"></i>${esc(c.station)}</span>` +
+      return `<div class="mp-item"><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:${WASTE_COLORS[names.indexOf(c.station) % WASTE_COLORS.length] || '#888'}"></i>${esc(c.station)}${c.containers ? ` <span class="muted">(${c.containers} containers)</span>` : ''}</span>` +
         `<span class="r">${fmt(c.amount)} / ${fmt(c.cap)} · <b style="color:${pct >= 90 ? 'var(--red)' : pct >= 75 ? 'var(--accent)' : 'var(--green)'}">${fmt(pct, 0)} %</b> <span style="color:${col}" title="${tx}">${ar}</span></span>` +
         `<div class="bar"><div style="width:${Math.min(100, pct)}%;background:${pct >= 90 ? 'var(--red)' : pct >= 75 ? 'var(--accent)' : 'var(--green)'}"></div></div></div>`; }).join('');
     // Chart: % full per station, 90 % line.
@@ -2646,7 +2646,12 @@
       const tiles = plants.map(b => { const v = stOf(b), cls = v === 1 ? 'on' : v === 7 ? 'waste' : 'off';
         return `<div class="nuc ${cls}" title="${v === 1 ? 'running' : v === 7 ? 'waste slot full' : 'idle'}">${v === 7 ? '☢' : ''}</div>`; }).join('');
       const ring = `<div class="nuc-ring" style="--p:${pct};--c:${pct >= 90 ? '#22c55e' : pct >= 60 ? '#f59e0b' : '#ef4444'}"><b>${pct}%</b><small>health</small></div>`;
-      health = `<div class="nuc-health">${ring}<div><div class="nuc-grid">${tiles}</div><div class="muted" style="font-size:12px;margin-top:6px">${run} running · ${waste} stopped on waste · ${plants.length - run - waste} idle</div></div></div>`;
+      // Waste buffer gauge: the containers next to the waste pickup (fills first, so the
+      // earliest warning). Low is good here, so the colours run the other way.
+      const buf = d.current.filter(c => c.containers), bAmt = buf.reduce((a, c) => a + c.amount, 0), bCap = buf.reduce((a, c) => a + c.cap, 0);
+      const bPct = bCap ? Math.round(bAmt / bCap * 100) : null;
+      const bufRing = bPct == null ? '' : `<div class="nuc-ring" title="${fmt(bAmt)} / ${fmt(bCap)} Uranium Waste in ${buf.reduce((a, c) => a + c.containers, 0)} buffer containers" style="--p:${bPct};--c:${bPct >= 90 ? '#ef4444' : bPct >= 60 ? '#f59e0b' : '#22c55e'}"><b>${bPct}%</b><small>waste buffer</small></div>`;
+      health = `<div class="nuc-health">${ring}${bufRing}<div><div class="nuc-grid">${tiles}</div><div class="muted" style="font-size:12px;margin-top:6px">${run} running · ${waste} stopped on waste · ${plants.length - run - waste} idle</div></div></div>`;
     }
     $('pw-waste-body').innerHTML = health + rows + (all.length > 1 ? svg : '<div class="muted" style="font-size:12px;margin-top:6px">Collecting history: a point every minute.</div>');
   }
