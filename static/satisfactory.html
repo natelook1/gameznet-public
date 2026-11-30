@@ -97,6 +97,10 @@
     .inc-fix { font-size: 12px; color: var(--muted); line-height: 1.5; margin-bottom: 8px; }
     .nav-item .pill { margin-left: 6px; padding: 1px 7px; }
     .mp-why { background: rgba(127,29,29,.22); border: 1px solid #7f1d1d; border-radius: 8px; padding: 8px 10px; margin: 8px 0; font-size: 12px; line-height: 1.5; }
+    /* Nuclear waste + reactor timeline side by side on wide screens (1080p and up). */
+    .pw-nuc { display: grid; grid-template-columns: 1fr; gap: 16px; }
+    .pw-nuc > .card { margin: 0; min-width: 0; }
+    @media (min-width: 1500px) { .pw-nuc { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
     .nuc-health { display: flex; gap: 18px; align-items: center; margin: 4px 0 12px; flex-wrap: wrap; }
     .nuc-ring { --p: 0; --c: #22c55e; width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; align-content: center; flex: none;
       background: radial-gradient(closest-side, var(--surface) 78%, transparent 80% 100%), conic-gradient(var(--c) calc(var(--p) * 1%), rgba(255,255,255,.08) 0); box-shadow: 0 0 18px -4px var(--c); }
@@ -487,12 +491,14 @@
       <section class="view" id="view-power">
         <div class="card attn" id="pw-attn" style="display:none"></div>
         <div class="card grid-card" id="pw-grid"><div class="muted">Loading...</div></div>
-        <div class="card" id="pw-waste"><div class="ch-head"><h3>☢️ Nuclear waste <span class="muted h3-sub" id="pw-waste-sub"></span></h3><div class="ch-range" id="pw-waste-range"><button data-h="6" class="on">6 h</button><button data-h="24">24 h</button><button data-h="168">7 d</button></div></div><div id="pw-waste-body"><div class="muted">Loading...</div></div></div>
-        <div class="card" id="pw-rx"><div class="ch-head"><h3>Reactor timeline <span class="muted h3-sub" id="pw-rx-sub"></span></h3><div class="ch-range" id="pw-rx-range"><button data-h="1" class="on">1 h</button><button data-h="6">6 h</button><button data-h="24">24 h</button></div></div><div id="pw-rx-body"><div class="muted">Loading...</div></div></div>
         <div class="card"><h3>Generators</h3><div id="pw-gens" class="gen-grid"><div class="muted">Loading...</div></div></div>
         <div class="card"><div class="ch-head"><h3>Power use, last <span id="pw-hours-l">24 hours</span></h3>
           <div class="ch-range" id="pw-range"><button data-h="6">6 h</button><button data-h="24" class="on">24 h</button><button data-h="168">7 d</button></div></div>
           <div id="pw-chart" class="chart"><div class="muted">Loading...</div></div></div>
+        <div class="pw-nuc">
+          <div class="card" id="pw-waste"><div class="ch-head"><h3>☢️ Nuclear waste <span class="muted h3-sub" id="pw-waste-sub"></span></h3><div class="ch-range" id="pw-waste-range"><button data-h="6" class="on">6 h</button><button data-h="24">24 h</button><button data-h="168">7 d</button></div></div><div id="pw-waste-body"><div class="muted">Loading...</div></div></div>
+          <div class="card" id="pw-rx"><div class="ch-head"><h3>Reactor timeline <span class="muted h3-sub" id="pw-rx-sub"></span></h3><div class="ch-range" id="pw-rx-range"><button data-h="1" class="on">1 h</button><button data-h="6">6 h</button><button data-h="24">24 h</button></div></div><div id="pw-rx-body"><div class="muted">Loading...</div></div></div>
+        </div>
         <div class="card" id="pw-why-card" style="display:none"><h3 style="display:flex;justify-content:space-between;align-items:baseline">What happened <a href="#" class="al-link" data-alerts="1">All alerts →</a></h3><div id="pw-why"></div></div>
         <div class="card"><h3>Circuits</h3><div id="pw-circuits" class="circ-grid muted">Loading...</div></div>
         <div class="card" id="pw-sw-card" style="display:none"><h3>Power switches</h3><div id="pw-switches"></div></div>
