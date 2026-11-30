@@ -732,7 +732,7 @@
       bd.pts.push(cx, cy);
       poly(bd.cats[cat.id], pts);
       if (b[6] !== 1 && cat.id === 'production') poly(bd.idle, pts);
-      return { cx, cy, w, h, yaw, z0, z1, name: cls.name, cls: cls.c, cat: cat.label, state: b[6], id: b[7] || null };
+      return { cx, cy, w, h, yaw, z0, z1, name: cls.name, cls: cls.c, cat: cat.label, state: b[6], id: b[7] || null, _pts: cat.id === 'production' ? pts : null, _bd: bd };
     });
     // Structure layer from the autosave (/map-data): [x, y, yaw], x/y in
     // decimetres (world units here are cm, hence *10). Floors are 8 m tiles
@@ -1482,7 +1482,7 @@
     // bitmap is moved/scaled to the new view, and it's redrawn properly once the view
     // has been still for STATIC_SETTLE_MS.
     const viewKey = [view.cx, view.cy, view.scale].join('|');
-    const restKey = [canvas.width, canvas.height, dpr, img.naturalWidth && img.complete, geo && geo.counts, geo && geo.built, cutZ, iconsReady,
+    const restKey = [canvas.width, canvas.height, dpr, img.naturalWidth && img.complete, geo && geo.counts, geo && geo.built, geo && geo.idleRev, cutZ, iconsReady,
       ...['image', 'foundations', 'cables', 'pipes', 'belts', 'rails', 'buildings', 'nodes'].map(l => layerOn[l])].join('|');
     if (viewKey !== render.prevViewKey) { render.prevViewKey = viewKey; lastViewMove = Date.now(); }
     const full = restKey !== offKey || geo !== render.geo || !offView;
@@ -2215,7 +2215,7 @@
   }
   function machineCard(b) {
     const d = b.id ? wantDetail(b.id) : null;
-    let h = head(ic(b.cls), esc(b.name), `${esc(b.cat)} · ${fmt(b.z0 / 100)} m`, b.cat === 'Production' || d ? pillFor(d ? d.state : b.state) : '');
+    let h = head(ic(b.cls), esc(b.name), `${esc(b.cat)} · ${fmt(b.z0 / 100)} m`, b.cat === 'Production' || d ? pillFor(liveStates?.[b.id] ? liveStateOf(b) : d ? d.state : b.state) : '');
     const why = layerOn.bottlenecks && reasonOf(b.id);
     if (why && why !== 'idle' && why !== 'paused') h += `<div class="tc-note" style="font-weight:600;color:${Object.values(REASON).find(r => r[0] === why)[1]}">${esc(why)}</div>`;
     if (d === undefined) return h + '<div class="tc-note">loading…</div>';
@@ -2409,6 +2409,21 @@
     return liveStates;
   }
   const isRunning = b => liveStates?.[b[7]] ? liveStates[b[7]][0] === 1 : b[6] === 1;
+  // Map: dim idle machines and the hover pill by live state too (the static list's state
+  // is a snapshot from the last buildings refresh). Rebuilds the idle overlay paths.
+  const liveStateOf = b => liveStates?.[b.id] ? liveStates[b.id][0] : b.state;
+  function refreshIdleOverlay() {
+    if (!geo?.buildings || !liveStates) return;
+    const bands = new Set(geo.buildings.map(b => b._bd).filter(Boolean));
+    for (const bd of bands) bd.idle = new ChunkedPath();
+    for (const b of geo.buildings) {
+      if (!b._pts || liveStateOf(b) === 1) continue;
+      const p = b._bd.idle.p; p.moveTo(b._pts[0][0], b._pts[0][1]); for (let i = 1; i < b._pts.length; i++) p.lineTo(b._pts[i][0], b._pts[i][1]); p.closePath();
+    }
+    geo.idleRev = (geo.idleRev || 0) + 1;
+    draw();
+  }
+  setInterval(() => { if (!document.hidden && !idlePaused && activeView === 'map') { liveStatesAt = 0; getLiveStates().then(refreshIdleOverlay); } }, 15000);
   function generatorsOf(st) {
     const out = GEN_TYPES.map(g => ({ ...g, n: 0, on: 0 }));
     for (const b of st?.buildings || []) {
