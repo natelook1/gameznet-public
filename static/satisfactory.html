@@ -2775,7 +2775,7 @@
       const now = pts[pts.length - 1], then = pts.find(p => p[0] >= now[0] - 15 * 60000) || pts[0], dv = (now[1] - then[1]) / now[2] * 100;
       return dv > 2 ? ['↑', `rising ${fmt(dv, 0)} pts / 15 min`, 'var(--red)'] : dv < -2 ? ['↓', `falling ${fmt(-dv, 0)} pts / 15 min`, 'var(--green)'] : ['→', 'steady', 'var(--muted)']; };
     const rows = d.current.map((c, i) => { const pct = c.amount / c.cap * 100, [ar, tx, col] = trend(c.station);
-      return `<div class="mp-item"><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:${WASTE_COLORS[names.indexOf(c.station) % WASTE_COLORS.length] || '#888'}"></i>${esc(c.station)}${c.containers ? ` <span class="muted">(${c.containers} containers)</span>` : ''}</span>` +
+      return `<div class="mp-item"><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:${WASTE_COLORS[names.indexOf(c.station) % WASTE_COLORS.length] || '#888'}"></i>${esc(c.station)}${c.containers ? ` <span class="muted">(${c.containers} containers)</span>` : ''}${c.note ? ` <span class="muted">(${esc(c.note)})</span>` : ''}</span>` +
         `<span class="r">${fmt(c.amount)} / ${fmt(c.cap)} · <b style="color:${pct >= 90 ? 'var(--red)' : pct >= 75 ? 'var(--accent)' : 'var(--green)'}">${fmt(pct, 0)} %</b> <span style="color:${col}" title="${tx}">${ar}</span></span>` +
         `<div class="bar"><div style="width:${Math.min(100, pct)}%;background:${pct >= 90 ? 'var(--red)' : pct >= 75 ? 'var(--accent)' : 'var(--green)'}"></div></div></div>`; }).join('');
     // Chart: % full per station, 90 % line.
