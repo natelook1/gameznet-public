@@ -679,7 +679,18 @@
     renderPlayers = gateRender('players', renderPlayers);
     renderStats = gateRender('stats', renderStats);
     renderVehicles = gateRender('vehicles', renderVehicles);
-    function setView(name) {
+    // Page in the URL (?view=..., like zKillMap): a refresh or a shared link reopens it,
+    // Back/Forward walk the pages. Other query params (mode) are kept. 2026-11-30.
+    function viewUrl(v, def, push) {
+      try {
+        const u = new URL(location.href);
+        if (v === def) u.searchParams.delete('view'); else u.searchParams.set('view', v);
+        if (u.href !== location.href) history[push ? 'pushState' : 'replaceState']({ view: v }, '', u);
+      } catch (_) {}
+    }
+    function setView(name, fromHistory) {
+      if (!document.getElementById('view-' + name)) name = 'overview';
+      if (!fromHistory) viewUrl(name, 'overview', true);
       document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
       document.getElementById('view-' + name).classList.add('active');
       if (_viewDirty.delete(name)) try { _VIEW_RENDER[name]?.(); } catch (e) { console.error(e); }
@@ -3448,7 +3459,11 @@
       // Deep link: ?mode=iso|topdown or #iso opens the map view directly (old /zomboid-iso redirects here).
       if (/[?&]mode=(iso|topdown)/.test(location.search) || location.hash === '#iso') {
         document.querySelector('.nav-item[data-view=map]')?.click();
+      } else {
+        const v = new URLSearchParams(location.search).get('view');
+        if (v && v !== 'overview') setView(v, true);
       }
+      addEventListener('popstate', () => setView(new URLSearchParams(location.search).get('view') || 'overview', true));
     });
   </script>
 </body>

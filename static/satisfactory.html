@@ -632,8 +632,19 @@
   let activeView = 'map';
   document.querySelectorAll('.nav-item').forEach(n => n.onclick = () => showView(n.dataset.view));
   $('menu-btn').onclick = () => $('sidebar').classList.toggle('open');
-  function showView(v) {
+  // Page in the URL (?view=…, like zKillMap): a refresh or a shared link reopens it,
+  // Back/Forward walk the pages. Other query params (share, alert, mode) are kept. 2026-11-30.
+  function viewUrl(v, def, push) {
+    try {
+      const u = new URL(location.href);
+      if (v === def) u.searchParams.delete('view'); else u.searchParams.set('view', v);
+      if (u.href !== location.href) history[push ? 'pushState' : 'replaceState']({ view: v }, '', u);
+    } catch (_) {}
+  }
+  function showView(v, fromHistory) {
+    if (!document.getElementById('view-' + v)) v = 'map';
     activeView = v;
+    if (!fromHistory) viewUrl(v, 'map', true);
     document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.view === v));
     document.querySelectorAll('.view').forEach(s => s.classList.toggle('active', s.id === 'view-' + v));
     $('content').classList.toggle('map-active', v === 'map');
@@ -3486,7 +3497,8 @@
   if (!startView || startView === 'map') openStream();   // other start views open theirs in showView
   if (layerOn.areas || layerOn.activity) loadAreas();
   resize();
-  if (startView && startView !== 'map') showView(startView);
+  if (startView && startView !== 'map') showView(startView, true);
+  addEventListener('popstate', () => showView(new URLSearchParams(location.search).get('view') || 'map', true));
 })();
 </script>
 </body>
