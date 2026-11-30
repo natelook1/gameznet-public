@@ -2762,7 +2762,9 @@
   let wasteHours = 6, wasteAt = 0;
   const WASTE_COLORS = ['#f59e0b', '#38bdf8', '#a78bfa', '#f472b6', '#34d399', '#f87171'];
   async function loadWaste(force) {
-    if (!force && Date.now() - wasteAt < 60000) return;
+    // 10 s, in step with the Generators card (live states are cached 8 s): at 60 s the
+    // two cards showed different reactor counts while reactors flipped (2026-11-30).
+    if (!force && Date.now() - wasteAt < 10000) return;
     wasteAt = Date.now();
     let d; try { d = await getJSON(`${API}/waste?hours=${wasteHours}`); } catch { $('pw-waste-body').innerHTML = '<div class="muted">Waste history unavailable.</div>'; return; }
     const names = Object.keys(d.series);
@@ -2807,6 +2809,8 @@
       const buf = d.current.filter(c => c.containers), bAmt = buf.reduce((a, c) => a + c.amount, 0), bCap = buf.reduce((a, c) => a + c.cap, 0);
       const bPct = bCap ? Math.round(bAmt / bCap * 100) : null;
       const bufRing = bPct == null ? '' : `<div class="nuc-ring" title="${fmt(bAmt)} / ${fmt(bCap)} Uranium Waste in ${buf.reduce((a, c) => a + c.containers, 0)} buffer containers" style="--p:${bPct};--c:${bPct >= 90 ? '#ef4444' : bPct >= 60 ? '#f59e0b' : '#22c55e'}"><b>${bPct}%</b><small>waste buffer</small></div>`;
+      // Header from the same live snapshot as the tiles (was the history's 1-min average).
+      $('pw-waste-sub').textContent = `reactors ${run} / ${plants.length} running${waste ? `, ${waste} stopped on waste` : ''}`;
       health = `<div class="nuc-health">${ring}${bufRing}<div><div class="nuc-grid">${tiles}</div><div class="muted" style="font-size:12px;margin-top:6px">${run} running · ${waste} stopped on waste · ${plants.length - run - waste} not producing (water or fuel)</div></div></div>`;
     }
     // Route throughput vs what the reactors make (stock alone can't show a route that
