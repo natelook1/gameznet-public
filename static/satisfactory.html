@@ -69,6 +69,33 @@
     .bar { height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; min-width: 80px; }
     .bar > div { height: 100%; background: var(--accent); }
     .muted { color: var(--muted); }
+    /* Alerts */
+    .al-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+    .al-bar label { font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: center; cursor: pointer; }
+    .al-row { border-bottom: 1px solid rgba(255,255,255,.06); }
+    .al-row:last-child { border-bottom: 0; }
+    .al-sum { display: flex; gap: 10px; align-items: center; padding: 8px 0; cursor: pointer; font-size: 13px; }
+    .al-sum:hover .t { color: var(--accent); }
+    .al-sum .t { flex: 1; min-width: 0; }
+    .al-sum .pill { margin-left: 0; }
+    .al-sum .when { color: var(--muted); font-size: 12px; white-space: nowrap; }
+    .al-det { display: none; padding: 2px 0 12px 26px; font-size: 12px; }
+    .al-row.open .al-det { display: block; }
+    .al-kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin-bottom: 8px; }
+    .al-kv > span:nth-child(odd) { color: var(--muted); }
+    .al-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+    .al-btn { background: var(--surface2); border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 5px 10px; font-size: 12px; cursor: pointer; }
+    .al-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .al-btn:disabled { opacity: .5; cursor: default; }
+    .al-link { color: var(--accent); font-size: 12px; text-decoration: none; text-transform: none; letter-spacing: 0; font-weight: 400; }
+    .inc { border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-bottom: 10px; background: var(--surface2); }
+    .inc-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+    .inc-title { font-weight: 700; font-size: 14px; }
+    .inc-chain { margin: 10px 0; font-size: 13px; }
+    .inc-step { display: flex; align-items: baseline; gap: 6px; padding: 2px 0; }
+    .inc-step .arrow { color: var(--muted); width: 14px; text-align: center; flex: none; }
+    .inc-fix { font-size: 12px; color: var(--muted); line-height: 1.5; margin-bottom: 8px; }
+    .nav-item .pill { margin-left: 6px; padding: 1px 7px; }
     /* Power + Overview */
     .h3-sub { text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 12px; margin-left: 6px; }
     .attn { border-color: #7f1d1d; background: linear-gradient(0deg, rgba(127,29,29,.18), rgba(127,29,29,.18)), var(--surface); }
@@ -284,6 +311,7 @@
       <div class="nav-item active" data-view="map">Factory</div>
       <div class="nav-item" data-view="join">How to join</div>
       <div class="nav-item" data-view="overview">Overview</div>
+      <div class="nav-item" data-view="alerts">Alerts<span class="pill bad" id="nav-alerts-n" style="display:none"></span></div>
       <div class="nav-item" data-view="power">Power</div>
       <div class="nav-item" data-view="production">Production</div>
       <div class="nav-item" data-view="shipping">Shipping</div>
@@ -414,7 +442,23 @@
           <div class="card"><h3>Top products <span class="muted h3-sub">per minute</span></h3><div id="ov-top" class="muted">Loading...</div></div>
           <div class="card"><h3>Logistics</h3><div id="ov-logi" class="muted">Loading...</div></div>
         </div>
-        <div class="card"><h3>What's been happening <span class="muted h3-sub">last 24 h</span></h3><div id="ov-feed" class="muted">Loading...</div></div>
+        <div class="card"><h3 style="display:flex;align-items:baseline">What's been happening <span class="muted h3-sub" style="flex:1">last 24 h</span><a href="#" class="al-link" data-alerts="1">Alerts and details →</a></h3><div id="ov-feed" class="muted">Loading...</div></div>
+      </section>
+
+      <section class="view" id="view-alerts">
+        <div class="card" id="al-now"></div>
+        <div class="card" id="al-faults"><div class="muted">Loading...</div></div>
+        <div class="card">
+          <h3>Alert history</h3>
+          <div class="al-bar">
+            <div class="seg" id="al-kind"></div>
+            <select id="al-hours"><option value="24">last 24 h</option><option value="168" selected>last 7 days</option><option value="720">last 30 days</option></select>
+            <label><input type="checkbox" id="al-open-only"> only open (<span id="al-open-n">0</span>)</label>
+          </div>
+          <div id="al-list" class="muted">Loading...</div>
+        </div>
+        <div class="card" id="al-repeat-card" style="display:none"><h3>Keeps happening</h3><div id="al-repeat"></div></div>
+        <div class="card" id="al-mutes-card" style="display:none"><h3>Ignored vehicles <span class="muted h3-sub">parked, display or disabled: no alerts, not counted as stuck</span></h3><div id="al-mutes"></div></div>
       </section>
 
       <section class="view" id="view-power">
@@ -424,7 +468,7 @@
         <div class="card"><div class="ch-head"><h3>Power use, last <span id="pw-hours-l">24 hours</span></h3>
           <div class="ch-range" id="pw-range"><button data-h="6">6 h</button><button data-h="24" class="on">24 h</button><button data-h="168">7 d</button></div></div>
           <div id="pw-chart" class="chart"><div class="muted">Loading...</div></div></div>
-        <div class="card" id="pw-why-card" style="display:none"><h3>What happened</h3><div id="pw-why"></div></div>
+        <div class="card" id="pw-why-card" style="display:none"><h3 style="display:flex;justify-content:space-between;align-items:baseline">What happened <a href="#" class="al-link" data-alerts="1">All alerts →</a></h3><div id="pw-why"></div></div>
         <div class="card"><h3>Circuits</h3><div id="pw-circuits" class="circ-grid muted">Loading...</div></div>
         <div class="card" id="pw-sw-card" style="display:none"><h3>Power switches</h3><div id="pw-switches"></div></div>
       </section>
@@ -481,7 +525,7 @@
   const fmt = (n, d = 0) => (n == null || !isFinite(n)) ? '–' : Number(n).toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d });
   const fmtDur = sec => sec < 3600 ? `${Math.max(1, Math.round(sec / 60))} min` : sec < 86400 ? `${fmt(sec / 3600, 1)} h` : `${fmt(sec / 86400, 1)} days`;
   const STUCK_SEC = 300;
-  const isStuck = v => v.fuel !== false && !v.at && (v.stoppedSec || 0) >= STUCK_SEC;
+  const isStuck = v => !v.parked && v.fuel !== false && !v.at && (v.stoppedSec || 0) >= STUCK_SEC;   // parked: never seen moving, 2 h+, or ignored
   const fmtMW = mw => mw >= 1000 ? `${fmt(mw / 1000, 2)} GW` : `${fmt(mw, 0)} MW`;
   // Game data is for GamezNET players only. Mobile (m.gameznet) sends the login
   // token from localStorage; the desktop app's local proxy adds its own.
@@ -2313,7 +2357,7 @@
   // "Needs attention" can be folded to one line; remembered per browser, all views at once.
   let attnHidden = (() => { try { return localStorage.getItem('sf-attn-hidden') === '1'; } catch { return false; } })();
   function setAttnHidden(v) { attnHidden = v; try { localStorage.setItem('sf-attn-hidden', v ? '1' : '0'); } catch {} refreshView(); }
-  const attnHead = n => `<div class="attn-head"><h3>Needs attention <span class="pill bad">${n}</span></h3><button class="attn-tog" data-attn="hide">Hide</button></div>`;
+  const attnHead = (n, onAlerts = false) => `<div class="attn-head"><h3>Needs attention <span class="pill bad">${n}</span></h3>${onAlerts ? '' : `<span style="display:flex;gap:12px;align-items:center">${alertsLink('Details in Alerts')}<button class="attn-tog" data-attn="hide">Hide</button></span>`}</div>`;
   // Collapsed: a slim bar. Returns true when it rendered the collapsed form.
   function attnCollapsed(el, n) {
     el.classList.toggle('attn-min', attnHidden);
@@ -2322,13 +2366,14 @@
     return true;
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-attn]'); if (b) { e.preventDefault(); setAttnHidden(b.dataset.attn === 'hide'); } });
-  function renderAttention(el, items) {
+  function renderAttention(el, items, all = false) {
     el.style.display = items.length ? '' : 'none';
-    if (!items.length || attnCollapsed(el, items.length)) return;
-    const show = items.slice(0, 6);
-    el.innerHTML = attnHead(items.length) +
+    if (!items.length || (!all && attnCollapsed(el, items.length))) return;
+    if (all) el.classList.remove('attn-min');
+    const show = all ? items : items.slice(0, 6);
+    el.innerHTML = attnHead(items.length, all) +
       show.map((it, i) => `<div class="attn-row">${ico(it[0])}<a href="#" data-i="${i}">${it[1]}</a><span class="why">${it[2]}</span></div>`).join('') +
-      (items.length > show.length ? `<div class="attn-more">and ${items.length - show.length} more: see <a href="#" data-go="shipping" style="color:var(--accent)">Shipping</a></div>` : '');
+      (items.length > show.length ? `<div class="attn-more">and ${items.length - show.length} more: see <a href="#" data-alerts="1" style="color:var(--accent)">Alerts</a></div>` : '');
     el.querySelectorAll('a[data-i]').forEach(a => a.onclick = e => {
       e.preventDefault(); const t = show[+a.dataset.i][3];
       if (t.view) return showView(t.view);
@@ -2383,8 +2428,8 @@
       el.classList.remove('muted');
       if (!d.events.length) { el.innerHTML = '<span class="muted">Nothing yet. Joins, deaths, fuses, derailments, empty fuel tanks, milestones and the Space Elevator show up here.</span>'; return; }
       const ago = ts => { const m = Math.round((Date.now() - ts) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${fmt(m / 60, m < 600 ? 1 : 0)} h ago`; };
-      el.innerHTML = d.events.slice(0, 40).map((e, i) => `<div class="mp-item"${e.x != null ? ` data-i="${i}" style="cursor:pointer" title="Show on map"` : ''}><span>${FEED_ICON[e.kind] || '•'} ${esc(e.text)}</span><span class="r muted">${ago(e.ts)}</span></div>`).join('');
-      el.querySelectorAll('[data-i]').forEach(r => r.onclick = () => { const e = d.events[+r.dataset.i]; showView('map'); view.cx = e.x; view.cy = e.y; view.scale = 0.004; draw(); });
+      el.innerHTML = d.events.slice(0, 40).map((e, i) => `<div class="mp-item"${ALERT_KIND[e.kind] && e.id ? ` data-i="${i}" style="cursor:pointer" title="Details in Alerts"` : e.x != null ? ` data-i="${i}" style="cursor:pointer" title="Show on map"` : ''}><span>${FEED_ICON[e.kind] || '•'} ${esc(e.text)}</span><span class="r muted">${ago(e.ts)}</span></div>`).join('');
+      el.querySelectorAll('[data-i]').forEach(r => r.onclick = () => { const e = d.events[+r.dataset.i]; if (ALERT_KIND[e.kind] && e.id) return openAlert(e.id); showView('map'); view.cx = e.x; view.cy = e.y; view.scale = 0.004; draw(); });
     } catch { el.textContent = 'Feed unavailable.'; }
   }
 
@@ -2738,8 +2783,184 @@
   }
 
   // ── Refresh loop: only the visible view polls ──
+  // ── Alerts (2026-11-29): every problem in one place. Right now (live), why machines
+  // are stopped (fault correlation: root cause -> knock-on chain), the alert history
+  // with each alert's details, repeat offenders, and muted vehicles. Linked from the
+  // Overview feed, every "Needs attention" box, Power, and the Discord posts
+  // (?view=alerts&alert=<id> opens one). ──
+  const ALERT_KIND = { derail: ['🚆', 'Derailments'], fuel: ['⛽', 'Out of fuel'], stuck: ['⏸️', 'Stuck'], fuse: ['⚡', 'Fuses'], battery: ['🔋', 'Batteries'], death: ['💀', 'Deaths'] };
+  const ALERT_FIX = {
+    derail: 'Get in the locomotive and use the re-rail button, or dismantle and rebuild the derailed cars. Then fix what threw it: a too-tight curve, a train meeting another without block signals, or track changed under it.',
+    fuel: 'Refuel it, or give its route a fuel station: a truck station with fuel in it refuels every vehicle that docks.',
+    stuck: 'Usually blocked by something on its path, or a route that no longer reaches its station. Drive it a little or re-record the route. Parked or display vehicles can be muted below.',
+    fuse: 'Reset the fuse at a power switch or Power Pole. If demand is over capacity it will blow again: add generators or batteries first, or switch part of the load off.',
+    battery: 'The circuit uses more than it makes and the batteries ran dry. Add generation, or switch the least important part off.',
+    death: 'Your stuff is in a crate where you died. It shows on the map.',
+  };
+  const INC_ICON = { derail: '🚆', fuse: '⚡', nopower: '🔌', supply: '📦', shortfall: '📉', paused: '⏸️', norecipe: '❔', loop: '🔁' };
+  let alKind = 'all', alHours = 168, alOpenOnly = false, alData = null, alPower = null, alLive = null;
+  let alOpenId = +(new URLSearchParams(location.search).get('alert') || 0) || null;
+  const agoTs = ts => { const s = (Date.now() - ts) / 1000; return s < 60 ? 'just now' : fmtDur(s) + ' ago'; };
+  const whenTs = ts => new Date(ts).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const alertsLink = (txt = 'All alerts') => `<a href="#" class="al-link" data-alerts="1">${txt} →</a>`;
+  function openAlert(id) { alOpenId = id; alKind = 'all'; alOpenOnly = false; showView('alerts'); }
+  document.addEventListener('click', e => { const a = e.target.closest('[data-alerts]'); if (a) { e.preventDefault(); showView('alerts'); } });
+  async function updateAlertBadge() {
+    try {
+      const s = await getJSON(`${API}/alerts?summary=1`), n = s.open + s.incidents, el = $('nav-alerts-n');
+      el.textContent = n; el.style.display = n ? '' : 'none';
+    } catch {}
+  }
+  function showFocusOnMap(pts, bottlenecks) {
+    if (bottlenecks && !layerOn.bottlenecks) { layerOn.bottlenecks = true; renderLayerList(); }
+    mapFocus({ pts });
+  }
+  async function loadAlerts() {
+    const [d, p, lv, sh] = await Promise.all([getJSON(`${API}/alerts?hours=${alHours}`).catch(() => null), getJSON(`${API}/power`).catch(() => null),
+      getJSON(`${API}/map/live`).catch(() => null), getJSON(`${API}/stations?hours=1`).catch(() => null)]);
+    alData = d; alPower = p; alLive = lv;
+    const now = attentionItems({ power: p, stations: sh, live: lv }), el = $('al-now');
+    el.style.display = '';
+    if (now.length) renderAttention(el, now, true);
+    else { el.classList.remove('attn-min'); el.innerHTML = '<h3 style="color:var(--green,#86efac)">Right now</h3><div class="muted">Nothing needs attention right now.</div>'; }
+    el.classList.toggle('attn', !!now.length);
+    if (!d) { $('al-list').innerHTML = '<span class="muted">Alerts unavailable.</span>'; return; }
+    renderFaults(d.faults, lv);
+    renderAlertList(d, lv);
+    renderRepeats(d);
+    renderMutes(d);
+    updateAlertBadge();
+  }
+  const lacksText = s => s === 'power' ? 'without power' : s === 'paused' ? 'paused' : s === 'no recipe' ? 'no recipe set' : `missing ${esc(s)}`;
+  function renderFaults(f, lv) {
+    const el = $('al-faults');
+    if (!f) { el.innerHTML = '<h3>Why machines are stopped</h3><div class="muted">Waiting for machine states from the server mod.</div>'; return; }
+    const inc = f.incidents.filter(i => i.type !== 'unknown'), unk = f.incidents.find(i => i.type === 'unknown');
+    const cov = f.coverage.total ? Math.round(f.coverage.known / f.coverage.total * 100) : 0;
+    let h = `<h3>Why machines are stopped <span class="muted h3-sub">${fmt(f.faulted)} stopped for a minute or more${inc.length ? `, traced to ${inc.length} cause${inc.length === 1 ? '' : 's'}` : ''}</span></h3>`;
+    if (cov < 95) h += `<div class="muted" style="font-size:12px;margin-bottom:10px">Still learning what each machine makes: ${cov}% so far. The causes fill in as it goes.</div>`;
+    if (!f.faulted) h += '<div class="muted">Every machine with work to do is running.</div>';
+    h += inc.map((i, k) => `<div class="inc"><div class="inc-head"><span class="inc-title">${INC_ICON[i.type] || '⚠'} ${esc(i.title)}</span>` +
+      `<span class="muted" style="font-size:12px">${fmt(i.affected)} machine${i.affected === 1 ? '' : 's'} stopped${i.generators ? `, ${i.generators} of them generators` : ''}${i.since ? ` · since ${agoTs(i.since)}` : ''}</span></div>` +
+      `<div class="inc-chain"><div class="inc-step"><span class="arrow">●</span><b>${esc(i.title)}</b></div>` +
+      i.steps.map(s => `<div class="inc-step" style="padding-left:${s.depth * 16}px"><span class="arrow">↳</span>${fmt(s.n)} × ${esc(s.cls)} <span class="muted">${lacksText(s.item)}</span></div>`).join('') + '</div>' +
+      `<div class="inc-fix">${esc(i.fix)}</div><div class="al-btns"><button class="al-btn" data-inc="${k}" data-act="map">Show the stopped machines</button>` +
+      (i.train && lv?.trains?.some(t => (t.id ?? t.name) === i.train) ? `<button class="al-btn" data-inc="${k}" data-act="train">Open the train</button>` : '') +
+      (i.type === 'fuse' || i.type === 'nopower' ? `<button class="al-btn" data-inc="${k}" data-act="power">Power tab</button>` : '') +
+      (i.ref && alData?.events.find(e => e.ref === i.ref && e.open) ? `<button class="al-btn" data-inc="${k}" data-act="alert">The alert</button>` : '') + '</div></div>').join('');
+    if (unk) h += `<div class="muted" style="font-size:12px">${fmt(unk.affected)} more stopped machine${unk.affected === 1 ? '' : 's'} not traced yet (recipe not learnt).</div>`;
+    if (f.backedUp.length) h += `<details style="margin-top:10px"><summary class="muted" style="cursor:pointer;font-size:12px">Backed up (output full): ${fmt(f.backedUp.reduce((s, b) => s + b.n, 0))} machines. Usually just more being made than used.</summary>` +
+      f.backedUp.map((b, k) => `<div class="attn-row"><a href="#" data-full="${k}">${esc(b.item)}</a><span class="why">${b.n} × ${esc(Object.keys(b.classes).join(', '))}</span></div>`).join('') + '</details>';
+    el.innerHTML = h;
+    el.querySelectorAll('[data-inc]').forEach(b => b.onclick = () => {
+      const i = inc[+b.dataset.inc], act = b.dataset.act;
+      if (act === 'map') showFocusOnMap(i.pts, true);
+      else if (act === 'train') { const t = lv.trains.find(t => (t.id ?? t.name) === i.train); mapFocus({ x: t.x, y: t.y }); openTrain(i.train); }
+      else if (act === 'power') showView('power');
+      else if (act === 'alert') { alOpenId = alData.events.find(e => e.ref === i.ref && e.open).id; renderAlertList(alData, lv); $('al-list').querySelector('.al-row.open')?.scrollIntoView({ block: 'center' }); }
+    });
+    el.querySelectorAll('[data-full]').forEach(a => a.onclick = e => {
+      e.preventDefault();
+      const ids = new Set(f.backedUp[+a.dataset.full].ids), pts = (geo?.buildings || []).filter(b => ids.has(b.id)).map(b => ({ x: b.cx, y: b.cy }));
+      if (pts.length) showFocusOnMap(pts, true);
+    });
+  }
+  function detailHtml(e, lv) {
+    const d = e.detail || {}, kv = [];
+    const near = n => n ? `${esc(n.name)} (${fmt(n.m)} m away)` : null;
+    const cargo = c => c?.length ? c.map(i => `${fmt(i.amount)} ${esc(i.name)}`).join(', ') : 'empty';
+    kv.push(['When', whenTs(e.ts)]);
+    kv.push(['Status', e.open ? '<span style="color:#fca5a5;font-weight:600">still happening</span>' : e.resolved_at ? `fixed ${whenTs(e.resolved_at)}, after ${fmtDur((e.resolved_at - e.ts) / 1000)}` : 'not tracked (older alert)']);
+    if (e.kind === 'derail') kv.push(['Train', esc(d.train)], ['Doing', esc(d.status || '?') + (d.selfDriving ? ', self-driving' : '')], ['Next stop', esc(d.next || 'none')],
+      ['Cars', d.cars != null ? `${d.derailedCars} of ${d.cars} off the rails` : null], ['Cargo', d.cargo ? cargo(d.cargo) : null], ['Near', near(d.near)]);
+    if (e.kind === 'fuel' || e.kind === 'stuck') kv.push(['Vehicle', esc(d.vehicle)], ['Cargo', d.cargo ? cargo(d.cargo) : null], ['Fuel', d.fuelItems ? cargo(d.fuelItems) : null], ['Near', near(d.near)]);
+    if (e.kind === 'fuse' || e.kind === 'battery') kv.push(['Circuit', d.circuit != null ? '#' + d.circuit : null], ['Capacity', d.capacity != null ? fmtMW(d.capacity) : null],
+      ['Demand', d.demand != null ? fmtMW(d.demand) : null], ['Batteries', d.battery != null ? d.battery + ' %' : null],
+      ['Switches', d.switches?.length ? d.switches.map(w => `${esc(w.name || 'switch')} (${w.on ? 'on' : 'off'})`).join(', ') : null]);
+    if (e.kind === 'death') kv.push(['Player', esc(d.player)], ['Near', near(d.near)]);
+    const knock = e.ref && alData?.faults?.incidents.find(i => i.ref === e.ref);
+    if (knock) kv.push(['Knock-on', `<b>${fmt(knock.affected)} machine${knock.affected === 1 ? '' : 's'} stopped because of this</b> (see Why machines are stopped)`]);
+    const rep = alData?.repeats[e.ref] || 0;
+    if (rep > 1) kv.push(['History', `${rep} times in the last ${alHours >= 168 ? fmt(alHours / 24) + ' days' : alHours + ' h'}`]);
+    const veh = (e.kind === 'fuel' || e.kind === 'stuck') && e.ref;
+    const liveTrain = e.kind === 'derail' && d.id && lv?.trains?.find(t => (t.id ?? t.name) === d.id);
+    return `<div class="al-kv">${kv.filter(x => x[1]).map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join('')}</div>` +
+      `<div class="inc-fix">${ALERT_FIX[e.kind] || ''}</div><div class="al-btns">` +
+      (e.x != null ? `<button class="al-btn" data-a="map">Show on map</button>` : '') +
+      (liveTrain ? `<button class="al-btn" data-a="train">Open the train</button>` : '') +
+      (knock ? `<button class="al-btn" data-a="knock">Show the stopped machines</button>` : '') +
+      (e.kind === 'fuse' || e.kind === 'battery' ? `<button class="al-btn" data-a="power">Power tab</button>` : '') +
+      (veh ? `<button class="al-btn" data-a="mute" title="For parked, display or disabled vehicles">Ignore this vehicle</button>` : '') + '</div>';
+  }
+  function renderAlertList(d, lv) {
+    const counts = {};
+    for (const e of d.events) counts[e.kind] = (counts[e.kind] || 0) + 1;
+    const openN = d.events.filter(e => e.open).length;
+    $('al-kind').innerHTML = `<button data-k="all" class="${alKind === 'all' ? 'on' : ''}">All ${d.events.length}</button>` +
+      Object.entries(ALERT_KIND).filter(([k]) => counts[k]).map(([k, [ic, label]]) => `<button data-k="${k}" class="${alKind === k ? 'on' : ''}">${ic} ${label} ${counts[k]}</button>`).join('');
+    $('al-kind').querySelectorAll('button').forEach(b => b.onclick = () => { alKind = b.dataset.k; renderAlertList(alData, lv); });
+    $('al-open-n').textContent = openN;
+    const list = d.events.filter(e => (alKind === 'all' || e.kind === alKind) && (!alOpenOnly || e.open));
+    const el = $('al-list');
+    if (!list.length) { el.innerHTML = `<span class="muted">${alOpenOnly ? 'Nothing open.' : 'No alerts in this period.'}</span>`; return; }
+    el.innerHTML = list.slice(0, 300).map(e => {
+      const rep = d.repeats[e.ref] || 0;
+      return `<div class="al-row${e.id === alOpenId ? ' open' : ''}" data-id="${e.id}"><div class="al-sum"><span>${ALERT_KIND[e.kind]?.[0] || '•'}</span>` +
+        `<span class="t">${esc(e.text)}${rep > 1 ? ` <span class="pill mid" title="Same ${e.kind === 'derail' ? 'train' : e.kind === 'fuse' || e.kind === 'battery' ? 'circuit' : e.kind === 'death' ? 'player' : 'vehicle'} in this period">${rep}×</span>` : ''}</span>` +
+        (e.open ? '<span class="pill bad">open</span>' : e.resolved_at ? `<span class="pill ok">fixed in ${fmtDur((e.resolved_at - e.ts) / 1000)}</span>` : '') +
+        `<span class="when">${agoTs(e.ts)}</span></div><div class="al-det">${e.id === alOpenId ? detailHtml(e, lv) : ''}</div></div>`;
+    }).join('') + (list.length > 300 ? `<div class="muted" style="font-size:12px;padding-top:8px">Showing the newest 300 of ${list.length}.</div>` : '');
+    el.querySelectorAll('.al-sum').forEach(s => s.onclick = () => {
+      const row = s.parentElement, id = +row.dataset.id;
+      alOpenId = alOpenId === id ? null : id;
+      renderAlertList(alData, lv);
+    });
+    el.querySelectorAll('.al-row.open [data-a]').forEach(b => b.onclick = async () => {
+      const e = d.events.find(x => x.id === alOpenId), a = b.dataset.a;
+      if (a === 'map') { mapFocus({ x: e.x, y: e.y }); }
+      else if (a === 'train') { const t = lv.trains.find(t => (t.id ?? t.name) === e.detail.id); mapFocus({ x: t.x, y: t.y }); openTrain(e.detail.id); }
+      else if (a === 'knock') showFocusOnMap(d.faults.incidents.find(i => i.ref === e.ref).pts, true);
+      else if (a === 'power') showView('power');
+      else if (a === 'mute') {
+        const vid = e.ref.slice(e.ref.indexOf(':') + 1), label = e.detail?.vehicle || e.text;
+        b.disabled = true;
+        try { for (const ref of ['stuck:' + vid, 'fuel:' + vid]) await muteRef(ref, label, true); loadAlerts(); }
+        catch { b.disabled = false; b.textContent = 'Failed, try again'; }
+      }
+    });
+  }
+  async function muteRef(ref, label, mute) {
+    const h = { 'Content-Type': 'application/json' }; if (GZN_TOKEN) h['X-Token'] = GZN_TOKEN;
+    const r = await fetch(`${API}/alerts/mute`, { method: 'POST', headers: h, body: JSON.stringify({ ref, label, mute }) });
+    if (!r.ok) throw new Error(r.status);
+  }
+  function renderRepeats(d) {
+    const latest = new Map();
+    for (const e of d.events) if (e.ref && !latest.has(e.ref)) latest.set(e.ref, e);
+    const reps = Object.entries(d.repeats).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    const el = $('al-repeat-card');
+    el.style.display = reps.length ? '' : 'none';
+    if (!reps.length) return;
+    $('al-repeat').innerHTML = reps.map(([ref, n]) => { const e = latest.get(ref);
+      return `<div class="attn-row"><span>${ALERT_KIND[e.kind]?.[0] || '•'}</span><a href="#" data-rid="${e.id}">${esc(e.text)}</a><span class="why">${n} times, last ${agoTs(e.ts)}</span></div>`; }).join('');
+    $('al-repeat').querySelectorAll('[data-rid]').forEach(a => a.onclick = ev => { ev.preventDefault(); alOpenId = +a.dataset.rid; alKind = 'all'; alOpenOnly = false; loadAlerts(); });
+  }
+  function renderMutes(d) {
+    const byVeh = new Map();
+    for (const m of d.mutes) { const id = m.ref.slice(m.ref.indexOf(':') + 1); if (!byVeh.has(id)) byVeh.set(id, m); }
+    $('al-mutes-card').style.display = byVeh.size ? '' : 'none';
+    $('al-mutes').innerHTML = [...byVeh].map(([id, m]) => `<div class="attn-row"><span>${esc(m.label || id)}</span><span class="why">ignored${m.by ? ' by ' + esc(m.by) : ''}, ${agoTs(m.at)}</span><button class="al-btn" data-unmute="${esc(id)}" style="margin-left:auto">Watch again</button></div>`).join('');
+    $('al-mutes').querySelectorAll('[data-unmute]').forEach(b => b.onclick = async () => {
+      b.disabled = true;
+      try { for (const ref of ['stuck:' + b.dataset.unmute, 'fuel:' + b.dataset.unmute]) await muteRef(ref, '', false); loadAlerts(); } catch { b.disabled = false; }
+    });
+  }
+  $('al-hours').onchange = () => { alHours = +$('al-hours').value; loadAlerts(); };
+  $('al-open-only').onchange = () => { alOpenOnly = $('al-open-only').checked; if (alData) renderAlertList(alData, alLive); };
+
   function refreshView() {
     if (activeView === 'overview') loadOverview();
+    else if (activeView === 'alerts') loadAlerts();
     else if (activeView === 'power') loadPower();
     else if (activeView === 'production') loadProduction();
     else if (activeView === 'shipping') loadShipping();
@@ -2750,7 +2971,7 @@
   setInterval(() => { if (polling() && activeView === 'map') loadLive(); }, 5000);  // fallback only while the stream is down
   setInterval(() => { if (polling() && activeView === 'map') loadStations(); }, 15000);
   setInterval(() => { if (polling() && activeView === 'map') { loadActivity(); loadRecentBuilds(); } }, 20000);
-  setInterval(() => { if (polling()) { loadStatus(); if (activeView !== 'map') refreshView(); } }, 30000);
+  setInterval(() => { if (polling()) { loadStatus(); if (activeView !== 'map') refreshView(); if (activeView !== 'alerts') updateAlertBadge(); } }, 30000);
   setInterval(() => { if (polling()) loadFrm(); }, 60000);
   setInterval(() => { if (polling() && activeView === 'map') loadStatic(); }, 10 * 60000);
 
@@ -2772,7 +2993,7 @@
   for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, onInput, { passive: true });
 
   const startView = new URLSearchParams(location.search).get('view');
-  loadStatus(); loadFrm().then(() => { loadStatic(); loadLive(); loadStations(); });
+  loadStatus(); updateAlertBadge(); loadFrm().then(() => { loadStatic(); loadLive(); loadStations(); });
   if (!startView || startView === 'map') openStream();   // other start views open theirs in showView
   if (layerOn.areas || layerOn.activity) loadAreas();
   resize();
