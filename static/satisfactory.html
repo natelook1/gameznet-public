@@ -2819,13 +2819,13 @@
     const rt = d.route;
     if (rt && (rt.need || rt.produced || rt.pickup60)) {
       // Judge against all plants at full output (need), not just the running ones.
-      const need = rt.need ?? rt.produced, head = rt.pickup30 - need, col = head >= need * 0.1 ? 'var(--green)' : head >= 0 ? 'var(--accent)' : 'var(--red)';
+      const need = rt.need ?? rt.produced, head = (rt.pickup120 ?? rt.pickup30) - need, col = head >= need * 0.1 ? 'var(--green)' : head >= 0 ? 'var(--accent)' : 'var(--red)';
       const stopped = rt.plants && rt.running < rt.plants ? `, ${rt.plants - rt.running} reactors stopped` : '';
       const verdict = !need ? 'no reactors' : head >= need * 0.1 ? 'draining' + stopped : head >= 0 ? 'only just keeping up' + stopped : 'falling behind: waste is piling up' + stopped;
-      const short = rt.trackedMin < 30 ? ` <span class="muted">(${rt.trackedMin} min of data so far)</span>` : '';
+      const short = rt.pickup120 == null && rt.trackedMin < 30 ? ` <span class="muted">(${rt.trackedMin} min of data so far)</span>` : '';
       const hrs = Object.entries(d.flow || {}).filter(([, v]) => v.some(x => x[1])).map(([n, v]) => `<div class="mp-item"><span class="muted">${esc(n)} · per hour</span><span class="r">${v.slice(-6).map(x => `${fmt(x[1] / 1000, 1)}k`).join(' · ')}</span></div>`).join('');
       route = `<div class="mp-sec" style="margin-bottom:10px"><div class="mp-item"><span><b>Waste route</b>${short}</span><span class="r" style="color:${col};font-weight:600">${verdict}</span></div>` +
-        `<div class="st-kv" style="font-size:12px"><span>picked up</span><b>${fmt(rt.pickup15)}/min (15 min) · ${fmt(rt.pickup30)}/min (30 min) · ${fmt(rt.pickup60)}/min (1 h)</b>` +
+        `<div class="st-kv" style="font-size:12px"><span>picked up</span><b>${rt.pickup120 != null ? `${fmt(rt.pickup120)}/min over 2 h <span class="muted">(verdict) · now ${fmt(rt.pickup15)} (15 min) · ${fmt(rt.pickup30)} (30 min)</span>` : `${fmt(rt.pickup15)}/min (15 min) · ${fmt(rt.pickup30)}/min (30 min) · ${fmt(rt.pickup60)}/min (1 h)`}</b>` +
         `<span>reactors need</span><b>${fmt(need)}/min for all ${rt.plants ?? rt.running} <span class="muted">(making ${fmt(rt.produced)}/min now, ${rt.running} running)</span></b>` +
         `<span>headroom</span><b style="color:${col}">${head >= 0 ? '+' : ''}${fmt(head)}/min</b></div>${hrs}</div>`;
     }
