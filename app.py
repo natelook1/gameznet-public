@@ -287,7 +287,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.16.35"
+VERSION = "1.16.36"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -2871,9 +2871,13 @@ def api_alert():
 _beep_alert_stop = threading.Event()
 _beep_alert_thread = None
 
+_BEEP_ALERT_MAX_S = 62  # a help request times out after 60 s; never ring past that
+_remote_pages = {"n": 0}  # open GamezNET pages holding the remote-help stream
+
 def _beep_alert_loop():
     import winsound
-    while not _beep_alert_stop.is_set():
+    started = time.time()
+    while not _beep_alert_stop.is_set() and time.time() - started < _BEEP_ALERT_MAX_S:
         winsound.Beep(880, 200)
         winsound.Beep(660, 200)
         _beep_alert_stop.wait(timeout=2.6)
@@ -2926,9 +2930,16 @@ def api_remote_stream():
             finally:
                 _socket.setdefaulttimeout(_prev_timeout)
         except Exception as e:
-            _stop_beep_alert()
+            # Don't silence the ring here: a dropped page stream is not an
+            # answer. remote_help_watcher owns stopping it.
             yield f"data: {json.dumps({'error': str(e)})}\n\n".encode()
-    return Response(stream_with_context(_generate()), mimetype="text/event-stream",
+    def _counted():
+        _remote_pages["n"] += 1
+        try:
+            yield from _generate()
+        finally:
+            _remote_pages["n"] -= 1
+    return Response(stream_with_context(_counted()), mimetype="text/event-stream",
                     headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
@@ -3430,6 +3441,50 @@ def run_tray(flask_thread):
             except Exception:
                 pass
     threading.Thread(target=presence_watcher, daemon=True).start()
+
+    # Ring for incoming remote-help requests whether or not a page is open
+    # (window closed to the tray, or only a browser tab). Rings until the
+    # request is answered or its 60 s timeout passes; opens the page for the
+    # Accept/Decline popup when none is open.
+    def remote_help_watcher():
+        import urllib.request as _ur
+        seen_ts = None      # ts of the request we already alerted for
+        first_seen = 0.0
+        ringing = False
+        while True:
+            time.sleep(2)
+            try:
+                if not _connected:
+                    raise RuntimeError("offline")
+                with open(CONFIG_FILE) as f:
+                    my_name = json.load(f).get("name", "")
+                if not my_name:
+                    continue
+                url = f"{_backend_url()}/api/remote/status?name={_ur.quote(my_name)}"
+                req = _ur.Request(url, headers={"User-Agent": "GamezNET", "X-Token": _player_token()})
+                with _ur.urlopen(req, timeout=5) as resp:
+                    sd = json.loads(resp.read())
+                incoming = sd.get("status") == "pending" and sd.get("helper") == my_name
+                if incoming:
+                    if sd.get("ts") != seen_ts:
+                        seen_ts, first_seen = sd.get("ts"), time.time()
+                        who = sd.get("requester") or "Someone"
+                        log.info("[REMOTE HELP] Incoming request from %s (pages open: %d)", who, _remote_pages["n"])
+                        try: tray.notify(f"{who} needs your help: open GamezNET to accept", "GamezNET")
+                        except Exception: pass
+                        if _remote_pages["n"] == 0:
+                            webbrowser.open(_local_url())
+                    if time.time() - first_seen < 60:
+                        _start_beep_alert()  # idempotent; restarts if a page stream dropped it
+                        ringing = True
+                    elif ringing:
+                        _stop_beep_alert(); ringing = False
+                elif ringing:
+                    _stop_beep_alert(); ringing = False
+            except Exception:
+                if ringing:
+                    _stop_beep_alert(); ringing = False
+    threading.Thread(target=remote_help_watcher, daemon=True).start()
 
     # Notify when admin broadcasts an alert
     def alert_watcher():
