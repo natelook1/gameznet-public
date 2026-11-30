@@ -488,6 +488,7 @@
         <div class="card attn" id="pw-attn" style="display:none"></div>
         <div class="card grid-card" id="pw-grid"><div class="muted">Loading...</div></div>
         <div class="card" id="pw-waste"><div class="ch-head"><h3>☢️ Nuclear waste <span class="muted h3-sub" id="pw-waste-sub"></span></h3><div class="ch-range" id="pw-waste-range"><button data-h="6" class="on">6 h</button><button data-h="24">24 h</button><button data-h="168">7 d</button></div></div><div id="pw-waste-body"><div class="muted">Loading...</div></div></div>
+        <div class="card" id="pw-rx"><div class="ch-head"><h3>Reactor timeline <span class="muted h3-sub" id="pw-rx-sub"></span></h3><div class="ch-range" id="pw-rx-range"><button data-h="1" class="on">1 h</button><button data-h="6">6 h</button><button data-h="24">24 h</button></div></div><div id="pw-rx-body"><div class="muted">Loading...</div></div></div>
         <div class="card"><h3>Generators</h3><div id="pw-gens" class="gen-grid"><div class="muted">Loading...</div></div></div>
         <div class="card"><div class="ch-head"><h3>Power use, last <span id="pw-hours-l">24 hours</span></h3>
           <div class="ch-range" id="pw-range"><button data-h="6">6 h</button><button data-h="24" class="on">24 h</button><button data-h="168">7 d</button></div></div>
@@ -1249,6 +1250,7 @@
     es.addEventListener('frame', e => { lastFrameAt = Date.now(); try { ingest(JSON.parse(e.data)); } catch {} });
     es.addEventListener('mapdelta', e => { try { applyMapDelta(JSON.parse(e.data)); } catch {} });
     es.addEventListener('stats', e => { try { onStats(JSON.parse(e.data)); } catch {} });
+    es.addEventListener('reactor', e => { try { onReactorEvent(JSON.parse(e.data)); } catch {} });
     es.addEventListener('builds', e => { try { onBuilds(JSON.parse(e.data)); } catch {} });
     es.addEventListener('offline', () => { lastFrameAt = 0; });
     es.onerror = () => { lastFrameAt = 0; };   // EventSource reconnects by itself
@@ -2657,8 +2659,54 @@
   }
   document.querySelectorAll('#pw-waste-range button').forEach(b => b.onclick = () => {
     wasteHours = +b.dataset.h; document.querySelectorAll('#pw-waste-range button').forEach(x => x.classList.toggle('on', x === b)); loadWaste(true); });
+  // ── Reactor timeline: every state change per reactor (server records them at the mod's
+  // ~5 s state cadence, and pushes them live on the stream as 'reactor' events). ──
+  let rxHours = 1, rxData = null, rxAt = 0, rxTimer = null;
+  const RX_COL = { 1: '#22c55e', 7: '#f59e0b', 0: '#52525b', 5: '#52525b', 2: '#94a3b8' };
+  const RX_NAME = { 1: 'running', 7: 'waste full', 0: 'idle', 5: 'not producing', 2: 'paused' };
+  async function loadReactors(force) {
+    if (!force && Date.now() - rxAt < 60000) return renderReactors();
+    rxAt = Date.now();
+    try { rxData = await getJSON(`${API}/reactors?hours=${rxHours}`); } catch { $('pw-rx-body').innerHTML = '<div class="muted">Reactor history unavailable.</div>'; return; }
+    renderReactors();
+  }
+  function onReactorEvent(ev) {
+    const r = rxData?.reactors.find(x => x.id === ev.id);
+    if (!r) return;
+    r.events.push([ev.ts, ev.state]); r.now = ev.state;
+    if (activeView === 'power' && !rxTimer) rxTimer = setTimeout(() => { rxTimer = null; renderReactors(); }, 1000);
+  }
+  function renderReactors() {
+    const d = rxData, el = $('pw-rx-body');
+    if (!d?.reactors.length) { $('pw-rx').style.display = 'none'; return; }
+    $('pw-rx').style.display = '';
+    const now = Date.now(), since = now - rxHours * 3600000;
+    const Wc = el.clientWidth || 600, L = 58, R = 92, rowH = 9, gap = 3, T = 4, B = 18, Hc = T + d.reactors.length * (rowH + gap) + B;
+    const X = t => L + (t - since) / (now - since) * (Wc - L - R);
+    let svg = `<svg width="${Wc}" height="${Hc}" style="display:block">`, upAll = 0, upN = 0, stopsAll = 0;
+    d.reactors.forEach((r, i) => {
+      const y = T + i * (rowH + gap);
+      let t = since, st = r.start;
+      const evs = r.events.filter(e => e[0] >= since);
+      const seg = (a, b, s2) => { if (s2 == null || b <= a) return; svg += `<rect x="${X(a).toFixed(1)}" y="${y}" width="${Math.max(0.6, X(b) - X(a)).toFixed(1)}" height="${rowH}" fill="${RX_COL[s2] || '#52525b'}"><title>${RX_NAME[s2] || s2} ${new Date(a).toLocaleTimeString()}–${new Date(b).toLocaleTimeString()}</title></rect>`; };
+      let run = 0, known = 0;
+      for (const [ts, s2] of evs) { seg(t, ts, st); if (st != null) { known += ts - t; if (st === 1) run += ts - t; } t = ts; st = s2; }
+      seg(t, now, st); if (st != null) { known += now - t; if (st === 1) run += now - t; }
+      const up = known ? run / known * 100 : null, stops = evs.filter(e => e[1] !== 1).length;
+      if (up != null) { upAll += up; upN++; } stopsAll += stops;
+      svg += `<text x="${L - 6}" y="${y + rowH - 1}" fill="var(--muted)" font-size="9" text-anchor="end">#${i + 1}</text>` +
+        `<text x="${Wc - R + 6}" y="${y + rowH - 1}" fill="${up == null ? 'var(--muted)' : up >= 95 ? '#22c55e' : up >= 70 ? '#f59e0b' : '#ef4444'}" font-size="9">${up == null ? '–' : fmt(up, 0) + '%'}${stops ? ` · ${stops} stop${stops > 1 ? 's' : ''}` : ''}</text>`;
+    });
+    for (const f of [0, 0.5, 1]) { const t = since + (now - since) * f; svg += `<text x="${X(t)}" y="${Hc - 4}" fill="var(--muted)" font-size="10" text-anchor="${f === 0 ? 'start' : f === 1 ? 'end' : 'middle'}">${new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</text>`; }
+    svg += '</svg>';
+    $('pw-rx-sub').textContent = upN ? `average uptime ${fmt(upAll / upN, 1)}% · ${stopsAll} stop${stopsAll === 1 ? '' : 's'} in ${rxHours} h` : '';
+    el.innerHTML = svg + `<div class="muted" style="font-size:11px;margin-top:4px"><span style="color:#22c55e">■</span> running <span style="color:#f59e0b;margin-left:8px">■</span> waste full <span style="color:#52525b;margin-left:8px">■</span> idle / not producing · live, about 5 s resolution · rows west to east</div>`;
+  }
+  document.querySelectorAll('#pw-rx-range button').forEach(b => b.onclick = () => {
+    rxHours = +b.dataset.h; document.querySelectorAll('#pw-rx-range button').forEach(x => x.classList.toggle('on', x === b)); loadReactors(true); });
   async function loadPower(fromStream) {
     loadWaste();
+    loadReactors();
     if (!fromStream) loadPowerHistory();
     try {
       const [p, st] = await Promise.all([getJSON(`${API}/power`), getStaticForStats().catch(() => null), getLiveStates()]);
