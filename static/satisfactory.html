@@ -1527,6 +1527,13 @@
       }
       trainCars = [];
       if (layerOn.trains) for (const t of live.trains) drawTrain(t);
+      // Derailed: red ring; stopped on the line (queued or deadlocked): amber ring.
+      // Visible at any zoom; white cars alone were easy to miss (2026-11-29).
+      if (layerOn.trains) for (const t of live.trains) if (t.derailed || t.blocked) {
+        const [x, y] = toScreen(t.x, t.y), col = t.derailed ? '#ef4444' : '#f59e0b';
+        ctx.beginPath(); ctx.arc(x, y, t.derailed ? 16 : 12, 0, Math.PI * 2); ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.stroke();
+        if (t.derailed) { ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = col; ctx.fillText('⚠', x + 15, y - 15); }
+      }
       if (layerOn.players) for (const p of live.players) {
         if (!p.online) continue;
         if (!(trainKind === 'players' && trainPanelId === p.name)) drawRoute('players', p.name, p, '#22c55e', PLAYER_TRAIL_MS);
@@ -2170,8 +2177,12 @@
     if (notes.length) h += `<div class="tc-note">${notes.join(' · ')}</div>`;
     return h + '<div class="tc-note">click for details</div>';
   }
+  // Hover notes for trains in trouble.
+  const trainTrouble = t => t.derailed ? '<div class="tc-note" style="color:#fca5a5;font-weight:700">⚠ Derailed: details in Alerts</div>'
+    : t.blocked ? `<div class="tc-note" style="color:#fcd34d;font-weight:700">Stopped ${fmtDur(t.blocked.sec)} on the line${t.blocked.by ? `: likely behind ${esc(t.blocked.by)} (derailed)` : ': signal or path problem?'}</div>` : '';
   function carCard(tt, c, idx) {
     let h = head(ic(c.cls), esc(tt.name), `car ${idx + 1} of ${tt.carList.length} · ${esc(c.name)}`, statusPill(tt.status));
+    h += trainTrouble(tt);
     h += `<div class="tc-note">${fmt(Math.abs(tt.speed))} km/h${tt.next ? ' · next: ' + esc(tt.next) : ''}</div>`;
     if (c.cargo.length) for (const i of c.cargo.slice(0, 5)) h += row(ic(i.cls), esc(i.name), fmt(i.amount));
     else if (!/Locomotive/i.test(c.cls)) h += '<div class="tc-note">empty</div>';
@@ -2181,6 +2192,7 @@
     const tot = {};
     for (const c of t.carList || []) for (const i of c.cargo) (tot[i.name] ||= { cls: i.cls, n: 0 }).n += i.amount;
     let h = head(ic('BP_Locomotive_C'), esc(t.name), `${t.cars} cars · ${fmt(Math.abs(t.speed))} km/h`, statusPill(t.status));
+    h += trainTrouble(t);
     if (t.next) h += `<div class="tc-note">next: ${esc(t.next)}</div>`;
     for (const [n, x] of Object.entries(tot).slice(0, 4)) h += row(ic(x.cls), esc(n), fmt(x.n));
     return h;
@@ -2788,7 +2800,7 @@
   // with each alert's details, repeat offenders, and muted vehicles. Linked from the
   // Overview feed, every "Needs attention" box, Power, and the Discord posts
   // (?view=alerts&alert=<id> opens one). ──
-  const ALERT_KIND = { derail: ['🚆', 'Derailments'], fuel: ['⛽', 'Out of fuel'], stuck: ['⏸️', 'Stuck'], fuse: ['⚡', 'Fuses'], battery: ['🔋', 'Batteries'], death: ['💀', 'Deaths'] };
+  const ALERT_KIND = { derail: ['🚆', 'Derailments'], blocked: ['🚧', 'Blocked trains'], fuel: ['⛽', 'Out of fuel'], stuck: ['⏸️', 'Stuck'], fuse: ['⚡', 'Fuses'], battery: ['🔋', 'Batteries'], death: ['💀', 'Deaths'] };
   const ALERT_FIX = {
     derail: 'Get in the locomotive and use the re-rail button, or dismantle and rebuild the derailed cars. Then fix what threw it: a too-tight curve, a train meeting another without block signals, or track changed under it.',
     fuel: 'Refuel it, or give its route a fuel station: a truck station with fuel in it refuels every vehicle that docks.',
@@ -2796,8 +2808,9 @@
     fuse: 'Reset the fuse at a power switch or Power Pole. If demand is over capacity it will blow again: add generators or batteries first, or switch part of the load off.',
     battery: 'The circuit uses more than it makes and the batteries ran dry. Add generation, or switch the least important part off.',
     death: 'Your stuff is in a crate where you died. It shows on the map.',
+    blocked: 'A self-driving train stopped away from any station for 3+ minutes. If a derailed train shares its route, it is queued behind it and moves once that one is re-railed. Otherwise check the signals where it stands (a deadlock), or whether its path still reaches the next station.',
   };
-  const INC_ICON = { derail: '🚆', fuse: '⚡', nopower: '🔌', supply: '📦', shortfall: '📉', paused: '⏸️', norecipe: '❔', loop: '🔁' };
+  const INC_ICON = { derail: '🚆', trainjam: '🚧', fuse: '⚡', nopower: '🔌', supply: '📦', shortfall: '📉', paused: '⏸️', norecipe: '❔', loop: '🔁' };
   let alKind = 'all', alHours = 168, alOpenOnly = false, alData = null, alPower = null, alLive = null;
   let alOpenId = +(new URLSearchParams(location.search).get('alert') || 0) || null;
   const agoTs = ts => { const s = (Date.now() - ts) / 1000; return s < 60 ? 'just now' : fmtDur(s) + ' ago'; };
@@ -2831,7 +2844,7 @@
     renderMutes(d);
     updateAlertBadge();
   }
-  const lacksText = s => s === 'power' ? 'without power' : s === 'paused' ? 'paused' : s === 'no recipe' ? 'no recipe set' : `missing ${esc(s)}`;
+  const lacksText = s => s === 'blocked' ? 'stopped on the line behind it' : s === 'power' ? 'without power' : s === 'paused' ? 'paused' : s === 'no recipe' ? 'no recipe set' : `missing ${esc(s)}`;
   function renderFaults(f, lv) {
     const el = $('al-faults');
     if (!f) { el.innerHTML = '<h3>Why machines are stopped</h3><div class="muted">Waiting for machine states from the server mod.</div>'; return; }
@@ -2843,7 +2856,7 @@
     h += inc.map((i, k) => `<div class="inc"><div class="inc-head"><span class="inc-title">${INC_ICON[i.type] || '⚠'} ${esc(i.title)}</span>` +
       `<span class="muted" style="font-size:12px">${fmt(i.affected)} machine${i.affected === 1 ? '' : 's'} stopped${i.generators ? `, ${i.generators} of them generators` : ''}${i.since ? ` · since ${agoTs(i.since)}` : ''}</span></div>` +
       `<div class="inc-chain"><div class="inc-step"><span class="arrow">●</span><b>${esc(i.title)}</b></div>` +
-      i.steps.map(s => `<div class="inc-step" style="padding-left:${s.depth * 16}px"><span class="arrow">↳</span>${fmt(s.n)} × ${esc(s.cls)} <span class="muted">${lacksText(s.item)}</span></div>`).join('') + '</div>' +
+      i.steps.map(s => `<div class="inc-step" style="padding-left:${s.depth * 16}px"><span class="arrow">↳</span>${fmt(s.n)} × ${esc(s.cls)} <span class="muted">${lacksText(s.item)}${s.names ? ': ' + s.names.map(esc).join(', ') : ''}</span></div>`).join('') + '</div>' +
       `<div class="inc-fix">${esc(i.fix)}</div><div class="al-btns"><button class="al-btn" data-inc="${k}" data-act="map">Show the stopped machines</button>` +
       (i.train && lv?.trains?.some(t => (t.id ?? t.name) === i.train) ? `<button class="al-btn" data-inc="${k}" data-act="train">Open the train</button>` : '') +
       (i.type === 'fuse' || i.type === 'nopower' ? `<button class="al-btn" data-inc="${k}" data-act="power">Power tab</button>` : '') +
@@ -2871,6 +2884,7 @@
     const cargo = c => c?.length ? c.map(i => `${fmt(i.amount)} ${esc(i.name)}`).join(', ') : 'empty';
     kv.push(['When', whenTs(e.ts)]);
     kv.push(['Status', e.open ? '<span style="color:#fca5a5;font-weight:600">still happening</span>' : e.resolved_at ? `fixed ${whenTs(e.resolved_at)}, after ${fmtDur((e.resolved_at - e.ts) / 1000)}` : 'not tracked (older alert)']);
+    if (e.kind === 'blocked') kv.push(['Train', esc(d.train)], ['Behind', d.blockedBy ? esc(d.blockedBy) + ' (derailed)' : 'no derailment on its route: signals or path?'], ['Next stop', esc(d.next || 'none')], ['Cargo', d.cargo ? cargo(d.cargo) : null], ['Near', near(d.near)]);
     if (e.kind === 'derail') kv.push(['Train', esc(d.train)], ['Doing', esc(d.status || '?') + (d.selfDriving ? ', self-driving' : '')], ['Next stop', esc(d.next || 'none')],
       ['Cars', d.cars != null ? `${d.derailedCars} of ${d.cars} off the rails` : null], ['Cargo', d.cargo ? cargo(d.cargo) : null], ['Near', near(d.near)]);
     if (e.kind === 'fuel' || e.kind === 'stuck') kv.push(['Vehicle', esc(d.vehicle)], ['Cargo', d.cargo ? cargo(d.cargo) : null], ['Fuel', d.fuelItems ? cargo(d.fuelItems) : null], ['Near', near(d.near)]);
@@ -2883,7 +2897,7 @@
     const rep = alData?.repeats[e.ref] || 0;
     if (rep > 1) kv.push(['History', `${rep} times in the last ${alHours >= 168 ? fmt(alHours / 24) + ' days' : alHours + ' h'}`]);
     const veh = (e.kind === 'fuel' || e.kind === 'stuck') && e.ref;
-    const liveTrain = e.kind === 'derail' && d.id && lv?.trains?.find(t => (t.id ?? t.name) === d.id);
+    const liveTrain = (e.kind === 'derail' || e.kind === 'blocked') && d.id && lv?.trains?.find(t => (t.id ?? t.name) === d.id);
     return `<div class="al-kv">${kv.filter(x => x[1]).map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join('')}</div>` +
       `<div class="inc-fix">${ALERT_FIX[e.kind] || ''}</div><div class="al-btns">` +
       (e.x != null ? `<button class="al-btn" data-a="map">Show on map</button>` : '') +
