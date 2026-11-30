@@ -2642,18 +2642,21 @@
     const [stt] = await Promise.all([getStaticForStats().catch(() => null), getLiveStates()]);
     const plants = (stt?.buildings || []).filter(b => /GeneratorNuclear/.test(stt.classes[b[0]]?.c || ''));
     let health = '';
-    if (plants.length) {
-      const stOf = b => liveStates?.[b[7]]?.[0] ?? b[6];
+    if (plants.length && !liveStates) health = '<div class="muted" style="font-size:12px;margin-bottom:8px">Waiting for live reactor states (server restarting?).</div>';
+    else if (plants.length) {
+      // Live states only: the static list's state is a stale snapshot (showed 12 "idle"
+      // during a backend restart, 2026-11-30).
+      const stOf = b => liveStates[b[7]]?.[0] ?? -1;
       const run = plants.filter(b => stOf(b) === 1).length, waste = plants.filter(b => stOf(b) === 7).length, pct = Math.round(run / plants.length * 100);
       const tiles = plants.map(b => { const v = stOf(b), cls = v === 1 ? 'on' : v === 7 ? 'waste' : 'off';
-        return `<div class="nuc ${cls}" title="${v === 1 ? 'running' : v === 7 ? 'waste slot full' : 'idle'}">${v === 7 ? '☢' : ''}</div>`; }).join('');
+        return `<div class="nuc ${cls}" title="${v === 1 ? 'running' : v === 7 ? 'waste slot full' : v === -1 ? 'no data' : 'not producing (water or fuel)'}">${v === 7 ? '☢' : ''}</div>`; }).join('');
       const ring = `<div class="nuc-ring" style="--p:${pct};--c:${pct >= 90 ? '#22c55e' : pct >= 60 ? '#f59e0b' : '#ef4444'}"><b>${pct}%</b><small>health</small></div>`;
       // Waste buffer gauge: the containers next to the waste pickup (fills first, so the
       // earliest warning). Low is good here, so the colours run the other way.
       const buf = d.current.filter(c => c.containers), bAmt = buf.reduce((a, c) => a + c.amount, 0), bCap = buf.reduce((a, c) => a + c.cap, 0);
       const bPct = bCap ? Math.round(bAmt / bCap * 100) : null;
       const bufRing = bPct == null ? '' : `<div class="nuc-ring" title="${fmt(bAmt)} / ${fmt(bCap)} Uranium Waste in ${buf.reduce((a, c) => a + c.containers, 0)} buffer containers" style="--p:${bPct};--c:${bPct >= 90 ? '#ef4444' : bPct >= 60 ? '#f59e0b' : '#22c55e'}"><b>${bPct}%</b><small>waste buffer</small></div>`;
-      health = `<div class="nuc-health">${ring}${bufRing}<div><div class="nuc-grid">${tiles}</div><div class="muted" style="font-size:12px;margin-top:6px">${run} running · ${waste} stopped on waste · ${plants.length - run - waste} idle</div></div></div>`;
+      health = `<div class="nuc-health">${ring}${bufRing}<div><div class="nuc-grid">${tiles}</div><div class="muted" style="font-size:12px;margin-top:6px">${run} running · ${waste} stopped on waste · ${plants.length - run - waste} not producing (water or fuel)</div></div></div>`;
     }
     $('pw-waste-body').innerHTML = health + rows + (all.length > 1 ? svg : '<div class="muted" style="font-size:12px;margin-top:6px">Collecting history: a point every minute.</div>');
   }
@@ -2680,7 +2683,11 @@
     const d = rxData, el = $('pw-rx-body');
     if (!d?.reactors.length) { $('pw-rx').style.display = 'none'; return; }
     $('pw-rx').style.display = '';
-    const now = Date.now(), since = now - rxHours * 3600000;
+    // While history is shorter than the window, start the axis where the data starts
+    // (otherwise it all squashes against the right edge).
+    const now = Date.now(), winStart = now - rxHours * 3600000;
+    const first = Math.min(...d.reactors.map(r => r.start != null ? winStart : (r.events[0]?.[0] ?? now)));
+    const since = Math.max(winStart, Math.min(first, now - 60000)), short = since > winStart + 60000;
     const Wc = el.clientWidth || 600, L = 58, R = 92, rowH = 9, gap = 3, T = 4, B = 18, Hc = T + d.reactors.length * (rowH + gap) + B;
     const X = t => L + (t - since) / (now - since) * (Wc - L - R);
     let svg = `<svg width="${Wc}" height="${Hc}" style="display:block">`, upAll = 0, upN = 0, stopsAll = 0;
@@ -2699,7 +2706,7 @@
     });
     for (const f of [0, 0.5, 1]) { const t = since + (now - since) * f; svg += `<text x="${X(t)}" y="${Hc - 4}" fill="var(--muted)" font-size="10" text-anchor="${f === 0 ? 'start' : f === 1 ? 'end' : 'middle'}">${new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</text>`; }
     svg += '</svg>';
-    $('pw-rx-sub').textContent = upN ? `average uptime ${fmt(upAll / upN, 1)}% · ${stopsAll} stop${stopsAll === 1 ? '' : 's'} in ${rxHours} h` : '';
+    $('pw-rx-sub').textContent = upN ? `average uptime ${fmt(upAll / upN, 1)}% · ${stopsAll} stop${stopsAll === 1 ? '' : 's'} in ${short ? fmtDur((now - since) / 1000) + ' (still collecting)' : rxHours + ' h'}` : '';
     el.innerHTML = svg + `<div class="muted" style="font-size:11px;margin-top:4px"><span style="color:#22c55e">■</span> running <span style="color:#f59e0b;margin-left:8px">■</span> waste full <span style="color:#52525b;margin-left:8px">■</span> idle / not producing · live, about 5 s resolution · rows west to east</div>`;
   }
   document.querySelectorAll('#pw-rx-range button').forEach(b => b.onclick = () => {
