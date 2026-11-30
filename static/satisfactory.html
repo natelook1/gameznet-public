@@ -2135,6 +2135,21 @@
     }).join('');
     const inv = list => list.length ? list.map(i => `<div class="mp-item"><span>${icon(i.cls)}${esc(i.name)}</span><span class="r">${fmt(i.amount)}${i.max ? ' / ' + fmt(i.max) : ''}${i.fluid ? ' m³' : ''}</span></div>`).join('') : '<div class="muted">Empty</div>';
     const kv = rows => `<div class="mp-kv">${rows.filter(r => r[1] != null && r[1] !== '').map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join('')}</div>`;
+    // Storage and tanks: what's in them, not factory stats (mod v16).
+    if (m.kind === 'storage' || m.kind === 'tank') {
+      const fill = (pct, label) => `<div class="mp-item"><span>${label}</span><span class="r">${fmt(pct, 0)} %</span><div class="bar"><div style="width:${Math.min(100, pct)}%;background:${pct >= 98 ? 'var(--red)' : pct >= 75 ? 'var(--accent)' : 'var(--green)'}"></div></div></div>`;
+      let s = `<div class="mp-head">${icon(m.cls, 'mp-icon')}<h3>${esc(m.name)}</h3><button class="mp-close" title="Close">✕</button></div>`;
+      if (m.kind === 'tank') {
+        const t = m.tank, pct = t.max ? t.amount / t.max * 100 : 0;
+        s += `<div class="mp-sec">${t.fluid ? `<div class="mp-item"><span>${icon(t.cls)}${esc(t.fluid)}</span><span class="r">${fmt(t.amount, t.amount < 10 ? 1 : 0)} / ${fmt(t.max)} m³</span></div>` : '<div class="muted">Empty</div>'}${fill(pct, 'Level')}</div>`;
+      } else {
+        const st = m.storage, pct = st.slots ? st.used / st.slots * 100 : 0;
+        s += `<div class="mp-sec">${st.slots ? fill(pct, `${st.used} of ${st.slots} slots used`) : ''}</div>` +
+          `<div class="mp-sec"><h4>Contents</h4>${st.items.length ? st.items.sort((a, b) => b.amount - a.amount).map(i => `<div class="mp-item"><span>${icon(i.cls)}${esc(i.name)}</span><span class="r">${fmt(i.amount)}${i.max ? ' / ' + fmt(i.max) : ''}${i.fluid ? ' m³' : ''}</span></div>`).join('') : '<div class="muted">Empty</div>'}</div>`;
+      }
+      const el = $('mpanel'); el.innerHTML = s; el.querySelector('.mp-close').onclick = closeMachine;
+      return;
+    }
     let h = `<div class="mp-head">${icon(m.cls, 'mp-icon')}<h3>${esc(m.name)}</h3><span class="pill ${pill}">${esc(m.state)}</span><button class="mp-close" title="Close">✕</button></div>`;
     if (m.recipe) h += `<div class="mp-recipe">${icon(m.outputs[0]?.cls)}${esc(m.recipe)}</div>`;
     if (m.why) {
