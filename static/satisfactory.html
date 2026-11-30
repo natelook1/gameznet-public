@@ -2399,12 +2399,22 @@
     if (!staticForStats || Date.now() - staticForStatsAt > 300000) { staticForStats = await getJSON(`${API}/map/static`); staticForStatsAt = Date.now(); }
     return staticForStats;
   }
+  // Live running state (mod machine states, every ~5 s). The static map list's state
+  // only refreshes when buildings change, so counts from it froze (2026-11-29).
+  let liveStates = null, liveStatesAt = 0;
+  async function getLiveStates() {
+    if (Date.now() - liveStatesAt < 8000) return liveStates;
+    liveStatesAt = Date.now();
+    try { liveStates = (await getJSON(`${API}/machine-states`)).states; } catch { liveStates = null; }
+    return liveStates;
+  }
+  const isRunning = b => liveStates?.[b[7]] ? liveStates[b[7]][0] === 1 : b[6] === 1;
   function generatorsOf(st) {
     const out = GEN_TYPES.map(g => ({ ...g, n: 0, on: 0 }));
     for (const b of st?.buildings || []) {
       const c = st.classes[b[0]]?.c || ''; if (!/Generator/.test(c)) continue;
       const g = out.find(g => g.re.test(c)); if (!g) continue;
-      g.n++; if (b[6] === 1) g.on++;
+      g.n++; if (isRunning(b)) g.on++;
     }
     return out.filter(g => g.n);
   }
@@ -2500,11 +2510,11 @@
   // ── Overview ──
   async function loadOverview() {
     const [s, p, lv, st, sh, pr] = await Promise.all([loadStatus(), getJSON(`${API}/power`).catch(() => null), getJSON(`${API}/map/live`).catch(() => null),
-      getStaticForStats().catch(() => null), getJSON(`${API}/stations?hours=1`).catch(() => null), getJSON(`${API}/production`).catch(() => null)]);
+      getStaticForStats().catch(() => null), getJSON(`${API}/stations?hours=1`).catch(() => null), getJSON(`${API}/production`).catch(() => null), getLiveStates()]);
     renderAttention($('ov-attn'), attentionItems({ power: p, stations: sh, live: lv }));
     const online = lv ? lv.players.filter(x => x.online).map(x => x.name) : [];
     let mach = 0, run = 0;
-    for (const b of st?.buildings || []) { const c = st.classes[b[0]]?.c || ''; if (catOf(c).id !== 'production') continue; mach++; if (b[6] === 1) run++; }
+    for (const b of st?.buildings || []) { const c = st.classes[b[0]]?.c || ''; if (catOf(c).id !== 'production') continue; mach++; if (isRunning(b)) run++; }
     $('ov-stats').innerHTML = [
       card('Players online', s ? `${s.players}/${s.playerLimit}` : '–', online.length ? esc(online.join(', ')) : 'nobody right now'),
       card('Power', p ? fmtMW(p.consumed) : '–', p ? `${fmt(p.consumed / p.capacity * 100)}% of ${fmtMW(p.capacity)}` : 'live data offline'),
@@ -2568,7 +2578,7 @@
   async function loadPower(fromStream) {
     if (!fromStream) loadPowerHistory();
     try {
-      const [p, st] = await Promise.all([getJSON(`${API}/power`), getStaticForStats().catch(() => null)]);
+      const [p, st] = await Promise.all([getJSON(`${API}/power`), getStaticForStats().catch(() => null), getLiveStates()]);
       renderAttention($('pw-attn'), attentionItems({ power: p }));
       // Grid: used vs capacity, with the peak demand marked.
       const cap = p.capacity || 1, use = p.consumed, peak = p.maxConsumed;
