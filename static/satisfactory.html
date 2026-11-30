@@ -2809,7 +2809,21 @@
       const bufRing = bPct == null ? '' : `<div class="nuc-ring" title="${fmt(bAmt)} / ${fmt(bCap)} Uranium Waste in ${buf.reduce((a, c) => a + c.containers, 0)} buffer containers" style="--p:${bPct};--c:${bPct >= 90 ? '#ef4444' : bPct >= 60 ? '#f59e0b' : '#22c55e'}"><b>${bPct}%</b><small>waste buffer</small></div>`;
       health = `<div class="nuc-health">${ring}${bufRing}<div><div class="nuc-grid">${tiles}</div><div class="muted" style="font-size:12px;margin-top:6px">${run} running · ${waste} stopped on waste · ${plants.length - run - waste} not producing (water or fuel)</div></div></div>`;
     }
-    $('pw-waste-body').innerHTML = health + rows + (all.length > 1 ? svg : '<div class="muted" style="font-size:12px;margin-top:6px">Collecting history: a point every minute.</div>');
+    // Route throughput vs what the reactors make (stock alone can't show a route that
+    // only just keeps up at 100 % full).
+    let route = '';
+    const rt = d.route;
+    if (rt && (rt.produced || rt.pickup60)) {
+      const head = rt.pickup30 - rt.produced, col = head >= rt.produced * 0.1 ? 'var(--green)' : head >= 0 ? 'var(--accent)' : 'var(--red)';
+      const verdict = !rt.produced ? 'reactors not running' : head >= rt.produced * 0.1 ? 'draining' : head >= 0 ? 'only just keeping up: any hiccup backs up the reactors' : 'falling behind: waste is piling up';
+      const short = rt.trackedMin < 30 ? ` <span class="muted">(${rt.trackedMin} min of data so far)</span>` : '';
+      const hrs = Object.entries(d.flow || {}).filter(([, v]) => v.some(x => x[1])).map(([n, v]) => `<div class="mp-item"><span class="muted">${esc(n)} · per hour</span><span class="r">${v.slice(-6).map(x => `${fmt(x[1] / 1000, 1)}k`).join(' · ')}</span></div>`).join('');
+      route = `<div class="mp-sec" style="margin-bottom:10px"><div class="mp-item"><span><b>Waste route</b>${short}</span><span class="r" style="color:${col};font-weight:600">${verdict}</span></div>` +
+        `<div class="st-kv" style="font-size:12px"><span>picked up</span><b>${fmt(rt.pickup15)}/min (15 min) · ${fmt(rt.pickup30)}/min (30 min) · ${fmt(rt.pickup60)}/min (1 h)</b>` +
+        `<span>reactors make</span><b>${fmt(rt.produced)}/min (${rt.running} running × 10)</b>` +
+        `<span>headroom</span><b style="color:${col}">${head >= 0 ? '+' : ''}${fmt(head)}/min</b></div>${hrs}</div>`;
+    }
+    $('pw-waste-body').innerHTML = health + route + rows + (all.length > 1 ? svg : '<div class="muted" style="font-size:12px;margin-top:6px">Collecting history: a point every minute.</div>');
   }
   document.querySelectorAll('#pw-waste-range button').forEach(b => b.onclick = () => {
     wasteHours = +b.dataset.h; document.querySelectorAll('#pw-waste-range button').forEach(x => x.classList.toggle('on', x === b)); loadWaste(true); });
