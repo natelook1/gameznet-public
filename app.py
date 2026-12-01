@@ -289,7 +289,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.18.13"
+VERSION = "1.18.14"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -1534,6 +1534,17 @@ def _addons_call(fn):
     except Exception as e:
         log.warning("[ADDONS] %s", e)
         return jsonify({"error": f"failed: {e}"}), 502
+
+
+@app.route("/api/wow/addons/icon", methods=["GET"])
+def api_wow_addons_icon():
+    """An addon's own ## IconTexture (.blp/.tga) converted to PNG."""
+    inst = _addons_inst(request.args)
+    data = wow_addon_manager.icon_png(inst, request.args.get("folder") or "") if inst else None
+    if not data:
+        return "", 404
+    from flask import Response
+    return Response(data, mimetype="image/png", headers={"Cache-Control": "max-age=3600"})
 
 
 @app.route("/api/wow/addons/search", methods=["GET"])

@@ -7995,6 +7995,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       return `<div style="border-bottom:1px solid var(--border);">
       <div style="display:flex;align-items:center;gap:10px;padding:6px 0 6px ${a.parent ? 26 : 0}px;opacity:${on === false && !changed ? 0.55 : 1};">
         ${box}
+        ${amIcon(a, a.parent ? 18 : 24)}
         <div onclick="amOpen(${idx})" title="Click for details" style="flex:1;min-width:0;display:flex;align-items:center;gap:8px;cursor:pointer;">
           <span style="font-family:var(--display);font-size:${a.parent ? 11 : 12}px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${amEsc(a.title)}</span>
           ${a.version ? `<span style="font-family:var(--mono);font-size:9px;color:var(--text-muted);white-space:nowrap;">${amEsc(a.version)}</span>` : ''}
@@ -8034,6 +8035,21 @@ window.SharedEventSource = window.SharedEventSource || (function () {
   }
 
   const amAgo = t => { const d = Math.floor((Date.now() / 1000 - t) / 86400); return d < 1 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`; };
+
+  // Addon logo: its own ## IconTexture (converted by app.py), a built-in game
+  // icon from Wowhead's CDN, or a colored initial when it has neither.
+  function amIcon(a, px) {
+    const inst = amCurrent();
+    const box = `width:${px}px;height:${px}px;flex:none;border-radius:4px;`;
+    const hue = [...a.folder].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+    const letter = `<div style="${box}display:flex;align-items:center;justify-content:center;background:hsl(${hue} 35% 28%);color:hsl(${hue} 60% 80%);font-family:var(--display);font-size:${Math.round(px * 0.55)}px;">${amEsc((a.title.replace(/[^A-Za-z0-9]/g, '')[0] || '?').toUpperCase())}</div>`;
+    let src = '';
+    if (a.icon === 'file') src = `/api/wow/addons/icon?install=${encodeURIComponent(inst.id)}&folder=${encodeURIComponent(a.folder)}`;
+    else if (a.icon && a.icon.startsWith('game:')) src = `https://wow.zamimg.com/images/wow/icons/medium/${encodeURIComponent(a.icon.slice(5))}.jpg`;
+    if (!src) return letter;
+    // On a failed load the img swaps itself for the letter tile.
+    return `<img src="${src}" loading="lazy" alt="" style="${box}object-fit:contain;" onerror="this.outerHTML=this.dataset.fb" data-fb="${amEsc(letter)}">`;
+  }
 
   // Icon strip per row: hover for what it means, click the row for the rest.
   const amIco = (glyph, tip, color, onclick) => `<span title="${amEsc(tip)}" ${onclick ? `onclick="event.stopPropagation();${onclick}"` : ''}
