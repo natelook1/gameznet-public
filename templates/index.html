@@ -7780,7 +7780,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
   // online catalog comes later, see infra-notes gameznet-addon-manager-plan.
   const amEsc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const am = { data: null, err: null, inst: null, char: '*', enabled: {}, pending: {}, filter: '', busy: false,
-    status: null, statusErr: null, q: '', results: null, searching: false, op: null, open: null, picks: null, view: 'list', flat: false, expanded: new Set() };
+    status: null, statusErr: null, q: '', results: null, searching: false, op: null, open: null, picks: null, view: 'tiles', flat: false, expanded: new Set() };  // tiles + groups unless this PC saved a choice
   try { const v = JSON.parse(localStorage.getItem('gzn-addon-view') || '{}'); if (['list', 'tiles', 'table'].includes(v.view)) am.view = v.view; am.flat = !!v.flat; } catch (e) {}
   function amSetView(view, flat) {
     if (view) am.view = view;
