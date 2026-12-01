@@ -1003,6 +1003,23 @@ function injectWowAssets() {
     }
 
     .wow-wrap .dungeon-list { display: flex; flex-direction: column; gap: 5px; }
+    /* Forever skills, styled after the in-game Skills frame (2026-11-30). */
+    .wow-wrap .fsk-sec { font-family: var(--wow-display); font-size: 13px; font-weight: 700; color: #ffd100; letter-spacing: .5px; margin: 14px 0 8px; padding-bottom: 4px; border-bottom: 1px solid rgba(255,209,0,.25); text-shadow: 0 1px 2px #000; }
+    .wow-wrap .fsk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 8px; }
+    .wow-wrap .fsk-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(0,0,0,.25)); border: 1px solid rgba(255,255,255,.07); border-radius: 4px; }
+    .wow-wrap .fsk-row.dim { opacity: .55; }
+    .wow-wrap .fsk-ico { width: 38px; height: 38px; flex-shrink: 0; border-radius: 4px; border: 1px solid #000; box-shadow: 0 0 0 1px rgba(255,209,0,.35), inset 0 0 6px rgba(0,0,0,.6); display: block; }
+    .wow-wrap .fsk-row.small .fsk-ico { width: 28px; height: 28px; }
+    .wow-wrap .fsk-main { flex: 1; min-width: 0; }
+    .wow-wrap .fsk-name { display: flex; align-items: baseline; gap: 8px; font-size: 13px; color: #f4e7c5; text-shadow: 0 1px 1px #000; margin-bottom: 4px; }
+    .wow-wrap .fsk-title { font-size: 11px; color: #9d9d9d; }
+    .wow-wrap .fsk-tag { margin-left: auto; font-family: var(--wow-mono); font-size: 10px; letter-spacing: .5px; }
+    .wow-wrap .fsk-bar { position: relative; height: 16px; background: #0a0a0a; border: 1px solid #5a4a2a; border-radius: 2px; box-shadow: inset 0 1px 3px rgba(0,0,0,.9); overflow: hidden; }
+    .wow-wrap .fsk-row.small .fsk-bar { height: 13px; }
+    .wow-wrap .fsk-fill { position: absolute; inset: 0 auto 0 0; background: linear-gradient(180deg, #4f7bd9 0%, #2850b8 45%, #1a3a8f 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
+    .wow-wrap .fsk-fill.cap { background: linear-gradient(180deg, #d9a74f 0%, #b8862a 45%, #8f621a 100%); }
+    .wow-wrap .fsk-fill.max { background: linear-gradient(180deg, #5fd16a 0%, #2f9a3c 45%, #1f6e2a 100%); }
+    .wow-wrap .fsk-num { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #fff; text-shadow: 0 0 2px #000, 0 1px 1px #000; }
     .wow-wrap .dungeon-row { display: flex; align-items: center; gap: 10px; background: var(--wow-surface2); border: 1px solid var(--wow-border); border-radius: 4px; padding: 8px 12px; }
     .wow-wrap .dungeon-icon { font-size: 16px; flex-shrink: 0; }
     .wow-wrap .dungeon-name { flex: 1; font-family: var(--wow-display); font-size: 13px; font-weight: 600; }
@@ -1500,36 +1517,74 @@ function getDungeonUnlocks(lvl) {
 // Forever professions come from the addon's skill lines (C_SkillInfo):
 // vanilla-style ranks with trainer caps at 75/150/225/300. A skill at its cap
 // below 300 needs the next rank from a trainer, flagged so it isn't missed.
+// Icons from Blizzard's render CDN (same names as in-game / Wowhead).
+const FSK_ICON = {
+  'Alchemy': 'trade_alchemy', 'Blacksmithing': 'trade_blacksmithing', 'Enchanting': 'trade_engraving', 'Engineering': 'trade_engineering',
+  'Herbalism': 'trade_herbalism', 'Leatherworking': 'trade_leatherworking', 'Mining': 'trade_mining', 'Skinning': 'inv_misc_pelt_wolf_01',
+  'Tailoring': 'trade_tailoring', 'Jewelcrafting': 'inv_misc_gem_01', 'Inscription': 'inv_inscription_tradeskill01',
+  'Cooking': 'inv_misc_food_15', 'First Aid': 'spell_holy_sealofsacrifice', 'Fishing': 'trade_fishing', 'Riding': 'spell_nature_swiftness',
+  'Lockpicking': 'spell_nature_moonkey', 'Poisons': 'trade_brewpoison', 'Comprehension': 'inv_misc_book_09',
+  'Axes': 'inv_axe_01', 'Two-Handed Axes': 'inv_axe_09', 'Swords': 'inv_sword_04', 'Two-Handed Swords': 'inv_sword_06',
+  'Maces': 'inv_mace_01', 'Two-Handed Maces': 'inv_hammer_05', 'Daggers': 'inv_weapon_shortblade_05', 'Staves': 'inv_staff_08',
+  'Polearms': 'inv_spear_06', 'Fist Weapons': 'inv_gauntlets_04', 'Unarmed': 'ability_golemthunderclap', 'Bows': 'inv_weapon_bow_05',
+  'Guns': 'inv_weapon_rifle_01', 'Crossbows': 'inv_weapon_crossbow_01', 'Thrown': 'inv_throwingknife_02', 'Wands': 'inv_wand_01',
+  'Defense': 'inv_shield_06',
+};
+const fskIcon = n => `https://render.worldofwarcraft.com/us/icons/56/${FSK_ICON[n] || 'inv_misc_questionmark'}.jpg`;
+// Vanilla trainer ranks: cap, title, and what the NEXT rank needs (skill + level).
+const FSK_RANKS = [
+  { cap: 75, title: 'Apprentice', next: 'Journeyman', skill: 50, lvl: 10 },
+  { cap: 150, title: 'Journeyman', next: 'Expert', skill: 125, lvl: 20 },
+  { cap: 225, title: 'Expert', next: 'Artisan', skill: 200, lvl: 35 },
+  { cap: 300, title: 'Artisan', next: null },
+];
 function WowForeverSkills({ characters, activeChar, addon }) {
   const ch = characters[activeChar];
   const all = (addon?.characters || []).filter(a => (a.flavor || 'retail') === 'forever' && a.skills?.length);
   const list = ch ? all.filter(a => (a.name || '').toLowerCase() === (ch.display_name || ch.name || '').toLowerCase()) : all;
   if (!list.length) return html`<div class="empty" style="padding:20px;">No skill data yet. It arrives with the addon's next sync after a /reload.</div>`;
-  const order = ['Professions', 'Secondary Skills', 'Weapon Skills', 'Armor Proficiencies', 'Languages', 'Class Skills'];
+  const order = ['Professions', 'Secondary Skills', 'Weapon Skills'];
+  const trade = (k, c) => {
+    const max = k.max || 0, rank = k.rank || 0, r = FSK_RANKS.find(x => x.cap >= max) || FSK_RANKS[3];
+    const pct = max ? Math.min(100, rank / max * 100) : 0;
+    const canTrain = r.next && rank >= r.skill && (c.level || 0) >= r.lvl;
+    const capped = r.next && rank >= max && !wowLevelScaled(k, c.level);
+    const tag = capped ? html`<span class="fsk-tag" style="color:#ff6b4a;">Capped: train ${r.next}</span>`
+      : canTrain ? html`<span class="fsk-tag" style="color:#ffd100;">Can train ${r.next}</span>`
+      : r.next && rank < r.skill ? html`<span class="fsk-tag" style="color:var(--wow-muted);">${r.next} at ${r.skill}${(c.level || 0) < r.lvl ? `, lvl ${r.lvl}` : ''}</span>`
+      : rank >= 300 ? html`<span class="fsk-tag" style="color:#5fd16a;">Maxed</span>` : null;
+    return html`<div class="fsk-row">
+      <img class="fsk-ico" src=${fskIcon(k.name)} alt="" loading="lazy" />
+      <div class="fsk-main">
+        <div class="fsk-name">${k.name}<span class="fsk-title">${r.title}</span>${tag}</div>
+        <div class="fsk-bar"><div class="fsk-fill ${capped || canTrain ? 'cap' : rank >= 300 ? 'max' : ''}" style="width:${pct}%"></div><div class="fsk-num">${rank} / ${max}</div></div>
+      </div>
+    </div>`;
+  };
+  const weapon = (k, c) => {
+    const max = k.max || 0, rank = k.rank || 0, pct = max ? Math.min(100, rank / max * 100) : 0;
+    const full = max && rank >= max, low = max && rank / max < 0.1;
+    return html`<div class="fsk-row small ${low ? 'dim' : ''}">
+      <img class="fsk-ico" src=${fskIcon(k.name)} alt="" loading="lazy" />
+      <div class="fsk-main">
+        <div class="fsk-name" style="margin-bottom:3px;">${k.name}${full ? html`<span class="fsk-tag" style="color:#5fd16a;">Maxed for level</span>` : low ? html`<span class="fsk-tag" style="color:var(--wow-muted);">Unused</span>` : null}</div>
+        <div class="fsk-bar"><div class="fsk-fill ${full ? 'max' : ''}" style="width:${pct}%"></div><div class="fsk-num">${rank} / ${max}</div></div>
+      </div>
+    </div>`;
+  };
   return html`
     <div class="wow-layout"><div class="col-main">
       ${list.map(c => {
         const groups = {};
         for (const k of c.skills) (groups[k.group || 'Other'] ||= []).push(k);
-        const names = Object.keys(groups).sort((a, b) => (order.indexOf(a) + 99) % 99 - (order.indexOf(b) + 99) % 99);
+        const names = order.filter(g => groups[g]?.length);
         return html`
           <div class="wow-card" key=${c.char_key}>
             <div class="card-header"><div class="card-title"><div class="dot dot-gold"></div><span style="color:${classColor(c.class)};">${c.name}</span> · level ${c.level ?? '?'}</div></div>
             <div class="card-body">
-              ${names.filter(g => g !== 'Languages' && g !== 'Class Skills' && g !== 'Armor Proficiencies').map(g => html`
-                <div style="font-family:var(--wow-mono);font-size:10px;letter-spacing:1px;color:var(--wow-muted);margin:8px 0 4px;text-transform:uppercase;">${g}</div>
-                ${groups[g].map(k => {
-                  const max = k.max || 0, rank = k.rank || 0;
-                  const pct = max ? Math.round(rank / max * 100) : 0;
-                  const capped = max > 1 && max < 300 && rank >= max && g !== 'Weapon Skills' && !wowLevelScaled(k, c.level);
-                  return html`
-                    <div style="display:flex;align-items:center;gap:10px;padding:3px 0;">
-                      <div style="width:140px;font-size:12px;">${k.name}</div>
-                      <div style="flex:1;height:6px;background:var(--wow-border);border-radius:3px;overflow:hidden;"><div style="width:${pct}%;height:100%;background:${capped ? 'var(--wow-red)' : 'var(--wow-gold)'};"></div></div>
-                      <div style="width:70px;text-align:right;font-family:var(--wow-mono);font-size:11px;">${rank}/${max}</div>
-                      ${capped ? html`<span style="font-size:10px;color:var(--wow-red);">train next rank</span>` : ''}
-                    </div>`;
-                })}
+              ${names.map(g => html`
+                <div class="fsk-sec">${g}</div>
+                <div class="fsk-grid">${groups[g].slice().sort((a, b) => g === 'Weapon Skills' ? (b.rank || 0) - (a.rank || 0) : 0).map(k => g === 'Weapon Skills' ? weapon(k, c) : trade(k, c))}</div>
               `)}
               ${wowClassSkillCards(c)}
             </div>
