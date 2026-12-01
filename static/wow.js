@@ -1028,7 +1028,9 @@ function injectWowAssets() {
     }
     /* Group page (2026-12-01). */
     .wow-wrap .gp { padding: 12px; }
-    .wow-wrap .gp-presence { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 8px; margin-bottom: 12px; }
+    .wow-wrap .gp-presence { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 8px; margin-bottom: 12px; }
+    .wow-wrap .gp-pc > div:last-child { min-width: 0; padding-right: 90px; }
+    .wow-wrap .gp-pc .gp-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .wow-wrap .gp-pc { position: relative; overflow: hidden; display: flex; gap: 10px; align-items: center; min-height: 66px; border: 1px solid var(--wow-border); border-radius: 6px; padding: 9px 12px;
       background: radial-gradient(ellipse 60% 120% at 88% 40%, color-mix(in srgb, var(--cc) 28%, transparent), transparent 70%), var(--wow-surface); }
     .wow-wrap .gp-pc > * { position: relative; z-index: 1; }
