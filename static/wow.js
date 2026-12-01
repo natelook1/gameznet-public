@@ -1716,10 +1716,12 @@ function WowForeverProfession({ profId, c, onBack }) {
   });
   const matChip = (m, mult = 1) => {
     const it = item(m.id), need = m.n * mult, have = haveMap[m.id] || 0;
-    return html`<a class="fpr-mat" href=${fprItemUrl(m.id)} target="_blank" rel="noopener" data-wowhead=${`item=${m.id}&domain=forever`}>
+    // A span, not an <a>: the desktop app's Wowhead script (iconizeLinks/renameLinks)
+    // rewrites wowhead links, which garbled these chips. data-wowhead keeps the tooltip.
+    return html`<span class="fpr-mat" style="cursor:pointer;" onClick=${() => window.open(fprItemUrl(m.id), '_blank', 'noopener')} data-wowhead=${`item=${m.id}&domain=forever`}>
       <img src=${fprIcon(it.icon)} alt="" loading="lazy" />${it.name} ×${need}
       ${canSeeBags && html`<span class="fpr-have" style="color:${have >= need ? '#5fd16a' : have ? '#ffd100' : '#8a8a8a'};">${have}/${need}</span>`}
-    </a>`;
+    </span>`;
   };
   const steps = p.steps || [];
   const cur = steps.find(s => rank >= s.from && rank < s.to) || steps.find(s => s.from > rank);
@@ -1730,7 +1732,7 @@ function WowForeverProfession({ profId, c, onBack }) {
     return html`<div class="fpr-step ${st}">
       <img src=${fprIcon(it.icon)} alt="" loading="lazy" />
       <div style="flex:1;min-width:0;">
-        <div class="fpr-st">${st === 'past' ? '✓ ' : st === 'now' ? html`<span style="color:#ffd100;">Now: </span>` : ''}Craft <a href=${fprItemUrl(s.item)} target="_blank" rel="noopener" data-wowhead=${`item=${s.item}&domain=forever`}>${s.name}</a> ×${s.crafts}</div>
+        <div class="fpr-st">${st === 'past' ? '✓ ' : st === 'now' ? html`<span style="color:#ffd100;">Now: </span>` : ''}Craft <span class="fpr-item" style="color:#1eff00;cursor:pointer;" onClick=${() => window.open(fprItemUrl(s.item), '_blank', 'noopener')} data-wowhead=${`item=${s.item}&domain=forever`}>${s.name}</span> ×${s.crafts}</div>
         <div class="fpr-range">skill ${s.from} → ${s.to} · ${src}</div>
         ${st !== 'past' && html`<div class="fpr-mats">${(s.total.length ? s.total : s.mats).map(m => matChip(m))}</div>`}
       </div>
@@ -3495,10 +3497,12 @@ function WowForeverPVE({ character, addon }) {
 
 function WowPVE({ character, charCacheRef, dataTick, addon }) {
   if (!character) return null;
-  if (character.flavor === 'forever') return html`<${WowForeverPVE} character=${character} addon=${addon} />`;
   const cacheKey = `${character.region}-${character.realm}-${character.name}`;
   const c = charCacheRef.current[cacheKey] || {};
   const bnet = c._bnet || {};
+  // Forever has no PvP/PvE gear split (vanilla rules), so its PVE view gets the same
+  // character + gear frame as the other tabs (2026-11-30).
+  if (character.flavor === 'forever') return html`<${WowGearFrame} character=${character} bnet=${bnet}><${WowForeverPVE} character=${character} addon=${addon} /></${WowGearFrame}>`;
 
   const pad = n => String(n).padStart(2,'0');
   const fmtTime = ms => { const t = Math.floor(ms/1000); return `${Math.floor(t/60)}:${pad(t%60)}`; };
