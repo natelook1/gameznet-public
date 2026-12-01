@@ -5301,6 +5301,8 @@ const gpAgo = t => { if (!t) return 'never'; const m = Math.round((Date.now() / 
 const gpSide = c => /^h/i.test(c?.faction || '') ? 'H' : /^a/i.test(c?.faction || '') ? 'A' : null;
 // Copper -> "12g 34s" / "45s 6c" / "7c" (item values are often under 1 gold in Forever).
 const gpMoney = c => { c = Math.round(c || 0); const g = Math.floor(c / 10000), sv = Math.floor(c / 100) % 100, cp = c % 100; return g ? `${g.toLocaleString()}g${sv ? ` ${sv}s` : ''}` : sv ? `${sv}s${cp ? ` ${cp}c` : ''}` : `${cp}c`; };
+// Always g/s/c, e.g. "2g 47s 13c" (gpMoney drops copper once there is gold).
+const gpMoneyFull = c => { c = Math.round(c || 0); const g = Math.floor(c / 10000), sv = Math.floor(c / 100) % 100, cp = c % 100; return [g ? `${g.toLocaleString()}g` : '', (g || sv) ? `${sv}s` : '', `${cp}c`].filter(Boolean).join(' '); };
 const gpQuality = ['#9d9d9d', '#ffffff', '#1eff00', '#0070dd', '#a335ee', '#ff8000', '#e6cc80', '#00ccff'];
 // XP/hour from the addon's xpLog (same rules as the Hub: gaps over 20 min are time offline).
 function gpXpRate(c) {
@@ -5519,9 +5521,9 @@ function WowGroup({ addon, addonErr, onReload, game = 'retail', roster = [], cha
       <div><b style="color:${gpColor(d.c)};">${d.c.name}</b> <span style="color:var(--wow-red);">✕</span> ${d.killer ? `${d.killer}${d.killerLevel ? ` (lvl ${d.killerLevel})` : ''}${d.attackers ? ` + ${d.attackers.split(', ').length - 1} more` : ''}` : 'unknown cause'}, ${d.zone || '?'}${d.level ? `, lvl ${d.level}` : ''}${d.hardcore ? html` <b style="color:var(--wow-red);">HARDCORE</b>` : ''}</div></div>`)
       : html`<div class="empty">No deaths recorded. Nice.</div>`}</div></div>`;
   const goldCard = html`<div class="wow-card"><div class="card-header"><div class="card-title"><div class="dot dot-gold"></div> Group gold</div><span class="group-reload" style="margin-left:auto;cursor:pointer;" onClick=${onReload} title="Reload addon data">⟳</span></div>
-    <div class="card-body"><div class="gp-big">${goldStr(agg.gold?.total)}</div>
+    <div class="card-body"><div class="gp-big">${agg.gold?.copper != null ? gpMoneyFull(agg.gold.copper) : goldStr(agg.gold?.total)}</div>
       <div class="gp-sub" style="margin:6px 0 8px;">Combined across ${players.length} player${players.length === 1 ? '' : 's'}. Others' exact gold stays hidden; you only see your own rank.</div>
-      ${agg.gold?.myRank && html`<div class="gp-kv"><span>Your ${goldStr(agg.gold.myTotal)}</span><span>#${agg.gold.myRank} of ${agg.gold.players}</span></div>`}</div></div>`;
+      ${agg.gold?.myRank && html`<div class="gp-kv"><span>Your ${agg.gold.myCopper != null ? gpMoneyFull(agg.gold.myCopper) : goldStr(agg.gold.myTotal)}</span><span>#${agg.gold.myRank} of ${agg.gold.players}</span></div>`}</div></div>`;
   const held = items.slice().sort((a, b) => b.total - a.total).slice(0, 8);
   const heldCard = held.length ? html`<div class="wow-card"><div class="card-header"><div class="card-title"><div class="dot"></div> Most held items</div></div>
     <div class="card-body">${held.map(it => html`<div class="gp-kv"><span style="color:${gpQuality[it.quality] || 'var(--wow-text)'};">${it.name || `Item ${it.id}`}</span><span>${it.total.toLocaleString()} · ${it.holders} holder${it.holders === 1 ? '' : 's'}</span></div>`)}</div></div>` : null;
