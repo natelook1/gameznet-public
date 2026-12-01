@@ -1026,6 +1026,14 @@ function injectWowAssets() {
       .wow-wrap .fsk-char:hover .fsk-exp { max-height: 2000px; transition-delay: .25s; }
       .wow-wrap .fsk-char:hover .fsk-more { transform: rotate(180deg); }
     }
+    /* Forever Leveling Guide route (2026-12-01). */
+    .wow-wrap .fg-route { margin: 8px 0 4px; }
+    .wow-wrap .fg-head { font-size: 11px; color: var(--wow-muted); margin-bottom: 5px; } .wow-wrap .fg-head b { color: #ffd100; font-weight: 600; }
+    .wow-wrap .fg-bar { position: relative; display: flex; gap: 2px; height: 30px; }
+    .wow-wrap .fg-leg { min-width: 0; border-radius: 3px; background: rgba(255,255,255,.05); border: 1px solid var(--wow-border); padding: 2px 5px; overflow: hidden; display: flex; flex-direction: column; justify-content: center; }
+    .wow-wrap .fg-leg span { font-size: 10px; color: var(--wow-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .wow-wrap .fg-leg small { font-family: var(--wow-mono); font-size: 9px; color: var(--wow-muted); }
+    .wow-wrap .fg-leg.done { opacity: .5; } .wow-wrap .fg-leg.now { border-color: #ffd100; background: rgba(255,209,0,.1); }
+    .wow-wrap .fg-pin { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #ffd100; box-shadow: 0 0 6px #ffd100; transform: translateX(-1px); }
     /* Group page (2026-12-01). */
     .wow-wrap .gp-link { cursor: pointer; } .wow-wrap .gp-link:hover, .wow-wrap .gp-link:focus-visible { text-decoration: underline; outline: none; }
     .wow-wrap .gp { padding: 12px; }
@@ -1778,6 +1786,8 @@ function WowForeverProfession({ profId, c, onBack }) {
       ${canSeeBags && html`<span class="fpr-have" style="color:${have >= need ? '#5fd16a' : have ? '#ffd100' : '#8a8a8a'};">${have}/${need}</span>`}
     </span>`;
   };
+  // Recipes the guide saw this character learn (names and spell ids).
+  const knownSet = new Set((c.guide?.recipes || []).map(String));
   const steps = p.steps || [];
   const cur = steps.find(s => rank >= s.from && rank < s.to) || steps.find(s => s.from > rank);
   const route = steps.map(s => {
@@ -1788,7 +1798,7 @@ function WowForeverProfession({ profId, c, onBack }) {
       <img src=${fprIcon(it.icon)} alt="" loading="lazy" />
       <div style="flex:1;min-width:0;">
         <div class="fpr-st">${st === 'past' ? '✓ ' : st === 'now' ? html`<span style="color:#ffd100;">Now: </span>` : ''}Craft <span class="fpr-item" style="color:#1eff00;cursor:pointer;" onClick=${() => window.open(fprItemUrl(s.item), '_blank', 'noopener')} data-wowhead=${`item=${s.item}&domain=forever`}>${s.name}</span> ×${s.crafts}</div>
-        <div class="fpr-range">skill ${s.from} → ${s.to} · ${src}</div>
+        <div class="fpr-range">skill ${s.from} → ${s.to} · ${src}${knownSet.has(s.name) || knownSet.has(String(s.spell)) ? html` · <b style="color:#5fd16a;">Known</b>` : ''}</div>
         ${st !== 'past' && html`<div class="fpr-mats">${(s.total.length ? s.total : s.mats).map(m => matChip(m))}</div>`}
       </div>
     </div>`;
@@ -4714,6 +4724,52 @@ function WowCharDetail({ character, rio, onBack, onOpen }) {
 // Family leveling race + Forever extras (addon schema 15, Extras.lua):
 // level/XP/rested, Hardcore/Self-Found badges, zone, timed buffs, talents,
 // skills and the death log. Every character in the feed, not just mine.
+// Forever Leveling Guide integration (2026-12-01). The desktop app reads the guide's
+// SavedVariables and sends c.guide = { legs: [{zone, from, to}], spec, recipes }.
+// Zones are classic area ids; trainer spells come from static/forever-training.json
+// (tools/forever-training/build.js, from the guide's trainer cost table).
+const FOREVER_AREAS = { 1: 'Dun Morogh', 3: 'Badlands', 4: 'Blasted Lands', 8: 'Swamp of Sorrows', 10: 'Duskwood', 11: 'Wetlands', 12: 'Elwynn Forest', 14: 'Durotar', 15: 'Dustwallow Marsh', 16: 'Azshara', 17: 'The Barrens', 28: 'Western Plaguelands', 33: 'Stranglethorn Vale', 36: 'Alterac Mountains', 38: 'Loch Modan', 40: 'Westfall', 41: 'Deadwind Pass', 44: 'Redridge Mountains', 45: 'Arathi Highlands', 46: 'Burning Steppes', 47: 'The Hinterlands', 51: 'Searing Gorge', 85: 'Tirisfal Glades', 130: 'Silverpine Forest', 139: 'Eastern Plaguelands', 141: 'Teldrassil', 148: 'Darkshore', 215: 'Mulgore', 267: 'Hillsbrad Foothills', 331: 'Ashenvale', 357: 'Feralas', 361: 'Felwood', 400: 'Thousand Needles', 405: 'Desolace', 406: 'Stonetalon Mountains', 440: 'Tanaris', 490: "Un'Goro Crater", 493: 'Moonglade', 618: 'Winterspring', 1377: 'Silithus' };
+const guideZone = id => FOREVER_AREAS[id] || `Zone ${id}`;
+function guideLeg(c, level) {
+  const legs = c?.guide?.legs || [];
+  const i = legs.findIndex(l => level >= l.from && level < l.to);
+  const idx = i >= 0 ? i : legs.findIndex(l => l.from > level);
+  return { legs, idx, cur: legs[idx] || null, next: legs[idx + 1] || null };
+}
+let foreverTrainData = null, foreverTrainLoad = null;
+function loadForeverTraining() {
+  if (foreverTrainData) return Promise.resolve(foreverTrainData);
+  return foreverTrainLoad ||= fetch(`${ASSETS}/forever-training.json`).then(r => r.json()).then(j => (foreverTrainData = j.classes || {})).catch(() => { foreverTrainLoad = null; return {}; });
+}
+// Race bits from the guide's table: 1 Human, 2 Orc, 4 Dwarf, 8 Night Elf, 16 Undead,
+// 32 Tauren, 64 Gnome, 128 Troll, 2^32 High Order Skyborne, 2^33 Windshaper Skyborne.
+const RACE_BITS = { human: 1, orc: 2, dwarf: 4, nightelf: 8, undead: 16, scourge: 16, tauren: 32, gnome: 64, troll: 128, highorderskyborne: 2 ** 32, windshaperskyborne: 2 ** 33 };
+// Next trainer visit: the batch at the next even level (classic trainers add ranks
+// every 2 levels), plus anything at the current level. Known spells are not tracked,
+// so this is "what becomes available", not "what you are missing".
+function trainingAt(cls, level, race) {
+  const list = foreverTrainData?.[String(cls || '').toUpperCase().replace(/\s/g, '')] || [];
+  const bit = RACE_BITS[String(race || '').toLowerCase().replace(/[^a-z]/g, '')];
+  const ok = s => !s.races || (bit && Math.floor(s.races / bit) % 2 === 1);
+  const nextLvl = list.map(s => s.level).filter(l => l > level).sort((a, b) => a - b)[0];
+  const now = list.filter(s => s.level === level && ok(s));
+  const soon = nextLvl ? list.filter(s => s.level === nextLvl && ok(s)) : [];
+  const cost = l => l.reduce((a, s) => a + (s.cost || 0), 0);
+  return { now, nowCost: cost(now), nextLvl, soon, soonCost: cost(soon) };
+}
+// Route timeline for one character's guide plan.
+function ForeverGuideRoute({ c, level }) {
+  const g = guideLeg(c, level);
+  if (!g.legs.length) return null;
+  const lo = g.legs[0].from, hi = g.legs[g.legs.length - 1].to, span = Math.max(1, hi - lo);
+  const pos = Math.max(0, Math.min(100, (level - lo) / span * 100));
+  return html`<div class="fg-route">
+    <div class="fg-head">Guide route${c.guide.spec ? html` · <b>${c.guide.spec} ${String(c.class || '').toLowerCase().replace(/^\w/, x => x.toUpperCase())}</b>` : ''}${g.cur ? html` · now <b>${guideZone(g.cur.zone)}</b>${g.next ? ` · ${g.cur.to - level} level${g.cur.to - level === 1 ? '' : 's'} to ${guideZone(g.next.zone)}` : ''}` : ''}</div>
+    <div class="fg-bar">${g.legs.map((l, i) => html`<div class="fg-leg ${i < g.idx ? 'done' : i === g.idx ? 'now' : ''}" style=${`flex:${Math.max(1, l.to - l.from)};`} title=${`${guideZone(l.zone)} ${l.from}-${l.to}`}><span>${guideZone(l.zone)}</span><small>${l.from}–${l.to}</small></div>`)}
+      <i class="fg-pin" style=${`left:${pos}%;`} title=${`Level ${level}`}></i></div>
+  </div>`;
+}
+
 // Hub "Next up" for a Forever character: the dungeon to run now (with how many of
 // its quests to grab first), professions ready to train, unspent talent points,
 // and where to level. Each line links to the tab that has the detail. 2026-11-30.
@@ -4746,6 +4802,12 @@ function ForeverNextUp({ c, p, onOpen }) {
   }).filter(Boolean);
   const tp = c.progress?.talentPoints;
   const sg = foreverSuggestions(lvl, c.faction || p.faction);
+  const [, setTrainLoaded] = useState(!!foreverTrainData);
+  useEffect(() => { if (!foreverTrainData) loadForeverTraining().then(() => setTrainLoaded(true)); }, []);
+  const gl = guideLeg(c, lvl);
+  const tr = trainingAt(c.class, lvl, c.race);
+  const money = Number.isFinite(c.money) ? c.money : null;
+  const trainRow = (list, cost, atLvl) => list.length ? row(list[0].icon || 'inv_misc_book_09', html`${atLvl === lvl ? 'Train now' : `Train at ${atLvl}`}: ${list.slice(0, 3).map(x => `${x.name}${x.rank ? ` r${x.rank}` : ''}`).join(', ')}${list.length > 3 ? ` +${list.length - 3}` : ''} · <b style="color:${money != null && money < cost ? 'var(--wow-red)' : '#ffd100'};">${gpMoneyFull(cost)}</b>${money != null ? html` <span style="color:var(--wow-muted);">(you have ${gpMoneyFull(money)}${money < cost ? ', short' : ''})</span>` : ''}`, null) : null;
   const row = (icon, body, tab) => html`<div style="display:flex;gap:8px;align-items:center;padding:5px 0;border-top:1px solid var(--wow-border);${tab ? 'cursor:pointer;' : ''}" onClick=${tab && onOpen ? () => onOpen(tab) : null}>
     <img src=${`https://render.worldofwarcraft.com/us/icons/56/${icon}.jpg`} alt="" style="width:24px;height:24px;border-radius:3px;border:1px solid #000;box-shadow:0 0 0 1px rgba(255,209,0,.3);" />
     <div style="flex:1;min-width:0;font-size:12px;color:var(--wow-text);">${body}</div>${tab ? html`<span style="color:var(--wow-muted);">›</span>` : ''}</div>`;
@@ -4754,7 +4816,10 @@ function ForeverNextUp({ c, p, onOpen }) {
     ${tp > 0 && row('ability_marksmanship', html`<b style="color:#ffd100;">${tp} talent point${tp > 1 ? 's' : ''}</b> to spend`, null)}
     ${best && row('achievement_dungeon_classicdungeonmaster', html`Run <b>${best.d.name}</b> <span style="color:var(--wow-muted);">(${best.d.min}–${best.d.max}, ${best.d.zone || ''})</span>${best.todo ? html` · <span style="color:#4aa3ff;">${best.todo} quest${best.todo > 1 ? 's' : ''} to pick up first</span>` : done ? ' · quests done' : ''}`, 'pve')}
     ${train.map(t => row(FSK_ICON[t.k.name] || 'inv_misc_questionmark', html`<b>${t.k.name}</b> <span style="color:${t.hot ? '#ff6b4a' : '#ffd100'};">${t.msg}</span>`, 'professions'))}
-    ${row('inv_misc_map_01', html`Level in ${sg.zones.map(z => z.isNew ? `${z.name} (new)` : z.name).join(' / ') || '?'}`, null)}
+    ${trainRow(tr.now, tr.nowCost, lvl)}
+    ${trainRow(tr.soon, tr.soonCost, tr.nextLvl)}
+    ${gl.cur ? row('inv_misc_map_01', html`Guide: <b>${guideZone(gl.cur.zone)}</b> (${gl.cur.from}–${gl.cur.to})${gl.next ? html` <span style="color:var(--wow-muted);">▸ next ${guideZone(gl.next.zone)} at ${gl.next.from}</span>` : ''}`, null)
+      : row('inv_misc_map_01', html`Level in ${sg.zones.map(z => z.isNew ? `${z.name} (new)` : z.name).join(' / ') || '?'}`, null)}
   </div>`;
 }
 
@@ -4878,30 +4943,7 @@ function WowLeveling({ chars, roster = [], onOpen }) {
               ${isOpen && html`
                 <div style="margin:8px 0 2px 72px;font-size:11px;color:var(--wow-muted);line-height:1.6;" onClick=${e => e.stopPropagation()}>
                   ${!atCap && p.xpMax ? html`<div>XP ${p.xp.toLocaleString()} / ${p.xpMax.toLocaleString()} (${pct}%)${p.rested ? ` · rested ${p.rested.toLocaleString()}` : ''}</div>` : html`<div>Max level</div>`}
-                  ${(() => {
-                    // XP rate from this session (addon xpSession); only shown once
-                    // there are 5+ minutes of data so one quest turn-in can't fake it.
-                    // From the addon's xpLog: XP between consecutive samples taken
-                    // less than 20 minutes apart (gaps longer than that are time
-                    // offline, not play), over the most recent 3 hours of samples.
-                    if (atCap) return '';
-                    const log = (c.xpLog || []).filter(e => e && e.t);
-                    let gained = 0, secs = 0;
-                    const cutoff = (log.length ? log[log.length - 1].t : 0) - 3 * 3600;
-                    for (let i = 1; i < log.length; i++) {
-                      const a = log[i - 1], b = log[i];
-                      if (b.t < cutoff) continue;
-                      const dt = b.t - a.t;
-                      if (dt <= 0 || dt > 1200) continue;
-                      const dx = b.level === a.level ? b.xp - a.xp
-                        : b.level === a.level + 1 ? (a.xpMax - a.xp) + b.xp : 0;
-                      if (dx > 0) { gained += dx; secs += dt; }
-                    }
-                    if (gained <= 0 || secs < 300) return '';
-                    const perHr = gained / secs * 3600;
-                    const toNext = Math.max(0, (p.xpMax || 0) - (p.xp || 0));
-                    return html`<div>${Math.round(perHr).toLocaleString()} XP/hour recently · next level in ~${mins(toNext / perHr * 3600)}</div>`;
-                  })()}
+                  ${c.flavor === 'forever' && c.guide?.legs?.length > 0 && html`<${ForeverGuideRoute} c=${c} level=${p.level || c.level} />`}
                   ${(() => {
                     const lv = (c.levels || []).filter(l => l.t).slice(-6);
                     if (lv.length < 2) return '';
@@ -5409,8 +5451,13 @@ function WowGroup({ addon, addonErr, onReload, game = 'retail', roster = [], cha
   const players = [...new Set(chars.map(c => c.player_name))];
 
   // ── Who's on ──
-  const presence = synced.slice().sort((a, b) => (playing.has(b.player_name) - playing.has(a.player_name)) || (b.updated_at || 0) - (a.updated_at || 0)).map(c => {
-    const live = playing.has(c.player_name);
+  // Presence is per player, not per character: mark only that player's most recently
+  // captured character as playing (the addon saves on logout/reload). 2026-12-01.
+  const lastChar = {};
+  for (const c of synced) if (!lastChar[c.player_name] || (c.captured_at || 0) > (lastChar[c.player_name].captured_at || 0)) lastChar[c.player_name] = c;
+  const isLive = c => playing.has(c.player_name) && lastChar[c.player_name] === c;
+  const presence = synced.slice().sort((a, b) => (isLive(b) - isLive(a)) || (b.updated_at || 0) - (a.updated_at || 0)).map(c => {
+    const live = isLive(c);
     const z = c.zone?.zone ? `${c.zone.zone}${c.zone.subzone && c.zone.subzone !== c.zone.zone ? ` · ${c.zone.subzone}` : ''}` : null;
     // Circle = the player's GamezNET (Steam) avatar in a class-colour ring (the
     // character portrait when they have none, class icon as the last resort).
@@ -5472,7 +5519,8 @@ function WowGroup({ addon, addonErr, onReload, game = 'retail', roster = [], cha
     <div class="card-body gp-race">${synced.slice().sort((a, b) => (b.level || 0) - (a.level || 0) || ((b.progress?.xp || 0) / (b.progress?.xpMax || 1)) - ((a.progress?.xp || 0) / (a.progress?.xpMax || 1))).map(c => {
       const p = c.progress || {}, pct = p.xpMax ? Math.min(100, p.xp / p.xpMax * 100) : 0, rest = p.xpMax && p.rested ? Math.min(100, (p.xp + p.rested) / p.xpMax * 100) : pct;
       const rate = gpXpRate(c), eta = rate && p.xpMax ? (p.xpMax - p.xp) / rate * 60 : null;
-      return html`<div class="gp-rr"><div class="gp-nm" style="color:${gpColor(c)};">${nameLink(c)}<small>${c.player_name} · ${c.class || ''}</small></div>
+      const gz = guideLeg(c, c.level || 0);
+      return html`<div class="gp-rr"><div class="gp-nm" style="color:${gpColor(c)};">${nameLink(c)}<small>${gz.cur ? `${guideZone(gz.cur.zone)}${gz.next ? ` · ${gz.cur.to - (c.level || 0)} to ${guideZone(gz.next.zone)}` : ''}` : `${c.player_name} · ${c.class || ''}`}</small></div>
         <div class="gp-bar"><i class="rest" style="width:${rest}%"></i><i style="width:${pct}%"></i><span>${c.level ?? '?'} · ${Math.round(pct)}%</span></div>
         <div class="gp-rate">${rate ? html`<b>${Math.round(rate).toLocaleString()}</b> XP/h · ding in ${eta < 60 ? `${Math.round(eta)}m` : `${(eta / 60).toFixed(1)}h`}` : p.rested && rest >= 99 ? 'fully rested' : `synced ${gpAgo(c.updated_at)}`}</div></div>`;
     })}</div></div>` : null;
