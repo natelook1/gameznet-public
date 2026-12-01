@@ -1029,11 +1029,14 @@ function injectWowAssets() {
     /* Group page (2026-12-01). */
     .wow-wrap .gp { padding: 12px; }
     .wow-wrap .gp-presence { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 8px; margin-bottom: 12px; }
-    .wow-wrap .gp-pc { display: flex; gap: 10px; align-items: center; background: var(--wow-surface); border: 1px solid var(--wow-border); border-radius: 6px; padding: 9px 12px; }
+    .wow-wrap .gp-pc { position: relative; overflow: hidden; display: flex; gap: 10px; align-items: center; min-height: 66px; border: 1px solid var(--wow-border); border-radius: 6px; padding: 9px 12px;
+      background: radial-gradient(ellipse 60% 120% at 88% 40%, color-mix(in srgb, var(--cc) 28%, transparent), transparent 70%), var(--wow-surface); }
+    .wow-wrap .gp-pc > * { position: relative; z-index: 1; }
+    .wow-wrap .gp-pc > .gp-art { position: absolute; inset: 0; z-index: 0; background: var(--body) no-repeat; background-size: 900px auto; background-position: right -418px top var(--art-top, -219px);
+      -webkit-mask-image: linear-gradient(90deg, transparent 55%, #000 85%); mask-image: linear-gradient(90deg, transparent 55%, #000 85%); opacity: .95; }
     .wow-wrap .gp-av { position: relative; width: 42px; height: 42px; border-radius: 50%; border: 2px solid; background: rgba(0,0,0,.4); flex-shrink: 0; }
     .wow-wrap .gp-av > img:first-child { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
-    .wow-wrap .gp-av .gp-badge { position: absolute; right: -4px; top: -4px; width: 18px; height: 18px; border-radius: 4px; border: 1px solid #000; box-shadow: 0 0 0 1px var(--wow-border2); }
-    .wow-wrap .gp-av i { position: absolute; right: -2px; bottom: -2px; width: 11px; height: 11px; border-radius: 50%; background: #3a4457; border: 2px solid var(--wow-surface); }
+        .wow-wrap .gp-av i { position: absolute; right: -2px; bottom: -2px; width: 11px; height: 11px; border-radius: 50%; background: #3a4457; border: 2px solid var(--wow-surface); }
     .wow-wrap .gp-av i.live { background: var(--wow-green); box-shadow: 0 0 6px var(--wow-green); }
     .wow-wrap .gp-who { font-family: var(--wow-display); font-weight: 700; font-size: 14px; }
     .wow-wrap .gp-meta, .wow-wrap .gp-sub { font-family: var(--wow-mono); font-size: 10px; color: var(--wow-muted); }
@@ -5312,7 +5315,7 @@ function gpXpRate(c) {
   return gained > 0 && secs >= 300 ? gained / secs * 3600 : null;
 }
 
-function WowGroup({ addon, addonErr, onReload, game = 'retail', roster = [] }) {
+function WowGroup({ addon, addonErr, onReload, game = 'retail', roster = [], charCacheRef }) {
   const empty = wowAddonEmptyState(addon, addonErr);
   const [online, setOnline] = useState([]);
   const [done, setDone] = useState({});
@@ -5347,16 +5350,23 @@ function WowGroup({ addon, addonErr, onReload, game = 'retail', roster = [] }) {
   const presence = synced.slice().sort((a, b) => (playing.has(b.player_name) - playing.has(a.player_name)) || (b.updated_at || 0) - (a.updated_at || 0)).map(c => {
     const live = playing.has(c.player_name);
     const z = c.zone?.zone ? `${c.zone.zone}${c.zone.subzone && c.zone.subzone !== c.zone.zone ? ` · ${c.zone.subzone}` : ''}` : null;
-    // Character portrait (Blizzard) in a class-colour ring, class icon when there is
-    // none, plus the player's GamezNET (Steam) avatar as a corner badge. 2026-12-01.
+    // Circle = the player's GamezNET (Steam) avatar in a class-colour ring (the
+    // character portrait when they have none, class icon as the last resort).
+    // Card background = the character's own Blizzard render (main-raw, transparent
+    // full body), cropped to head and shoulders over a class-colour glow. 2026-12-01.
     const rc = roster.find(x => (x.flavor || 'retail') === game && (x.display_name || x.name || '').toLowerCase() === (c.name || '').toLowerCase());
     const pl = online.find(x => x.name === c.player_name);
     const cls = String(c.class || '').toLowerCase().replace(/\s/g, '');
-    const pic = rc?.thumbnail || `https://render.worldofwarcraft.com/us/icons/56/classicon_${cls || 'warrior'}.jpg`;
-    return html`<div class="gp-pc">
-      <div class="gp-av" style="border-color:${gpColor(c)};box-shadow:0 0 8px ${gpColor(c)}55;">
-        <img src=${pic} alt="" onError=${e => { e.target.src = `https://render.worldofwarcraft.com/us/icons/56/classicon_${cls || 'warrior'}.jpg`; }} />
-        ${pl?.steam_avatar && html`<img class="gp-badge" src=${pl.steam_avatar} alt="" title=${c.player_name} onError=${e => { e.target.style.display = 'none'; }} />`}
+    const classIcon = `https://render.worldofwarcraft.com/us/icons/56/classicon_${cls || 'warrior'}.jpg`;
+    const pic = pl?.steam_avatar || rc?.thumbnail || classIcon;
+    const body = rc?.thumbnail && /-avatar\.jpg$/.test(rc.thumbnail) ? rc.thumbnail.replace(/-avatar\.jpg$/, '-main-raw.png') : null;
+    // Renders share a ground line, so short races need a lower crop to frame the head.
+    const race = rc && charCacheRef?.current?.[`${rc.region}-${rc.realm}-${rc.name}`]?._bnet?.profile?.race?.name || '';
+    const artTop = /gnome|goblin|vulpera/i.test(race) ? -325 : /dwarf|earthen|pandaren/i.test(race) ? -280 : -219;
+    return html`<div class="gp-pc" style=${`--cc:${gpColor(c)};--art-top:${artTop}px;${body ? `--body:url('${body}');` : ''}`}>
+      ${body && html`<div class="gp-art" aria-hidden="true"></div>`}
+      <div class="gp-av" style="border-color:${gpColor(c)};box-shadow:0 0 10px ${gpColor(c)}66;">
+        <img src=${pic} alt="" title=${c.player_name} onError=${e => { if (e.target.src !== classIcon) e.target.src = rc?.thumbnail && e.target.src !== rc.thumbnail ? rc.thumbnail : classIcon; }} />
         <i class=${live ? 'live' : ''}></i>
       </div>
       <div style="min-width:0;">
@@ -6359,7 +6369,7 @@ export function WowTab({ me }) {
       </div>`}
       ${inChars && html`<${WowCharBar} characters=${characters} activeChar=${activeChar} subTab=${subTab} onSelect=${(idx) => { setActiveChar(idx); if (idx === -1) { if (!['world', 'pve', 'pvp', 'professions'].includes(subTab)) setSubTab('overview'); } else if (subTab === 'overview') setSubTab('world'); }} charCacheRef=${charCacheRef} dataTick=${dataTick} />`}
       ${loading ? html`<div style="padding: 20px; color: var(--wow-muted);">Loading roster...</div>` : html`
-        ${subTab === 'hub'     && html`<${WowHub} addon=${addon} addonErr=${addonErr} onReload=${loadAddon} charCacheRef=${charCacheRef} onOpen=${(tab) => setSubTab(tab)} roster=${characters} />`}
+        ${subTab === 'hub'     && html`<${WowHub} addon=${addon} addonErr=${addonErr} onReload=${loadAddon} charCacheRef=${charCacheRef} onOpen=${(tab) => setSubTab(tab)} roster=${characters} charCacheRef=${charCacheRef} />`}
         ${subTab === 'overview' && html`<${WowOverview} characters=${characters} charCacheRef=${charCacheRef} affixCacheRef=${affixCacheRef} onSelectChar=${setActiveChar} onSubTab=${setSubTab} dataTick=${dataTick} addon=${addon} isForever=${isForever} />`}
         ${subTab === 'world' && activeChar === -1 && html`<${WowRosterView} kind="world" characters=${characters} charCacheRef=${charCacheRef} addon=${addon} onPick=${setActiveChar} dataTick=${dataTick} />`}
         ${subTab === 'world' && activeChar !== -1 && html`<${WowWorld}    characters=${characters} activeChar=${activeChar} charCacheRef=${charCacheRef} bnetTokenRef=${bnetTokenRef} collectionsRef=${collectionsRef} decorCatalogRef=${decorCatalogRef} petCatalogRef=${petCatalogRef} mountSpellIdsRef=${mountSpellIdsRef} dataTick=${dataTick} addon=${addon} />`}
