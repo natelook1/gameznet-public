@@ -86,6 +86,8 @@ const DOLL_NAMES = {
   FINGER_1:'Ring 1', FINGER_2:'Ring 2', TRINKET_1:'Trinket 1',
   TRINKET_2:'Trinket 2', MAIN_HAND:'Weapon', OFF_HAND:'Off Hand',
 };
+// Shoulders, Bracers, Gloves, Legs, Boots are plural: "Boots have no enchant".
+const dollHas = slot => /s$/.test(DOLL_NAMES[slot] || '') ? 'have' : 'has';
 
 // One gear slot. The <a data-wowhead> is what gives us a real item icon and the
 // hover tooltip - Wowhead's power.js rewrites it, so no extra API calls per item.
@@ -134,10 +136,10 @@ function DollSlot({ slot, item, side }) {
       </span>
       <span class="doll-nums">
         <i class="doll-warn ${missingEnchant ? 'on' : ''}"
-           title=${missingEnchant ? `${DOLL_NAMES[slot]} has no enchant` : ''}
+           title=${missingEnchant ? `${DOLL_NAMES[slot]} ${dollHas(slot)} no enchant` : ''}
            aria-label=${missingEnchant ? 'missing enchant' : ''}>${missingEnchant ? '✨' : ''}</i>
         <i class="doll-warn ${emptySockets > 0 ? 'on' : ''}"
-           title=${emptySockets > 0 ? `${DOLL_NAMES[slot]} has ${emptySockets} empty socket${emptySockets === 1 ? '' : 's'}` : ''}
+           title=${emptySockets > 0 ? `${DOLL_NAMES[slot]} ${dollHas(slot)} ${emptySockets} empty socket${emptySockets === 1 ? '' : 's'}` : ''}
            aria-label=${emptySockets > 0 ? `${emptySockets} empty sockets` : ''}>${emptySockets > 0 ? '💎' : ''}</i>
         <i class="doll-dur ${dur != null && dur <= 60 ? 'on' : ''}"
            style=${dur != null && dur <= 60 ? `color:${durColor(dur)};` : ''}
@@ -4703,6 +4705,84 @@ function ForeverNextUp({ c, p, onOpen }) {
   </div>`;
 }
 
+// Roster views (no character picked) for Collections, PVE and PVP: the same
+// compact strip -> expanded (hover on PC, tap on touch) -> detail (click "Open")
+// pattern as the Forever professions roster. Built from the Blizzard profiles
+// already preloaded into charCacheRef plus the addon data. 2026-11-30.
+const PVP_RANKS = {
+  A: ['', 'Private', 'Corporal', 'Sergeant', 'Master Sergeant', 'Sergeant Major', 'Knight', 'Knight-Lieutenant', 'Knight-Captain', 'Knight-Champion', 'Lieutenant Commander', 'Commander', 'Marshal', 'Field Marshal', 'Grand Marshal'],
+  H: ['', 'Scout', 'Grunt', 'Sergeant', 'Senior Sergeant', 'First Sergeant', 'Stone Guard', 'Blood Guard', 'Legionnaire', 'Centurion', 'Champion', 'Lieutenant General', 'General', 'Warlord', 'High Warlord'],
+};
+const rosterIcon = n => `https://render.worldofwarcraft.com/us/icons/56/${n}.jpg`;
+function WowRosterView({ kind, characters, charCacheRef, addon, onPick }) {
+  const [open, setOpen] = useState(null);
+  if (!characters.length) return html`<div class="empty" style="padding:20px;">No characters yet.</div>`;
+  const addonOf = ch => (addon?.characters || []).find(a => (a.flavor || 'retail') === (ch.flavor || 'retail') && (a.name || '').toLowerCase() === (ch.display_name || ch.name || '').toLowerCase());
+  const stat = (icon, value, label, cls = '') => html`<div class="fsk-chip ${cls}" style="width:auto;min-width:44px;" title=${label}>
+    <img src=${rosterIcon(icon)} alt="" loading="lazy" /><span>${value}</span></div>`;
+  const list = (items, empty) => items.length ? html`<div style="display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--wow-text);">${items.slice(0, 60).map(n => html`<span>${n}</span>`)}${items.length > 60 ? html`<span style="color:var(--wow-muted);">and ${items.length - 60} more</span>` : ''}</div>` : html`<div class="empty">${empty}</div>`;
+  const rows = characters.map((ch, idx) => {
+    const cc = charCacheRef.current[`${ch.region}-${ch.realm}-${ch.name}`] || {};
+    const bnet = cc._bnet || {};
+    const ac = addonOf(ch);
+    const forever = ch.flavor === 'forever';
+    const lvl = bnet.profile?.level || ac?.level || '?';
+    const faction = bnet.profile?.faction?.type || ac?.faction || '';
+    const side = /^h/i.test(faction) ? 'H' : /^a/i.test(faction) ? 'A' : null;
+    let chips = [], body = null;
+    if (kind === 'world') {
+      const mounts = (bnet.mounts?.mounts || []).map(m => m.mount?.name).filter(Boolean).sort();
+      const pets = forever ? (ac?.pets?.companions || []).map(p => p.name) : (bnet.pets?.pets || []).map(p => p.species?.name).filter(Boolean).sort();
+      const hunter = forever ? [...(ac?.pets?.active ? [ac.pets.active] : []), ...(ac?.pets?.stable || [])] : [];
+      chips = [stat('ability_mount_ridinghorse', mounts.length, 'Mounts'), stat('inv_box_petcarrier_01', pets.length, 'Pets'),
+        ...(hunter.length ? [stat('ability_hunter_beastcall', hunter.length, 'Hunter pets')] : []),
+        stat('achievement_level_10', (bnet.achievements?.total_points || 0).toLocaleString(), 'Achievement points')];
+      body = html`<div class="fsk-sec">Mounts</div>${list(mounts, 'No mounts yet.')}
+        <div class="fsk-sec">Pets</div>${list(pets, forever ? 'No pet data yet (needs addon 1.8.8+).' : 'No pets yet.')}
+        ${hunter.length > 0 && html`<div class="fsk-sec">Hunter pets</div>${list(hunter.map(p => `${p.name}${p.family ? ` (${p.family}${p.level ? `, ${p.level}` : ''})` : ''}`), '')}`}`;
+    } else if (kind === 'pve') {
+      if (forever) {
+        const lock = ac?.lockouts || [];
+        chips = [stat('achievement_dungeon_classicdungeonmaster', lvl, 'Level'), stat('inv_misc_key_03', lock.length, 'Raid lockouts')];
+        body = ac ? html`<${ForeverNextUp} c=${ac} p=${ac.progress || { level: ac.level }} onOpen=${() => onPick(idx)} />` : html`<div class="empty">No addon data for this character yet.</div>`;
+      } else {
+        const score = Math.round(cc.mythic_plus_scores_by_season?.[0]?.scores?.all || 0);
+        const ilvl = bnet.profile?.equipped_item_level || cc.gear?.item_level_equipped || 0;
+        const prog = Object.entries(cc.raid_progression || {});
+        const last = prog.length ? prog[prog.length - 1] : null;
+        const raid = last ? (last[1].mythic_bosses_killed ? `${last[1].mythic_bosses_killed}/${last[1].total_bosses}M` : last[1].heroic_bosses_killed ? `${last[1].heroic_bosses_killed}/${last[1].total_bosses}H` : `${last[1].normal_bosses_killed || 0}/${last[1].total_bosses}N`) : '—';
+        chips = [stat('inv_chest_chain_15', ilvl || '—', 'Item level'), stat('achievement_challengemode_gold', score || '—', 'Mythic+ score'), stat('achievement_boss_ragnaros', raid, 'Current raid')];
+        const best = (cc.mythic_plus_best_runs || []).slice().sort((a, b) => b.mythic_level - a.mythic_level).slice(0, 8);
+        body = html`<div class="fsk-sec">Best keys this season</div>${best.length ? best.map(r => html`<div class="fpr-li"><span class="who" style="flex:1;">${r.dungeon}</span><span class="where">+${r.mythic_level}${r.num_keystone_upgrades ? ' ' + '★'.repeat(r.num_keystone_upgrades) : ''}</span></div>`) : html`<div class="empty">No Mythic+ runs this season.</div>`}`;
+      }
+    } else {
+      const ps = bnet.pvpSum || {};
+      if (forever) {
+        const rk = ps.pvp_rank || 0, hk = ps.honorable_kills || 0;
+        chips = [stat('inv_bannerpvp_01', rk ? `R${rk}` : '—', 'Honor rank'), stat('ability_dualwield', hk.toLocaleString(), 'Honorable kills')];
+        body = html`<div style="font-size:12px;color:var(--wow-text);padding:6px 0;">${rk ? html`Rank ${rk}: <b style="color:#ffd100;">${(PVP_RANKS[side || 'A'] || [])[rk] || ''}</b>` : 'No honor rank yet.'} · ${hk.toLocaleString()} honorable kills</div>`;
+      } else {
+        const r = b => b?.rating ?? '—';
+        chips = [stat('achievement_arena_2v2_7', r(bnet.b2v2), '2v2 rating'), stat('achievement_arena_3v3_7', r(bnet.b3v3), '3v3 rating'), stat('achievement_bg_killxenemies_generalsroom', r(bnet.bRbg), 'Rated BG'), stat('ability_pvp_gladiatormedallion', ps.honor_level ?? '—', 'Honor level')];
+        const brs = [['2v2', bnet.b2v2], ['3v3', bnet.b3v3], ['Rated BG', bnet.bRbg]].filter(([, b]) => b);
+        body = brs.length ? brs.map(([n, b]) => html`<div class="fpr-li"><span class="who" style="flex:1;">${n}</span><span class="where">${b.rating ?? 0} rating · ${b.season_match_statistics?.won ?? 0}-${b.season_match_statistics?.lost ?? 0} this season</span></div>`) : html`<div class="empty">No rated PvP this season.</div>`;
+      }
+    }
+    const key = `${ch.region}-${ch.realm}-${ch.name}`;
+    return html`<div class="wow-card fsk-char ${open === key ? 'open' : ''}" key=${key}>
+      <div class="fsk-strip" onClick=${() => setOpen(open === key ? null : key)}>
+        <img src=${charAvatar(ch, charCacheRef)} alt="" style="width:36px;height:36px;border-radius:50%;border:1px solid #000;box-shadow:0 0 0 1px rgba(255,209,0,.35);" />
+        <div class="nm" style="color:${classColor(ch.class || bnet.profile?.character_class?.name)};">${ch.display_name || ch.name}<small>level ${lvl} ${ch.class || ''}${forever ? ' · Forever' : ''}</small></div>
+        <div class="fsk-chips">${chips}</div>
+        <button class="btn btn-ghost" style="font-size:10px;padding:4px 10px;" onClick=${e => { e.stopPropagation(); onPick(idx); }}>Open</button>
+        <div class="fsk-more">⌄</div>
+      </div>
+      <div class="fsk-exp"><div class="card-body" style="padding-top:0;">${body}</div></div>
+    </div>`;
+  });
+  return html`<div class="wow-layout"><div class="col-main">${rows}</div></div>`;
+}
+
 function WowLeveling({ chars, roster = [], onOpen }) {
   // Portraits: the roster rows carry the Blizzard render avatar (Forever has
   // its own on render.worldofwarcraft.com/forever-us).
@@ -6140,17 +6220,20 @@ export function WowTab({ me }) {
           </div>
         `)}
       </div>
-      <${WowCharBar} characters=${characters} activeChar=${activeChar} subTab=${subTab} onSelect=${(idx) => { setActiveChar(idx); if (idx === -1) setSubTab('overview'); else if (subTab === 'overview') setSubTab('world'); }} charCacheRef=${charCacheRef} dataTick=${dataTick} />
+      <${WowCharBar} characters=${characters} activeChar=${activeChar} subTab=${subTab} onSelect=${(idx) => { setActiveChar(idx); if (idx === -1) { if (!['world', 'pve', 'pvp', 'professions'].includes(subTab)) setSubTab('overview'); } else if (subTab === 'overview') setSubTab('world'); }} charCacheRef=${charCacheRef} dataTick=${dataTick} />
       ${loading ? html`<div style="padding: 20px; color: var(--wow-muted);">Loading roster...</div>` : html`
         ${subTab === 'hub'     && html`<${WowHub} addon=${addon} addonErr=${addonErr} onReload=${loadAddon} charCacheRef=${charCacheRef} onOpen=${(tab) => setSubTab(tab)} roster=${characters} />`}
         ${subTab === 'overview' && html`<${WowOverview} characters=${characters} charCacheRef=${charCacheRef} affixCacheRef=${affixCacheRef} onSelectChar=${setActiveChar} onSubTab=${setSubTab} dataTick=${dataTick} addon=${addon} isForever=${isForever} />`}
-        ${subTab === 'world'    && html`<${WowWorld}    characters=${characters} activeChar=${activeChar} charCacheRef=${charCacheRef} bnetTokenRef=${bnetTokenRef} collectionsRef=${collectionsRef} decorCatalogRef=${decorCatalogRef} petCatalogRef=${petCatalogRef} mountSpellIdsRef=${mountSpellIdsRef} dataTick=${dataTick} addon=${addon} />`}
+        ${subTab === 'world' && activeChar === -1 && html`<${WowRosterView} kind="world" characters=${characters} charCacheRef=${charCacheRef} addon=${addon} onPick=${setActiveChar} dataTick=${dataTick} />`}
+        ${subTab === 'world' && activeChar !== -1 && html`<${WowWorld}    characters=${characters} activeChar=${activeChar} charCacheRef=${charCacheRef} bnetTokenRef=${bnetTokenRef} collectionsRef=${collectionsRef} decorCatalogRef=${decorCatalogRef} petCatalogRef=${petCatalogRef} mountSpellIdsRef=${mountSpellIdsRef} dataTick=${dataTick} addon=${addon} />`}
         ${subTab === 'professions' && (isForever
           ? html`<${WowForeverSkills} characters=${characters} activeChar=${activeChar} addon=${addon} />`
           : html`<${WowProfessions} characters=${characters} activeChar=${activeChar} charCacheRef=${charCacheRef} dataTick=${dataTick} addon=${addon} />`)}
         ${subTab === 'ah'          && html`<${WowAH} tokenPrice=${tokenPrice} tokenTrend=${tokenTrend} />`}
-        ${subTab === 'pve'      && html`<${WowPVE}      character=${characters[activeChar]} charCacheRef=${charCacheRef} dataTick=${dataTick} addon=${addon} />`}
-        ${subTab === 'pvp'      && html`<${WowPVP}      character=${characters[activeChar]} charCacheRef=${charCacheRef} dataTick=${dataTick} />`}
+        ${subTab === 'pve' && activeChar === -1 && html`<${WowRosterView} kind="pve" characters=${characters} charCacheRef=${charCacheRef} addon=${addon} onPick=${setActiveChar} dataTick=${dataTick} />`}
+        ${subTab === 'pvp' && activeChar === -1 && html`<${WowRosterView} kind="pvp" characters=${characters} charCacheRef=${charCacheRef} addon=${addon} onPick=${setActiveChar} dataTick=${dataTick} />`}
+        ${subTab === 'pve' && activeChar !== -1 && html`<${WowPVE}      character=${characters[activeChar]} charCacheRef=${charCacheRef} dataTick=${dataTick} addon=${addon} />`}
+        ${subTab === 'pvp' && activeChar !== -1 && html`<${WowPVP}      character=${characters[activeChar]} charCacheRef=${charCacheRef} dataTick=${dataTick} />`}
         ${subTab === 'group'   && html`<${WowGroup} addon=${addon} addonErr=${addonErr} onReload=${loadAddon} />`}
         ${subTab === 'keys'    && html`<${WowKeys}  addon=${addon} addonErr=${addonErr} onReload=${loadAddon} />`}
         ${subTab === 'pulls'   && html`<${WowPulls} />`}
