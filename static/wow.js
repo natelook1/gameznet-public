@@ -6400,7 +6400,9 @@ export function WowTab({ me }) {
     ...tabs.filter(t => !CHAR_SUBS.includes(t.id) && t.id !== 'hub' && t.id !== 'group').map(t => t.id === 'addon' ? { ...t, label: 'Addons', short: 'Addons' } : t),
   ];
 
-  // Host tabs render an empty slot; the host fills it. This fires after the
+  // Host tabs render an empty slot; the host fills it. The slot's ref also
+  // calls onHostTab on mount (page opened straight onto the tab, 2026-12-01).
+  // This fires after the
   // slot is in the DOM and again on every tab change, so switching away and
   // back re-populates it.
   useEffect(() => {
@@ -6495,7 +6497,7 @@ export function WowTab({ me }) {
         ${subTab === 'keys'    && html`<${WowKeys}  addon=${addon} addonErr=${addonErr} onReload=${loadAddon} />`}
         ${subTab === 'pulls'   && html`<${WowPulls} />`}
         ${subTab === 'account' && html`<${WowAccount} me=${me} characters=${characters} onRefresh=${loadCharacters} privacy=${privacy} onPrivacyChange=${setPrivacy} game=${game} />`}
-        ${(HOST.extraTabs || []).some(t => t.id === subTab) && html`<div id="wow-host-panel"></div>`}
+        ${(HOST.extraTabs || []).some(t => t.id === subTab) && html`<div id="wow-host-panel" ref=${el => { if (el && HOST.onHostTab) HOST.onHostTab(subTab); }}></div>`}
       `}
     </div>
   `;

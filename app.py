@@ -289,7 +289,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.18.14"
+VERSION = "1.18.15"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -1540,7 +1540,11 @@ def _addons_call(fn):
 def api_wow_addons_icon():
     """An addon's own ## IconTexture (.blp/.tga) converted to PNG."""
     inst = _addons_inst(request.args)
-    data = wow_addon_manager.icon_png(inst, request.args.get("folder") or "") if inst else None
+    try:
+        size = max(16, min(256, int(request.args.get("size") or 64)))
+    except ValueError:
+        size = 64
+    data = wow_addon_manager.icon_png(inst, request.args.get("folder") or "", size) if inst else None
     if not data:
         return "", 404
     from flask import Response
@@ -1555,12 +1559,45 @@ def api_wow_addons_search():
     return _addons_call(lambda: {"results": wow_addon_sources.search(inst, request.args.get("q", ""))})
 
 
+def _backend_json(method, path, body=None, timeout=6):
+    """Small JSON call to the GamezNET backend with this player's token; None on failure."""
+    import urllib.request as _ur
+    try:
+        data = json.dumps(body).encode() if body is not None else None
+        req = _ur.Request(f"{_backend_url()}{path}", data=data, method=method, headers={
+            "User-Agent": "GamezNET", "Content-Type": "application/json", "X-Token": _player_token() or ""})
+        with _ur.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read())
+    except Exception as e:
+        log.debug("[ADDONS] backend %s %s: %s", method, path, e)
+        return None
+
+
 @app.route("/api/wow/addons/updates", methods=["GET"])
 def api_wow_addons_updates():
     inst = _addons_inst(request.args)
     if not inst:
         return jsonify({"error": "unknown WoW install"}), 404
-    return _addons_call(lambda: wow_addon_sources.status(inst))
+    game = inst["flavor"]
+    # Admin picks with a GitHub repo extend the GitHub source map.
+    picks = (_backend_json("GET", "/api/wow/addon-picks") or {}).get("picks") or []
+    repos = {p["folder"].lower(): p["repo"] for p in picks if p.get("source") == "github" and p.get("game") == game and p.get("repo")}
+    # Group-wide newest versions: report ours, then read everyone's.
+    mine = [{"folder": a["folder"], "version": a["version"], "title": a["title"]}
+            for a in wow_addon_manager.list_addons(inst) if not a["parent"] and not a["locked"] and a["version"]]
+    _backend_json("POST", "/api/wow/addon-versions", {"game": game, "addons": mine})
+    shared = (_backend_json("GET", f"/api/wow/addon-versions?game={game}") or {}).get("versions") or {}
+    return _addons_call(lambda: wow_addon_sources.status(inst, repos, shared))
+
+
+@app.route("/api/wow/addons/install-github", methods=["POST"])
+def api_wow_addons_install_github():
+    data = request.get_json(silent=True) or {}
+    inst = _addons_inst(data)
+    if not inst:
+        return jsonify({"error": "unknown WoW install"}), 404
+    log.info("[ADDONS] install github %s into %s", data.get("repo"), inst["flavor"])
+    return _addons_call(lambda: wow_addon_sources.install_github(inst, data.get("repo") or "", data.get("main")))
 
 
 @app.route("/api/wow/addons/install", methods=["POST"])
