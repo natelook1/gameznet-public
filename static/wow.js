@@ -5438,7 +5438,7 @@ function WowGroup({ addon, addonErr, onReload, game = 'retail' }) {
   const week = deaths.filter(d => d.t > Date.now() / 1000 - 7 * 86400).length;
   const deathCard = html`<div class="wow-card"><div class="card-header"><div class="card-title"><div class="dot" style="background:var(--wow-red);"></div> Deaths</div><span class="gp-sub">last 7 days · ${week}</span></div>
     <div class="card-body">${deaths.length ? deaths.slice(0, 8).map(d => html`<div class="gp-fi"><time>${new Date(d.t * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</time>
-      <div><b style="color:${gpColor(d.c)};">${d.c.name}</b> <span style="color:var(--wow-red);">✕</span> ${d.killer ? `${d.killer}${d.ability ? ` (${d.ability})` : ''}` : 'unknown cause'}, ${d.zone || '?'}${d.level ? `, lvl ${d.level}` : ''}${d.hardcore ? html` <b style="color:var(--wow-red);">HARDCORE</b>` : ''}</div></div>`)
+      <div><b style="color:${gpColor(d.c)};">${d.c.name}</b> <span style="color:var(--wow-red);">✕</span> ${d.killer ? `${d.killer}${d.killerLevel ? ` (lvl ${d.killerLevel})` : ''}${d.attackers ? ` + ${d.attackers.split(', ').length - 1} more` : ''}` : 'unknown cause'}, ${d.zone || '?'}${d.level ? `, lvl ${d.level}` : ''}${d.hardcore ? html` <b style="color:var(--wow-red);">HARDCORE</b>` : ''}</div></div>`)
       : html`<div class="empty">No deaths recorded. Nice.</div>`}</div></div>`;
   const goldCard = html`<div class="wow-card"><div class="card-header"><div class="card-title"><div class="dot dot-gold"></div> Group gold</div><span class="group-reload" style="margin-left:auto;cursor:pointer;" onClick=${onReload} title="Reload addon data">⟳</span></div>
     <div class="card-body"><div class="gp-big">${goldStr(agg.gold?.total)}</div>
