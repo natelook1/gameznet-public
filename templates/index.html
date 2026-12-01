@@ -7774,13 +7774,174 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     wowRenderAddonMgmtTab();
   }
 
+  // ── Installed addons manager (2026-12-01) ──
+  // Lists Interface/AddOns per WoW install and toggles them per character via
+  // WTF/.../AddOns.txt (app.py /api/wow/addons/*). Install/update from an
+  // online catalog comes later, see infra-notes gameznet-addon-manager-plan.
+  const amEsc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const am = { data: null, err: null, inst: null, char: '*', enabled: {}, pending: {}, filter: '', busy: false };
+
+  async function amLoad() {
+    try {
+      const r = await fetch('/api/wow/addons/local');
+      am.data = r.ok ? await r.json() : null;
+      am.err = r.ok ? null : `HTTP ${r.status}`;
+    } catch (e) { am.data = null; am.err = e.message; }
+    const insts = am.data?.installs || [];
+    if (!insts.some(i => i.id === am.inst)) am.inst = insts[0]?.id || null;
+    await amLoadState();
+  }
+
+  async function amLoadState() {
+    am.enabled = {}; am.pending = {};
+    const inst = amCurrent();
+    if (inst && inst.characters.length) {
+      if (am.char !== '*' && !inst.characters.some(c => c.key === am.char)) am.char = '*';
+      try {
+        const r = await fetch(`/api/wow/addons/state?install=${encodeURIComponent(inst.id)}&char=${encodeURIComponent(am.char)}`);
+        if (r.ok) am.enabled = (await r.json()).enabled || {};
+      } catch (e) {}
+    }
+    amRender();
+  }
+
+  const amCurrent = () => (am.data?.installs || []).find(i => i.id === am.inst) || null;
+  const amIsOn = folder => (folder in am.pending ? am.pending[folder] : am.enabled[folder]);
+
+  function amToggle(idx) {
+    const inst = amCurrent(); if (!inst) return;
+    const a = inst.addons[idx]; if (!a || a.locked) return;
+    const want = amIsOn(a.folder) !== true;
+    // A parent row switches its whole group (Details + plugins, DBM-Core + modules).
+    const group = [a, ...(a.parent ? [] : inst.addons.filter(x => x.parent === a.folder))];
+    for (const x of group) {
+      if (x.locked) continue;
+      if (am.enabled[x.folder] === want) delete am.pending[x.folder]; else am.pending[x.folder] = want;
+    }
+    amRender();
+  }
+
+  async function amApply() {
+    const inst = amCurrent(); if (!inst || am.busy) return;
+    const chars = am.char === '*' ? inst.characters.map(c => c.key) : [am.char];
+    am.busy = true; amRender();
+    try {
+      const r = await fetch('/api/wow/addons/state', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ install: inst.id, chars, changes: am.pending })
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+      toast(`Saved for ${d.written.length} character${d.written.length === 1 ? '' : 's'}. Applies at next login.`);
+    } catch (e) { toast('Could not save: ' + e.message, 'error'); }
+    am.busy = false;
+    await amLoadState();
+  }
+
+  function amRenderCard() {
+    if (!am.data) {
+      return `<div class="card"><div class="card-header"><div class="card-title"><div class="dot dot-gold"></div> Installed Addons</div></div>
+        <div class="card-body"><div class="empty">${am.err ? 'Could not read addons: ' + amEsc(am.err) : 'Scanning WoW installs...'}</div></div></div>`;
+    }
+    const insts = am.data.installs || [];
+    if (!insts.length) return '';
+    const inst = amCurrent();
+    const FL = { retail: 'Retail', forever: 'Forever', classic: 'Classic', classic_era: 'Classic Era', ptr: 'PTR' };
+    const tabs = insts.map((i, n) => `<div onclick="amPickInst(${n})" style="font-family:var(--mono);font-size:10px;padding:4px 10px;border-radius:3px;cursor:pointer;text-transform:uppercase;
+        background:${i.id === am.inst ? 'var(--wow-gold-dim)' : 'var(--surface2)'};color:${i.id === am.inst ? 'var(--wow-gold)' : 'var(--text-muted)'};">${FL[i.flavor] || amEsc(i.flavor)} · ${i.addons.length}</div>`).join('');
+    const chars = inst.characters;
+    const charSel = chars.length ? `<select onchange="amPickChar(this.value)" style="background:var(--surface2);color:var(--text);border:1px solid var(--border2);border-radius:3px;font-family:var(--mono);font-size:11px;padding:4px 6px;">
+        <option value="*" ${am.char === '*' ? 'selected' : ''}>All characters (${chars.length})</option>
+        ${chars.map(c => `<option value="${amEsc(c.key)}" ${am.char === c.key ? 'selected' : ''}>${amEsc(c.name)} · ${amEsc(c.realm)}</option>`).join('')}
+      </select>` : '';
+    const have = new Set(inst.addons.map(a => a.folder.toLowerCase()));
+    const q = am.filter.trim().toLowerCase();
+    const match = a => !q || a.title.toLowerCase().includes(q) || a.folder.toLowerCase().includes(q) || (a.author || '').toLowerCase().includes(q);
+    const visible = new Set(inst.addons.filter(a => match(a) || inst.addons.some(c => c.parent === a.folder && match(c))).map(a => a.folder));
+    for (const a of inst.addons) if (a.parent && visible.has(a.parent) && !q) visible.add(a.folder);
+    const order = [];
+    for (const a of inst.addons) if (!a.parent || !have.has(a.parent.toLowerCase())) {
+      order.push(a);
+      for (const c of inst.addons) if (c.parent === a.folder) order.push(c);
+    }
+    const noChars = !chars.length;
+    const rows = order.map(a => {
+      if (!visible.has(a.folder) && !(a.parent && visible.has(a.parent) && match(a))) return '';
+      const idx = inst.addons.indexOf(a);
+      const on = amIsOn(a.folder);
+      const changed = a.folder in am.pending;
+      const missing = a.required_deps.filter(d => !have.has(d.toLowerCase()));
+      const box = noChars ? '' : `<div onclick="amToggle(${idx})" title="${a.locked ? 'GamezNET keeps this addon on' : on === null ? 'Mixed across characters' : on ? 'Enabled' : 'Disabled'}"
+          style="width:16px;height:16px;flex:none;border-radius:3px;cursor:${a.locked ? 'default' : 'pointer'};display:flex;align-items:center;justify-content:center;font-size:11px;
+          border:1px solid ${changed ? 'var(--accent)' : 'var(--border2)'};background:${on ? 'var(--wow-gold-dim)' : 'var(--surface2)'};color:var(--wow-gold);">${a.locked ? '🔒' : on === null ? '–' : on ? '✓' : ''}</div>`;
+      const badge = (t, c) => `<span style="font-family:var(--mono);font-size:9px;padding:1px 5px;border-radius:3px;border:1px solid ${c};color:${c};">${t}</span>`;
+      const link = a.curse_id ? `https://www.curseforge.com/projects/${encodeURIComponent(a.curse_id)}` : a.wowi_id ? `https://www.wowinterface.com/downloads/info${encodeURIComponent(a.wowi_id)}` : '';
+      return `<div style="display:flex;align-items:center;gap:10px;padding:6px 0 6px ${a.parent ? 26 : 0}px;border-bottom:1px solid var(--border);opacity:${on === false && !changed ? 0.55 : 1};">
+        ${box}
+        <div style="flex:1;min-width:0;">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span style="font-family:var(--display);font-size:${a.parent ? 11 : 12}px;color:var(--text);">${amEsc(a.title)}</span>
+            ${a.version ? `<span style="font-family:var(--mono);font-size:9px;color:var(--text-muted);">${amEsc(a.version)}</span>` : ''}
+            ${a.out_of_date ? badge('OUT OF DATE', 'var(--orange, #f59e0b)') : ''}
+            ${missing.length ? badge('NEEDS ' + amEsc(missing.join(', ')), 'var(--red, #ef4444)') : ''}
+            ${a.load_on_demand ? badge('ON DEMAND', 'var(--text-muted)') : ''}
+            ${link ? `<a href="${link}" target="_blank" rel="noopener" style="font-family:var(--mono);font-size:9px;color:var(--accent);">page ↗</a>` : ''}
+          </div>
+          <div style="font-family:var(--mono);font-size:9px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+            ${a.title !== a.folder ? amEsc(a.folder) + (a.author || a.notes ? ' · ' : '') : ''}${a.author ? amEsc(a.author) + (a.notes ? ' · ' : '') : ''}${amEsc(a.notes || '')}
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+    const nPending = Object.keys(am.pending).length;
+    const running = am.data.wow_running;
+    return `<div class="card"><div class="card-header"><div class="card-title"><div class="dot dot-gold"></div> Installed Addons</div>
+        <div style="display:flex;gap:6px;">${tabs}</div></div>
+      <div class="card-body">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
+          ${charSel}
+          <input id="amFilter" placeholder="Filter" value="${amEsc(am.filter)}" oninput="amSetFilter(this.value)"
+            style="flex:1;min-width:120px;background:var(--surface2);color:var(--text);border:1px solid var(--border2);border-radius:3px;font-family:var(--mono);font-size:11px;padding:5px 8px;">
+          <button class="wow-btn" onclick="amReload()">Rescan</button>
+        </div>
+        ${running ? `<div style="font-family:var(--mono);font-size:10px;color:var(--wow-gold);margin-bottom:10px;">WoW is running. Close it before saving: it rewrites the addon list when you log out.</div>` : ''}
+        ${noChars ? `<div style="font-family:var(--mono);font-size:10px;color:var(--text-muted);margin-bottom:10px;">No characters have logged in on this install yet, so there is nothing to switch on or off.</div>` : ''}
+        <div style="max-height:520px;overflow-y:auto;">${rows || '<div class="empty">No addons match.</div>'}</div>
+        <div style="display:flex;align-items:center;gap:10px;margin-top:10px;">
+          <div style="flex:1;font-family:var(--mono);font-size:10px;color:var(--text-muted);">
+            ${nPending ? `${nPending} change${nPending === 1 ? '' : 's'} for ${am.char === '*' ? 'all characters' : 'this character'}` : 'Changes apply the next time the character logs in.'}
+          </div>
+          ${nPending ? `<button class="wow-btn" onclick="amDiscard()">Discard</button>
+            <button class="wow-btn btn-accent" onclick="amApply()" ${am.busy || running ? 'disabled' : ''}>${am.busy ? 'Saving...' : 'Save'}</button>` : ''}
+        </div>
+      </div></div>`;
+  }
+
+  function amRender() {
+    const slot = document.getElementById('amSlot');
+    if (!slot) return;
+    const f = document.activeElement?.id === 'amFilter' ? document.activeElement.selectionStart : null;
+    slot.innerHTML = amRenderCard();
+    if (f !== null) { const i = document.getElementById('amFilter'); if (i) { i.focus(); i.setSelectionRange(f, f); } }
+  }
+
+  window.amToggle = amToggle;
+  window.amApply = amApply;
+  window.amDiscard = () => { am.pending = {}; amRender(); };
+  window.amReload = () => amLoad();
+  window.amSetFilter = v => { am.filter = v; amRender(); };
+  window.amPickInst = n => { am.inst = (am.data?.installs || [])[n]?.id || null; am.char = '*'; am.filter = ''; amLoadState(); };
+  window.amPickChar = key => { am.char = key; amLoadState(); };
+
   function wowRenderAddonMgmtTab(target) {
     const el = target || document.getElementById('wow-host-panel');
     if (!el) return;
     el.innerHTML = `<div class="layout-full" style="max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:16px;">
       ${wowRenderAddonInstallCard()}
+      <div id="amSlot">${amRenderCard()}</div>
       ${wowRenderPrivacyCard()}
     </div>`;
+    if (!am.data && !am.busy) amLoad();
   }
   window.wowInstallAddon   = wowInstallAddon;
   window.wowUninstallAddon = wowUninstallAddon;

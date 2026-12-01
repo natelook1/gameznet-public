@@ -39,6 +39,7 @@ from io import BytesIO
 from flask import Flask, request, jsonify, render_template, send_from_directory
 
 import wow_addon
+import wow_addon_manager
 import wow_combatlog
 
 # ─── Logging ──────────────────────────────────────────────────────────────────
@@ -287,7 +288,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.18.10"
+VERSION = "1.18.11"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -1470,6 +1471,51 @@ def api_wow_addon_uninstall():
     if data.get("purge"):
         result["purged"] = wow_addon.purge_saved_variables(_wow_path_override(), log=log)["removed"]
     return jsonify(result)
+
+
+@app.route("/api/wow/addons/local", methods=["GET"])
+def api_wow_addons_local():
+    """Every WoW install with its addons and characters (addon manager)."""
+    out = []
+    for inst in wow_addon_manager.installs(_wow_path_override()):
+        out.append({
+            "id": inst["id"], "flavor": inst["flavor"], "path": inst["flavor_dir"],
+            "interface": inst["interface"],
+            "addons": wow_addon_manager.list_addons(inst),
+            "characters": wow_addon_manager.characters(inst),
+        })
+    return jsonify({"installs": out, "wow_running": wow_addon_manager.wow_running()})
+
+
+@app.route("/api/wow/addons/state", methods=["GET", "POST"])
+def api_wow_addons_state():
+    """GET ?install=&char=  -> {enabled}.  POST {install, chars:[...], changes:{folder: bool}}."""
+    data = (request.get_json(silent=True) or {}) if request.method == "POST" else request.args
+    inst = wow_addon_manager.find_install(data.get("install") or "", _wow_path_override())
+    if not inst:
+        return jsonify({"error": "unknown WoW install"}), 404
+    try:
+        if request.method == "GET":
+            key = data.get("char") or ""
+            if key != "*":
+                return jsonify({"enabled": wow_addon_manager.enabled_state(inst, key)})
+            # All characters: true/false when they agree, null when mixed.
+            addons = wow_addon_manager.list_addons(inst)
+            merged = {}
+            for c in wow_addon_manager.characters(inst):
+                for folder, on in wow_addon_manager.enabled_state(inst, c["key"], addons).items():
+                    merged[folder] = on if folder not in merged or merged[folder] == on else None
+            return jsonify({"enabled": merged})
+        chars = data.get("chars") or []
+        if not isinstance(chars, list) or not chars or not isinstance(data.get("changes"), dict):
+            return jsonify({"error": "chars and changes required"}), 400
+        written = wow_addon_manager.set_enabled(inst, chars, data["changes"])
+        log.info("[ADDONS] %s: %d change(s) on %d character(s)", inst["flavor"], len(data["changes"]), len(written))
+        return jsonify({"ok": True, "written": written})
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    except RuntimeError as e:
+        return jsonify({"error": str(e)}), 409
 
 
 @app.route("/api/wow/addon/installed", methods=["GET"])
