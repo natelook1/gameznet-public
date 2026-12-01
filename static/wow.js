@@ -1003,6 +1003,53 @@ function injectWowAssets() {
     }
 
     .wow-wrap .dungeon-list { display: flex; flex-direction: column; gap: 5px; }
+    /* Forever skills, all-characters view: compact strip -> expanded (hover on PC, tap on touch) -> profession page. */
+    .wow-wrap .fsk-char { margin-bottom: 8px; }
+    .wow-wrap .fsk-strip { display: flex; align-items: center; gap: 14px; padding: 10px 14px; cursor: pointer; }
+    .wow-wrap .fsk-strip .nm { width: 170px; flex-shrink: 0; font-family: var(--wow-display); font-size: 14px; font-weight: 700; }
+    .wow-wrap .fsk-strip .nm small { display: block; font-family: var(--wow-mono); font-size: 10px; font-weight: 400; color: var(--wow-muted); }
+    .wow-wrap .fsk-chips { display: flex; gap: 10px; flex-wrap: wrap; flex: 1; }
+    .wow-wrap .fsk-chip { position: relative; width: 36px; text-align: center; }
+    .wow-wrap .fsk-chip img { width: 32px; height: 32px; border-radius: 4px; border: 1px solid #000; box-shadow: 0 0 0 1px rgba(255,209,0,.35); display: block; margin: 0 auto; }
+    .wow-wrap .fsk-chip span { display: block; font-family: var(--wow-mono); font-size: 10px; color: #f4e7c5; margin-top: 2px; }
+    .wow-wrap .fsk-chip.cap img { box-shadow: 0 0 0 1px #ff6b4a, 0 0 6px rgba(255,107,74,.6); }
+    .wow-wrap .fsk-chip.train img { box-shadow: 0 0 0 1px #ffd100, 0 0 6px rgba(255,209,0,.6); }
+    .wow-wrap .fsk-more { font-size: 18px; color: var(--wow-muted); transition: transform .2s; }
+    .wow-wrap .fsk-exp { max-height: 0; overflow: hidden; transition: max-height .3s ease; }
+    .wow-wrap .fsk-char.open .fsk-exp { max-height: 2000px; }
+    .wow-wrap .fsk-char.open .fsk-more { transform: rotate(180deg); }
+    @media (hover: hover) and (pointer: fine) {
+      .wow-wrap .fsk-char:hover .fsk-exp { max-height: 2000px; transition-delay: .25s; }
+      .wow-wrap .fsk-char:hover .fsk-more { transform: rotate(180deg); }
+    }
+    /* Forever profession page (2026-11-30). */
+    .wow-wrap .fpr-back { background: none; border: none; color: #ffd100; font-family: var(--wow-display); font-size: 13px; cursor: pointer; padding: 0 0 10px; }
+    .wow-wrap .fpr-hero { display: flex; gap: 18px; align-items: center; padding: 18px 20px; border-radius: 6px; border: 1px solid rgba(255,209,0,.3);
+      background: radial-gradient(ellipse at 20% 0%, rgba(255,209,0,.12), transparent 60%), linear-gradient(180deg, #1a1712, #0d0c0a); box-shadow: inset 0 0 30px rgba(0,0,0,.6); margin-bottom: 14px; }
+    .wow-wrap .fpr-hero img { width: 72px; height: 72px; border-radius: 6px; border: 2px solid #000; box-shadow: 0 0 0 1px #ffd100, 0 0 18px rgba(255,209,0,.25); }
+    .wow-wrap .fpr-h1 { font-family: var(--wow-display); font-size: 26px; font-weight: 700; color: #ffd100; text-shadow: 0 2px 4px #000; line-height: 1.1; }
+    .wow-wrap .fpr-sub { color: #c8b98f; font-size: 13px; margin: 2px 0 10px; }
+    .wow-wrap .fpr-hero .fsk-bar { height: 20px; }
+    .wow-wrap .fpr-hero .fsk-num { font-size: 12px; }
+    .wow-wrap .fpr-ranks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+    .wow-wrap .fpr-rank { padding: 6px 8px; border-radius: 4px; border: 1px solid rgba(255,255,255,.08); background: rgba(0,0,0,.3); font-size: 11px; color: #8a8a8a; }
+    .wow-wrap .fpr-rank b { display: block; font-family: var(--wow-display); font-size: 12px; color: #bdbdbd; }
+    .wow-wrap .fpr-rank.done { border-color: rgba(95,209,106,.4); } .wow-wrap .fpr-rank.done b { color: #5fd16a; }
+    .wow-wrap .fpr-rank.now { border-color: #ffd100; background: rgba(255,209,0,.08); } .wow-wrap .fpr-rank.now b { color: #ffd100; }
+    .wow-wrap .fpr-cols { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 14px; }
+    @media (max-width: 1000px) { .wow-wrap .fpr-cols { grid-template-columns: 1fr; } .wow-wrap .fpr-ranks { grid-template-columns: repeat(2, 1fr); } }
+    .wow-wrap .fpr-step { display: flex; gap: 10px; padding: 10px; border-radius: 5px; border: 1px solid rgba(255,255,255,.07); background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(0,0,0,.2)); margin-bottom: 8px; }
+    .wow-wrap .fpr-step.past { opacity: .45; }
+    .wow-wrap .fpr-step.now { border-color: #ffd100; box-shadow: 0 0 0 1px rgba(255,209,0,.35), 0 0 16px rgba(255,209,0,.12); }
+    .wow-wrap .fpr-step > img { width: 40px; height: 40px; border-radius: 4px; border: 1px solid #000; box-shadow: 0 0 0 1px rgba(255,209,0,.3); flex-shrink: 0; }
+    .wow-wrap .fpr-st { font-size: 14px; color: #f4e7c5; } .wow-wrap .fpr-st a { color: #1eff00; text-decoration: none; }
+    .wow-wrap .fpr-range { font-family: var(--wow-mono); font-size: 10px; color: #9d9d9d; }
+    .wow-wrap .fpr-mats { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .wow-wrap .fpr-mat { display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px 2px 2px; border-radius: 4px; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.08); font-size: 11px; color: #ddd; text-decoration: none; }
+    .wow-wrap .fpr-mat img { width: 20px; height: 20px; border-radius: 3px; }
+    .wow-wrap .fpr-have { font-family: var(--wow-mono); font-size: 10px; }
+    .wow-wrap .fpr-li { display: flex; gap: 8px; align-items: baseline; padding: 6px 0; border-top: 1px solid rgba(255,255,255,.06); font-size: 12px; }
+    .wow-wrap .fpr-li .who { color: #f4e7c5; } .wow-wrap .fpr-li .where { color: #9d9d9d; font-size: 11px; }
     /* Forever skills, styled after the in-game Skills frame (2026-11-30). */
     .wow-wrap .fsk-sec { font-family: var(--wow-display); font-size: 13px; font-weight: 700; color: #ffd100; letter-spacing: .5px; margin: 14px 0 8px; padding-bottom: 4px; border-bottom: 1px solid rgba(255,209,0,.25); text-shadow: 0 1px 2px #000; }
     .wow-wrap .fsk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 8px; }
@@ -1542,8 +1589,16 @@ function WowForeverSkills({ characters, activeChar, addon }) {
   const ch = characters[activeChar];
   const all = (addon?.characters || []).filter(a => (a.flavor || 'retail') === 'forever' && a.skills?.length);
   const list = ch ? all.filter(a => (a.name || '').toLowerCase() === (ch.display_name || ch.name || '').toLowerCase()) : all;
-  if (!list.length) return html`<div class="empty" style="padding:20px;">No skill data yet. It arrives with the addon's next sync after a /reload.</div>`;
   const order = ['Professions', 'Secondary Skills', 'Weapon Skills'];
+  const [openProf, setOpenProf] = useState(null);
+  const [openChar, setOpenChar] = useState(null);
+  const [, setLoaded] = useState(!!foreverProfData);
+  useEffect(() => { if (!foreverProfData) loadForeverProfs().then(() => setLoaded(true)); }, []);
+  if (!list.length) return html`<div class="empty" style="padding:20px;">No skill data yet. It arrives with the addon's next sync after a /reload.</div>`;
+  if (openProf) {
+    const c = list.find(x => x.char_key === openProf.char) || list[0];
+    return html`<${WowForeverProfession} profId=${openProf.id} c=${c} onBack=${() => setOpenProf(null)} />`;
+  }
   const trade = (k, c) => {
     const max = k.max || 0, rank = k.rank || 0, r = FSK_RANKS.find(x => x.cap >= max) || FSK_RANKS[3];
     const pct = max ? Math.min(100, rank / max * 100) : 0;
@@ -1553,7 +1608,8 @@ function WowForeverSkills({ characters, activeChar, addon }) {
       : canTrain ? html`<span class="fsk-tag" style="color:#ffd100;">Can train ${r.next}</span>`
       : r.next && rank < r.skill ? html`<span class="fsk-tag" style="color:var(--wow-muted);">${r.next} at ${r.skill}${(c.level || 0) < r.lvl ? `, lvl ${r.lvl}` : ''}</span>`
       : rank >= 300 ? html`<span class="fsk-tag" style="color:#5fd16a;">Maxed</span>` : null;
-    return html`<div class="fsk-row">
+    const prof = Object.values(foreverProfData?.professions || {}).find(p => p.name === k.name);
+    return html`<div class="fsk-row" style=${prof ? 'cursor:pointer;' : ''} title=${prof ? 'Open the profession page' : ''} onClick=${prof ? () => setOpenProf({ id: prof.id, char: c.char_key }) : null}>
       <img class="fsk-ico" src=${fskIcon(k.name)} alt="" loading="lazy" />
       <div class="fsk-main">
         <div class="fsk-name">${k.name}<span class="fsk-title">${r.title}</span>${tag}</div>
@@ -1572,6 +1628,38 @@ function WowForeverSkills({ characters, activeChar, addon }) {
       </div>
     </div>`;
   };
+  const body = (c) => {
+    const groups = {};
+    for (const k of c.skills) (groups[k.group || 'Other'] ||= []).push(k);
+    return order.filter(g => groups[g]?.length).map(g => html`
+      <div class="fsk-sec">${g}</div>
+      <div class="fsk-grid">${groups[g].slice().sort((a, b) => g === 'Weapon Skills' ? (b.rank || 0) - (a.rank || 0) : 0).map(k => g === 'Weapon Skills' ? weapon(k, c) : trade(k, c))}</div>
+    `);
+  };
+  // Several characters: compact strips (icons + rank), expanded on hover (PC) or
+  // tap (touch), profession page on click. One character: everything expanded.
+  if (list.length > 1) {
+    return html`<div class="wow-layout"><div class="col-main">
+      ${list.map(c => {
+        const trades = c.skills.filter(k => k.group === 'Professions' || k.group === 'Secondary Skills');
+        return html`<div class="wow-card fsk-char ${openChar === c.char_key ? 'open' : ''}" key=${c.char_key}>
+          <div class="fsk-strip" onClick=${() => setOpenChar(openChar === c.char_key ? null : c.char_key)}>
+            <div class="nm" style="color:${classColor(c.class)};">${c.name}<small>level ${c.level ?? '?'} ${c.class || ''}</small></div>
+            <div class="fsk-chips">${trades.map(k => {
+              const r = FSK_RANKS.find(x => x.cap >= (k.max || 0)) || FSK_RANKS[3];
+              const cls = r.next && (k.rank || 0) >= (k.max || 0) ? 'cap' : r.next && (k.rank || 0) >= r.skill && (c.level || 0) >= r.lvl ? 'train' : '';
+              const prof = Object.values(foreverProfData?.professions || {}).find(p => p.name === k.name);
+              return html`<div class="fsk-chip ${cls}" title=${`${k.name} ${k.rank}/${k.max}`} style=${prof ? 'cursor:pointer;' : ''}
+                onClick=${prof ? (e) => { e.stopPropagation(); setOpenProf({ id: prof.id, char: c.char_key }); } : null}>
+                <img src=${fskIcon(k.name)} alt="" loading="lazy" /><span>${k.rank}</span></div>`;
+            })}</div>
+            <div class="fsk-more">⌄</div>
+          </div>
+          <div class="fsk-exp"><div class="card-body" style="padding-top:0;">${body(c)}${wowClassSkillCards(c)}</div></div>
+        </div>`;
+      })}
+    </div></div>`;
+  }
   return html`
     <div class="wow-layout"><div class="col-main">
       ${list.map(c => {
@@ -1591,6 +1679,116 @@ function WowForeverSkills({ characters, activeChar, addon }) {
           </div>`;
       })}
     </div></div>`;
+}
+
+// Profession page (click a profession on the Forever skills view). Data:
+// static/forever-professions.json (tools/forever-professions/build.js, from the
+// Forever Leveling Guide addon's data): leveling route, trainers, material
+// sources, gathering zones. Bag counts only when the viewer may see them.
+let foreverProfData = null, foreverProfLoad = null;
+function loadForeverProfs() {
+  if (foreverProfData) return Promise.resolve(foreverProfData);
+  return foreverProfLoad ||= fetch(`${ASSETS}/forever-professions.json`).then(r => r.json()).then(j => (foreverProfData = j)).catch(() => { foreverProfLoad = null; return null; });
+}
+const fprIcon = icon => `https://render.worldofwarcraft.com/us/icons/56/${icon || 'inv_misc_questionmark'}.jpg`;
+const fprItemUrl = id => `https://www.wowhead.com/forever/item=${id}`;
+// Highest level of beast a skinner can skin at a given skill (classic rule).
+const fprSkinLevel = s => s >= 100 ? Math.floor(s / 5) : Math.floor(s / 10) + 10;
+
+function WowForeverProfession({ profId, c, onBack }) {
+  const D = foreverProfData;
+  const p = D?.professions?.[profId];
+  if (!p) return html`<div class="empty" style="padding:20px;">Loading…</div>`;
+  const sk = (c.skills || []).find(k => k.name === p.name) || (c.professions || []).find(k => k.name === p.name) || {};
+  const rank = sk.rank || 0, max = sk.max || sk.maxRank || 75, lvl = c.level || 1;
+  const side = /^h/i.test(c.faction || '') ? 'H' : /^a/i.test(c.faction || '') ? 'A' : null;
+  const forSide = x => !(side && x.faction && x.faction !== side);
+  const item = id => D.items[id] || { name: `Item ${id}`, icon: null };
+  const haveMap = {};
+  for (const src of ['bags', 'bank', 'reagentBank']) for (const it of c[src] || []) if (it?.id != null) haveMap[it.id] = (haveMap[it.id] || 0) + (it.count || 0);
+  const canSeeBags = !!(c.bags || c.bank);
+  const R = FSK_RANKS.find(x => x.cap >= max) || FSK_RANKS[3];
+  const ranks = FSK_RANKS.map((r, i) => {
+    const lo = i ? FSK_RANKS[i - 1].cap : 1;
+    const need = i ? `Skill ${FSK_RANKS[i - 1].skill}, level ${FSK_RANKS[i - 1].lvl}` : 'Any trainer';
+    const st = max > r.cap ? 'done' : max === r.cap ? 'now' : '';
+    return html`<div class="fpr-rank ${st}"><b>${r.title}</b>${lo}–${r.cap}<br />${st === 'done' ? 'Learned' : st === 'now' ? 'Current' : need}</div>`;
+  });
+  const matChip = (m, mult = 1) => {
+    const it = item(m.id), need = m.n * mult, have = haveMap[m.id] || 0;
+    return html`<a class="fpr-mat" href=${fprItemUrl(m.id)} target="_blank" rel="noopener" data-wowhead=${`item=${m.id}&domain=forever`}>
+      <img src=${fprIcon(it.icon)} alt="" loading="lazy" />${it.name} ×${need}
+      ${canSeeBags && html`<span class="fpr-have" style="color:${have >= need ? '#5fd16a' : have ? '#ffd100' : '#8a8a8a'};">${have}/${need}</span>`}
+    </a>`;
+  };
+  const steps = p.steps || [];
+  const cur = steps.find(s => rank >= s.from && rank < s.to) || steps.find(s => s.from > rank);
+  const route = steps.map(s => {
+    const st = rank >= s.to ? 'past' : s === cur ? 'now' : '';
+    const it = item(s.item);
+    const src = s.source === 'trainer' ? 'Trainer recipe' : s.source === 'vendor' ? `${s.recipe || 'Recipe'} from a vendor${s.newInForever ? ' (new in Forever)' : ''}` : s.source === 'drop' ? 'Recipe drops' : s.source === 'unavailable' ? 'Recipe not in Forever yet' : '';
+    return html`<div class="fpr-step ${st}">
+      <img src=${fprIcon(it.icon)} alt="" loading="lazy" />
+      <div style="flex:1;min-width:0;">
+        <div class="fpr-st">${st === 'past' ? '✓ ' : st === 'now' ? html`<span style="color:#ffd100;">Now: </span>` : ''}Craft <a href=${fprItemUrl(s.item)} target="_blank" rel="noopener" data-wowhead=${`item=${s.item}&domain=forever`}>${s.name}</a> ×${s.crafts}</div>
+        <div class="fpr-range">skill ${s.from} → ${s.to} · ${src}</div>
+        ${st !== 'past' && html`<div class="fpr-mats">${(s.total.length ? s.total : s.mats).map(m => matChip(m))}</div>`}
+      </div>
+    </div>`;
+  });
+  const curBracket = (p.gather || []).find(g => rank >= g.from && rank < g.to) || (p.gather || []).find(g => g.from > rank);
+  const gather = (p.gather || []).map((g, gi) => {
+    // Brackets list every node so far; show what is NEW in this one.
+    const prevN = new Set(gi ? p.gather[gi - 1].nodes.split(', ') : []);
+    const fresh = g.nodes.split(', ').filter(n => !prevN.has(n));
+    const st = rank >= g.to ? 'past' : g === curBracket ? 'now' : '';
+    const zones = g.zones.filter(forSide).slice(0, st === 'now' ? 4 : 2);
+    return html`<div class="fpr-step ${st}">
+      <img src=${fskIcon(p.name)} alt="" loading="lazy" />
+      <div style="flex:1;min-width:0;">
+        <div class="fpr-st">${st === 'now' ? html`<span style="color:#ffd100;">Now: </span>` : st === 'past' ? '✓ ' : ''}${gi ? html`New: ${fresh.join(', ')} <span style="color:var(--wow-muted);font-size:11px;">+ everything earlier</span>` : g.nodes}</div>
+        <div class="fpr-range">skill ${g.from} → ${g.to}</div>
+        ${st !== 'past' && zones.map(z => html`<div class="fpr-li"><span class="who">${z.name}</span><span class="where">${z.level ? `lvl ${z.level}+ · ` : ''}${z.count ? `${z.count} nodes` : ''}${st === 'now' && z.spots.length ? ` · best spots ${z.spots.slice(0, 3).map(sp => `${sp.x}, ${sp.y}`).join(' / ')}` : ''}</span></div>`)}
+      </div>
+    </div>`;
+  });
+  const nextCap = R.next ? FSK_RANKS.find(x => x.title === R.next)?.cap : null;
+  const trainers = p.trainers.filter(forSide).filter(t => !nextCap || t.upTo >= nextCap).sort((a, b) => a.upTo - b.upTo);
+  const needNow = cur ? (cur.total.length ? cur.total : cur.mats) : [];
+  const shopping = needNow.map(m => {
+    const it = item(m.id), srcs = D.sources[m.id], inter = p.intermediates.find(x => x.item === m.id);
+    const vend = (srcs?.vendors || []).filter(forSide).slice(0, 2);
+    const how = inter ? `Craft it: ${inter.mats.map(x => `${x.n}× ${item(x.id).name}`).join(' + ')}` : vend.length ? `Vendor: ${vend.map(v => `${v.name} (${v.zone} ${v.x}, ${v.y})`).join(' · ')}` : /B/.test(srcs?.type || '') ? 'Drops from mobs / Auction House' : 'Gather or Auction House';
+    return html`<div class="fpr-li"><img src=${fprIcon(it.icon)} alt="" style="width:22px;height:22px;border-radius:3px;align-self:center;" /><div style="flex:1;"><div class="who">${it.name} ×${m.n}${canSeeBags ? html` <span class="fpr-have" style="color:${(haveMap[m.id] || 0) >= m.n ? '#5fd16a' : '#ffd100'};">(have ${haveMap[m.id] || 0})</span>` : ''}</div><div class="where">${how}</div></div></div>`;
+  });
+  const title = (FSK_RANKS.find(x => x.cap >= max) || {}).title || '';
+  const pct = max ? Math.min(100, rank / max * 100) : 0;
+  return html`<div class="wow-layout"><div class="col-main">
+    <div style="text-align:left;"><button class="fpr-back" onClick=${onBack}>← Skills</button></div>
+    <div class="fpr-hero">
+      <img src=${fskIcon(p.name)} alt="" />
+      <div style="flex:1;min-width:0;">
+        <div class="fpr-h1">${p.name}</div>
+        <div class="fpr-sub">${title} · <span style="color:${classColor(c.class)};">${c.name}</span>, level ${lvl}${p.gathering ? ' · gathering' : ''}</div>
+        <div class="fsk-bar"><div class="fsk-fill ${rank >= max && R.next ? 'cap' : ''}" style="width:${pct}%"></div><div class="fsk-num">${rank} / ${max}</div></div>
+        <div class="fpr-ranks">${ranks}</div>
+      </div>
+    </div>
+    <div class="fpr-cols">
+      <div>
+        <div class="fsk-sec">${steps.length ? 'Leveling route' : p.gather ? 'Where to gather' : 'Leveling'}</div>
+        ${steps.length ? route : p.gather ? gather
+          : p.name === 'Skinning' ? html`<div class="fpr-step now"><img src=${fskIcon('Skinning')} alt="" /><div><div class="fpr-st">At skill ${rank} you can skin beasts up to level <b style="color:#ffd100;">${fprSkinLevel(rank)}</b>.</div><div class="fpr-range">Skin everything you kill at or below that level; each skin is a chance at a point. Skill ${rank + 25} lets you skin level ${fprSkinLevel(rank + 25)}.</div></div></div>`
+          : html`<div class="empty">No route data for ${p.name} yet.</div>`}
+      </div>
+      <div>
+        ${shopping.length > 0 && html`<div class="fsk-sec">Shopping list for this step</div><div>${shopping}</div>`}
+        <div class="fsk-sec">${R.next ? `Trainers for ${R.next}` : 'Trainers'}</div>
+        ${trainers.length ? trainers.slice(0, 8).map(t => html`<div class="fpr-li"><div style="flex:1;"><div class="who">${t.name}</div><div class="where">${t.zone} ${t.x}, ${t.y}</div></div><span class="fpr-range">teaches to ${t.upTo}</span></div>`)
+          : html`<div class="empty">No trainer data.</div>`}
+      </div>
+    </div>
+  </div></div>`;
 }
 
 // Forever skills whose cap is 5 x character level (weapon skills, Defense,
