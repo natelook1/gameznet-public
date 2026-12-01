@@ -495,6 +495,8 @@ function injectWowAssets() {
     }
     /* Tier 1 (default, wide): full label. */
     .wow-wrap .wow-nav-tab .tab-label-short { display: none; }
+    .wow-wrap .wow-sub-tabs { background: rgba(0,0,0,.25); border-top: 1px solid var(--wow-border); }
+    .wow-wrap .wow-sub-tabs .wow-nav-tab { padding-top: 9px; padding-bottom: 9px; font-size: 11px; }
     /* Tier 2 (mid width): swap to the fixed short abbreviation - no
        ellipsis, no free shrinking. */
     @media (max-width: 1150px) and (min-width: 821px) {
@@ -1024,6 +1026,49 @@ function injectWowAssets() {
       .wow-wrap .fsk-char:hover .fsk-exp { max-height: 2000px; transition-delay: .25s; }
       .wow-wrap .fsk-char:hover .fsk-more { transform: rotate(180deg); }
     }
+    /* Group page (2026-12-01). */
+    .wow-wrap .gp { padding: 12px; }
+    .wow-wrap .gp-presence { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 8px; margin-bottom: 12px; }
+    .wow-wrap .gp-pc { display: flex; gap: 10px; align-items: center; background: var(--wow-surface); border: 1px solid var(--wow-border); border-radius: 6px; padding: 9px 12px; }
+    .wow-wrap .gp-av { position: relative; width: 36px; height: 36px; border-radius: 50%; border: 2px solid; display: grid; place-items: center; font-family: var(--wow-display); font-weight: 700; font-size: 15px; background: rgba(0,0,0,.4); flex-shrink: 0; }
+    .wow-wrap .gp-av i { position: absolute; right: -2px; bottom: -2px; width: 11px; height: 11px; border-radius: 50%; background: #3a4457; border: 2px solid var(--wow-surface); }
+    .wow-wrap .gp-av i.live { background: var(--wow-green); box-shadow: 0 0 6px var(--wow-green); }
+    .wow-wrap .gp-who { font-family: var(--wow-display); font-weight: 700; font-size: 14px; }
+    .wow-wrap .gp-meta, .wow-wrap .gp-sub { font-family: var(--wow-mono); font-size: 10px; color: var(--wow-muted); }
+    .wow-wrap .card-header .gp-sub { margin-left: auto; }
+    .wow-wrap .gp-fac { font-family: var(--wow-mono); font-size: 9px; padding: 1px 5px; border-radius: 3px; margin-left: 6px; vertical-align: 2px; }
+    .wow-wrap .gp-fac.H { color: #e0584e; border: 1px solid #e0584e; } .wow-wrap .gp-fac.A { color: #4f8fef; border: 1px solid #4f8fef; }
+    .wow-wrap .gp-cols { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+    @media (max-width: 1000px) { .wow-wrap .gp-cols { grid-template-columns: 1fr; } }
+    .wow-wrap .gp-stack { display: grid; gap: 12px; min-width: 0; }
+    .wow-wrap .gp-stack > .wow-card { margin: 0; }
+    .wow-wrap .gp-warn { font-size: 12px; border-left: 3px solid var(--wow-red); background: rgba(255,107,74,.07); padding: 8px 10px; border-radius: 0 4px 4px 0; margin-bottom: 10px; }
+    .wow-wrap .gp-pf { border: 1px solid var(--wow-border2); border-radius: 5px; padding: 9px 11px; background: var(--wow-surface2); margin-bottom: 8px; }
+    .wow-wrap .gp-pf-top { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; } .wow-wrap .gp-pf-top b { font-family: var(--wow-display); font-size: 15px; } .wow-wrap .gp-pf-top span { font-size: 11px; color: var(--wow-muted); }
+    .wow-wrap .gp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .wow-wrap .gp-chip { font-size: 11px; background: rgba(0,0,0,.3); border: 1px solid var(--wow-border2); border-radius: 4px; padding: 3px 8px; } .wow-wrap .gp-chip em { font-style: normal; color: #4aa3ff; }
+    .wow-wrap .gp-race { display: grid; gap: 9px; }
+    .wow-wrap .gp-rr { display: grid; grid-template-columns: 120px 1fr 150px; gap: 10px; align-items: center; }
+    @media (max-width: 600px) { .wow-wrap .gp-rr { grid-template-columns: 96px 1fr; } .wow-wrap .gp-rate { grid-column: 1 / -1; text-align: left !important; } }
+    .wow-wrap .gp-nm { font-family: var(--wow-display); font-weight: 700; font-size: 14px; } .wow-wrap .gp-nm small { display: block; font-family: var(--wow-mono); font-size: 9px; color: var(--wow-muted); font-weight: 400; }
+    .wow-wrap .gp-bar { position: relative; height: 18px; background: #06080c; border: 1px solid #3a3020; border-radius: 3px; overflow: hidden; }
+    .wow-wrap .gp-bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(180deg, #8f5bd9, #5a2fa8); } .wow-wrap .gp-bar i.rest { background: linear-gradient(180deg, #4f7bd9, #1a3a8f); opacity: .55; }
+    .wow-wrap .gp-bar span { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--wow-mono); font-size: 10px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px #000; }
+    .wow-wrap .gp-rate { font-family: var(--wow-mono); font-size: 10px; color: var(--wow-muted); text-align: right; } .wow-wrap .gp-rate b { color: var(--wow-text); }
+    .wow-wrap .gp-mx { border-collapse: collapse; width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
+    .wow-wrap .gp-mx th, .wow-wrap .gp-mx td { padding: 5px 8px; text-align: center; border-bottom: 1px solid var(--wow-border); white-space: nowrap; }
+    .wow-wrap .gp-mx th { font-family: var(--wow-display); font-size: 11px; letter-spacing: 1px; }
+    .wow-wrap .gp-mx th:first-child, .wow-wrap .gp-mx td:first-child { text-align: left; }
+    .wow-wrap .gp-mx td.v { font-family: var(--wow-mono); font-weight: 600; } .wow-wrap .gp-mx td.hi { color: #ffd100; } .wow-wrap .gp-mx td.train { color: #ffd100; background: rgba(255,209,0,.12); } .wow-wrap .gp-mx td.none { color: #2f3b4f; }
+    .wow-wrap .gp-mx tr.gap td { color: var(--wow-red); font-size: 11px; }
+    .wow-wrap .gp-ico { width: 18px; height: 18px; border-radius: 3px; vertical-align: -4px; margin-right: 6px; border: 1px solid #000; } .wow-wrap .gp-ico.lg { width: 28px; height: 28px; margin: 0; flex-shrink: 0; box-shadow: 0 0 0 1px rgba(255,209,0,.3); } .wow-wrap .gp-ico-ph { display: inline-block; background: var(--wow-surface2); }
+    .wow-wrap .gp-search { width: 100%; background: #06080c; border: 1px solid var(--wow-border2); border-radius: 5px; color: var(--wow-text); font-size: 13px; padding: 8px 10px; }
+    .wow-wrap .gp-ri { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--wow-border); font-size: 13px; }
+    .wow-wrap .gp-hold { font-family: var(--wow-mono); font-size: 10px; color: var(--wow-muted); }
+    .wow-wrap .gp-q { font-family: var(--wow-mono); font-weight: 600; font-size: 12px; } .wow-wrap .gp-val { font-family: var(--wow-mono); font-size: 10px; color: #ffd100; }
+    .wow-wrap .gp-big { font-family: var(--wow-display); font-size: 28px; font-weight: 700; color: #ffd100; line-height: 1; }
+    .wow-wrap .gp-kv { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; padding: 5px 0; border-bottom: 1px solid var(--wow-border); } .wow-wrap .gp-kv span:last-child { font-family: var(--wow-mono); font-size: 11px; text-align: right; }
+    .wow-wrap .gp-fi { display: grid; grid-template-columns: 92px 1fr; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--wow-border); font-size: 12px; } .wow-wrap .gp-fi time { font-family: var(--wow-mono); font-size: 10px; color: var(--wow-muted); }
     /* Forever profession page (2026-11-30). */
     .wow-wrap .fpr-back { background: none; border: none; color: #ffd100; font-family: var(--wow-display); font-size: 13px; cursor: pointer; padding: 0 0 10px; }
     .wow-wrap .fpr-hero { display: flex; gap: 18px; align-items: center; padding: 18px 20px; border-radius: 6px; border: 1px solid rgba(255,209,0,.3);
@@ -5238,133 +5283,188 @@ function wowAddonEmptyState(addon, addonErr) {
   return null;
 }
 
-function WowGroup({ addon, addonErr, onReload }) {
-  const empty = wowAddonEmptyState(addon, addonErr);
-  if (empty) return empty;
-
-  const chars = addon.characters || [];
-  const agg = addon.aggregate || {};
-
-  // Group by owner rather than listing everyone's characters in one ilvl-sorted
-  // run - the useful question here is "what does each player have", and the
-  // owner was previously buried in small grey text beside every name.
-  const byOwner = {};
-  for (const c of chars) {
-    const key = c.player_name || 'unknown';
-    (byOwner[key] = byOwner[key] || []).push(c);
+// Group page (2026-12-01): what the addon knows about the whole group. Top: who's
+// on (GamezNET presence + last addon sync + zone). Left: things to do together
+// (party finder and leveling race in Forever, profession coverage, "who has it?"
+// search that opens on the most valuable holdings). Right: the group's ledger
+// (gold, deaths, most held items, housing on retail, addon sync health).
+const GP_CLASS = { WARRIOR: '#C69B6D', PALADIN: '#F48CBA', HUNTER: '#AAD372', ROGUE: '#FFF468', PRIEST: '#FFFFFF', SHAMAN: '#0070DD', MAGE: '#3FC7EB', WARLOCK: '#8788EE', DRUID: '#FF7C0A', DEATHKNIGHT: '#C41E3A', MONK: '#00FF98', DEMONHUNTER: '#A330C9', EVOKER: '#33937F' };
+const gpColor = c => GP_CLASS[String(c?.class || '').toUpperCase().replace(/\s/g, '')] || classColor(c?.class) || 'var(--wow-text)';
+const gpAgo = t => { if (!t) return 'never'; const m = Math.round((Date.now() / 1000 - t) / 60); return m < 2 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
+const gpSide = c => /^h/i.test(c?.faction || '') ? 'H' : /^a/i.test(c?.faction || '') ? 'A' : null;
+// Copper -> "12g 34s" / "45s 6c" / "7c" (item values are often under 1 gold in Forever).
+const gpMoney = c => { c = Math.round(c || 0); const g = Math.floor(c / 10000), sv = Math.floor(c / 100) % 100, cp = c % 100; return g ? `${g.toLocaleString()}g${sv ? ` ${sv}s` : ''}` : sv ? `${sv}s${cp ? ` ${cp}c` : ''}` : `${cp}c`; };
+const gpQuality = ['#9d9d9d', '#ffffff', '#1eff00', '#0070dd', '#a335ee', '#ff8000', '#e6cc80', '#00ccff'];
+// XP/hour from the addon's xpLog (same rules as the Hub: gaps over 20 min are time offline).
+function gpXpRate(c) {
+  const log = (c.xpLog || []).filter(x => x && x.t);
+  let gained = 0, secs = 0;
+  const cutoff = (log.length ? log[log.length - 1].t : 0) - 3 * 3600;
+  for (let i = 1; i < log.length; i++) {
+    const a = log[i - 1], b = log[i];
+    if (b.t < cutoff) continue;
+    const dt = b.t - a.t; if (dt <= 0 || dt > 1200) continue;
+    const dx = b.level === a.level ? b.xp - a.xp : b.level === a.level + 1 ? (a.xpMax - a.xp) + b.xp : 0;
+    if (dx > 0) { gained += dx; secs += dt; }
   }
-  // Retail housing is account-wide (one house per account, not per
-  // character - unverified in Blizzard's own docs, but consistent with how
-  // the feature behaves in-game), so a player's synced characters should
-  // report the same house. They can still disagree if only some characters
-  // have logged out since the addon was updated, or since a house was
-  // bought/sold - picking the most recently updated row avoids showing a
-  // stale character's housing over a fresher one from the same owner.
-  const ownerHousing = (list) => {
-    const withHousing = list.filter(c => c.housing).sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0));
-    return withHousing[0]?.housing || null;
-  };
-
-  const owners = Object.entries(byOwner)
-    .map(([name, list]) => ({
-      name, list: [...list].sort((a, b) => (b.ilvl || 0) - (a.ilvl || 0)),
-      mine: list.some(c => c.mine),
-      best: Math.max(...list.map(c => c.ilvl || 0)),
-      housing: ownerHousing(list),
-    }))
-    .sort((a, b) => (b.mine - a.mine) || (b.best - a.best));
-
-  return html`
-    <div class="group">
-      <div class="group-bar">
-        <span class="group-stat"><b>${owners.length}</b> player${owners.length === 1 ? '' : 's'}</span>
-        <span class="group-sep">·</span>
-        <span class="group-stat"><b>${chars.length}</b> character${chars.length === 1 ? '' : 's'}</span>
-        <span class="group-sep">·</span>
-        <span class="group-stat gold"><b>${goldStr(agg.gold?.total)}</b> combined</span>
-        <span class="group-reload" onClick=${onReload} title="Reload addon data">⟳</span>
-      </div>
-
-      ${agg.gold?.myRank ? html`
-        <div class="group-rank">Your ${goldStr(agg.gold.myTotal)} ranks
-          <b>#${agg.gold.myRank}</b> of ${agg.gold.players}.
-          <i>Others' exact gold stays hidden — only the combined total and your own rank are shared.</i>
-        </div>` : ''}
-
-      ${owners.map(o => html`
-        <div class="g-owner">
-          <div class="g-owner-head">
-            <span class="g-owner-name ${o.mine ? 'mine' : ''}">${o.name}</span>
-            <span class="g-owner-count">${o.list.length} character${o.list.length === 1 ? '' : 's'}</span>
-          </div>
-          ${o.housing?.houses?.[0] && html`
-            <div class="g-owner-house">
-              🏠 <b>${o.housing.houses[0].houseName || 'Unnamed House'}</b>
-              ${o.housing.houses[0].neighborhoodName ? html` · ${o.housing.houses[0].neighborhoodName}` : ''}
-              ${o.housing.houses[0].plotID != null ? html` · Plot ${o.housing.houses[0].plotID}` : ''}
-            </div>`}
-          <div class="g-rows">
-            ${o.list.map(c => {
-              // Never-synced registered characters carry almost none of the
-              // usual fields (no addon has ever run for them), so they get
-              // their own compact row rather than a normal one full of dashes.
-              if (c.neverSynced) {
-                return html`
-                  <div class="g-row g-row-unsynced">
-                    <div class="g-row-top">
-                      <span class="g-name" style="color:var(--wow-muted);">${wowFullName(c)}</span>
-                      <span class="g-spec">${wowRealmLabel(c)}</span>
-                      <span class="g-gap"></span>
-                      <span class="g-tag" style="opacity:0.6;">addon not synced</span>
-                    </div>
-                    ${c.publicDecorCount != null && html`
-                      <div class="g-row-stats">
-                        <span class="g-stat"><i>decor</i><b>${c.publicDecorCount.toLocaleString()}</b></span>
-                      </div>`}
-                  </div>`;
-              }
-              const profs = (c.professions || []).map(p => p.name).filter(Boolean);
-              const locks = (c.lockouts || []).length;
-              return html`
-                <div class="g-row" style="--cc:${classColor(c.class)};">
-                  <div class="g-row-top">
-                    ${classIcon(c.class) ? html`<img class="g-icon" src=${classIcon(c.class)} alt=""
-                         onError=${e => { e.target.style.visibility = 'hidden'; }} />` : ''}
-                    <span class="g-name" style="color:${classColor(c.class)};">${wowFullName(c)}</span>
-                    <span class="g-spec">${wowClassLine(c)}</span>
-                    <span class="g-gap"></span>
-                    ${c.keystone?.level ? html`<span class="g-tag key">🗝 +${c.keystone.level}</span>` : ''}
-                    ${locks ? html`<span class="g-tag lock">🔒 ${locks}</span>` : ''}
-                  </div>
-                  <div class="g-row-stats">
-                    <span class="g-stat"><i>ilvl</i><b style="color:${ilvlColor(c.ilvl)};">${c.ilvl ? Math.round(c.ilvl) : '—'}</b></span>
-                    ${c.mine && c.gold != null ? html`<span class="g-stat"><i>gold</i><b class="gold">${goldStr(c.gold)}</b></span>` : ''}
-                    ${c.played ? html`<span class="g-stat"><i>played</i><b>${playedStr(c.played)}</b></span>` : ''}
-                    ${profs.length ? html`<span class="g-stat"><i>prof</i><b>${profs.join(' / ')}</b></span>` : ''}
-                    ${c.publicDecorCount != null ? html`<span class="g-stat"><i>decor</i><b>${c.publicDecorCount.toLocaleString()}</b></span>` : ''}
-                  </div>
-                </div>`;
-            })}
-          </div>
-        </div>`)}
-
-      ${(agg.items || []).length > 0 && html`
-        <div class="group-card">
-          <div class="group-title">Most Held Items</div>
-          <div class="g-items">
-            ${(agg.items || []).slice(0, 15).map(it => html`
-              <div class="g-item">
-                <a href=${`https://www.wowhead.com/item=${it.id}`} data-wowhead=${`item=${it.id}`}
-                   target="_blank" rel="noopener">${it.name || ('item ' + it.id)}</a>
-                <span class="g-item-total">${it.total}</span>
-                <span class="g-item-holders">×${it.holders}</span>
-              </div>`)}
-          </div>
-        </div>`}
-    </div>
-  `;
+  return gained > 0 && secs >= 300 ? gained / secs * 3600 : null;
 }
 
+function WowGroup({ addon, addonErr, onReload, game = 'retail' }) {
+  const empty = wowAddonEmptyState(addon, addonErr);
+  const [online, setOnline] = useState([]);
+  const [done, setDone] = useState({});
+  const [dungeons, setDungeons] = useState(foreverDungeonData);
+  const [q, setQ] = useState('');
+  const forever = game === 'forever';
+  const chars = addon?.characters || [];
+  useEffect(() => {
+    let off = false;
+    const load = () => req('/api/online').then(r => r.ok ? r.json() : []).then(j => { if (!off) setOnline(Array.isArray(j) ? j : []); }).catch(() => {});
+    load(); const iv = setInterval(load, 30000);
+    return () => { off = true; clearInterval(iv); };
+  }, []);
+  useEffect(() => {
+    if (!forever) return;
+    if (!dungeons) loadForeverDungeons().then(setDungeons);
+    let off = false;
+    for (const c of chars.filter(x => !x.neverSynced)) {
+      req(`/api/wow/forever/quests-done?region=${String(c.region || 'us').toLowerCase()}&realm=${encodeURIComponent(c.realm)}&name=${encodeURIComponent(c.name)}`)
+        .then(r => r.ok ? r.json() : null).then(j => { if (!off && j) setDone(d => ({ ...d, [c.char_key]: new Set(j.ids) })); }).catch(() => {});
+    }
+    return () => { off = true; };
+  }, [forever, chars.map(c => c.char_key).join(',')]);
+  if (empty) return empty;
+  const agg = addon.aggregate || {};
+  const synced = chars.filter(c => !c.neverSynced);
+  const gameRe = forever ? /forever/i : /warcraft(?!.*forever)/i;
+  const playing = new Set(online.filter(p => p.game && gameRe.test(p.game)).map(p => p.name));
+  const players = [...new Set(chars.map(c => c.player_name))];
+
+  // ── Who's on ──
+  const presence = synced.slice().sort((a, b) => (playing.has(b.player_name) - playing.has(a.player_name)) || (b.updated_at || 0) - (a.updated_at || 0)).map(c => {
+    const live = playing.has(c.player_name);
+    const z = c.zone?.zone ? `${c.zone.zone}${c.zone.subzone && c.zone.subzone !== c.zone.zone ? ` · ${c.zone.subzone}` : ''}` : null;
+    return html`<div class="gp-pc">
+      <div class="gp-av" style="border-color:${gpColor(c)};">${(c.name || '?')[0]}<i class=${live ? 'live' : ''}></i></div>
+      <div style="min-width:0;">
+        <div class="gp-who" style="color:${gpColor(c)};">${c.name}${gpSide(c) && html`<span class="gp-fac ${gpSide(c)}">${gpSide(c) === 'H' ? 'Horde' : 'Alliance'}</span>`}</div>
+        <div class="gp-meta">${c.player_name} · lvl ${c.level ?? '?'} ${c.class || ''} · ${live ? html`<b style="color:var(--wow-green);">playing now</b>` : `synced ${gpAgo(c.updated_at)}`}${z ? ` · ${z}` : ''}</div>
+      </div>
+    </div>`;
+  });
+
+  // ── Party finder (Forever): dungeons fitting 2+ players on the same side ──
+  let party = null;
+  if (forever && dungeons) {
+    const bySide = {};
+    for (const c of synced) { const sd = gpSide(c); if (sd) (bySide[sd] ||= []).push(c); }
+    const sides = Object.values(bySide).filter(l => new Set(l.map(c => c.player_name)).size >= 2);
+    const matches = [];
+    for (const list of sides) for (const d of dungeons.filter(d => !d.raid)) {
+      const fit = list.filter(c => !(d.faction && d.faction !== gpSide(c)) && c.level >= d.min - 1 && c.level <= d.max);
+      // One character per player: the one whose level fits best.
+      const per = {}; for (const c of fit) if (!per[c.player_name] || c.level > per[c.player_name].level) per[c.player_name] = c;
+      const team = Object.values(per);
+      if (team.length < 2) continue;
+      const needs = team.map(c => ({ c, q: d.quests.filter(x => !(x.faction && x.faction !== gpSide(c)) && x.req <= c.level && !done[c.char_key]?.has(x.id)) }));
+      matches.push({ d, needs, score: needs.reduce((a, n) => a + n.q.length, 0) + team.length * 10 });
+    }
+    matches.sort((a, b) => b.score - a.score);
+    const hordeP = new Set((bySide.H || []).map(c => c.player_name)), allyP = new Set((bySide.A || []).map(c => c.player_name));
+    const split = !sides.length && hordeP.size && allyP.size;
+    party = html`<div class="wow-card"><div class="card-header"><div class="card-title"><div class="dot dot-green"></div> Party finder</div><span class="gp-sub">dungeons that fit 2+ of you right now</span></div>
+      <div class="card-body">
+        ${split && html`<div class="gp-warn">${[...hordeP].join(', ')} ${hordeP.size > 1 ? 'are' : 'is'} <b>Horde</b> and ${[...allyP].join(', ')} ${allyP.size > 1 ? 'are' : 'is'} <b>Alliance</b>, so you can't group in Forever. A character on the other side would open this up.</div>`}
+        ${matches.slice(0, 4).map(m => html`<div class="gp-pf">
+          <div class="gp-pf-top"><b>${m.d.name}</b><span>levels ${m.d.min}–${m.d.max}${m.d.zone ? ` · ${m.d.zone}` : ''}</span></div>
+          <div class="gp-chips">${m.needs.map(n => html`<span class="gp-chip"><span style="color:${gpColor(n.c)};">${n.c.name} ${n.c.level}</span> · ${n.q.length ? html`needs ${n.q.slice(0, 3).map((x, i) => html`${i ? ', ' : ''}<em>${x.name}</em>`)}${n.q.length > 3 ? ` +${n.q.length - 3}` : ''}` : 'quests done'}</span>`)}</div>
+        </div>`)}
+        ${!matches.length && !split && html`<div class="empty">No dungeon fits two players' levels on the same side right now.</div>`}
+      </div></div>`;
+  }
+
+  // ── Leveling race (Forever) ──
+  const race = forever ? html`<div class="wow-card"><div class="card-header"><div class="card-title"><div class="dot dot-gold"></div> Leveling race</div><span class="gp-sub">purple = this level · blue = rested</span></div>
+    <div class="card-body gp-race">${synced.slice().sort((a, b) => (b.level || 0) - (a.level || 0) || ((b.progress?.xp || 0) / (b.progress?.xpMax || 1)) - ((a.progress?.xp || 0) / (a.progress?.xpMax || 1))).map(c => {
+      const p = c.progress || {}, pct = p.xpMax ? Math.min(100, p.xp / p.xpMax * 100) : 0, rest = p.xpMax && p.rested ? Math.min(100, (p.xp + p.rested) / p.xpMax * 100) : pct;
+      const rate = gpXpRate(c), eta = rate && p.xpMax ? (p.xpMax - p.xp) / rate * 60 : null;
+      return html`<div class="gp-rr"><div class="gp-nm" style="color:${gpColor(c)};">${c.name}<small>${c.player_name} · ${c.class || ''}</small></div>
+        <div class="gp-bar"><i class="rest" style="width:${rest}%"></i><i style="width:${pct}%"></i><span>${c.level ?? '?'} · ${Math.round(pct)}%</span></div>
+        <div class="gp-rate">${rate ? html`<b>${Math.round(rate).toLocaleString()}</b> XP/h · ding ~${eta < 60 ? `${Math.round(eta)}m` : `${(eta / 60).toFixed(1)}h`}` : p.rested && rest >= 99 ? 'fully rested' : `synced ${gpAgo(c.updated_at)}`}</div></div>`;
+    })}</div></div>` : null;
+
+  // ── Profession coverage ──
+  const MAIN = ['Alchemy', 'Blacksmithing', 'Enchanting', 'Engineering', 'Herbalism', 'Inscription', 'Jewelcrafting', 'Leatherworking', 'Mining', 'Skinning', 'Tailoring'];
+  const SEC = ['Cooking', 'First Aid', 'Fishing'];
+  const profOf = c => { const m = {}; for (const k of (c.skills || [])) if (k.group === 'Professions' || k.group === 'Secondary Skills') m[k.name] = k; for (const k of (c.professions || [])) if (!m[k.name]) m[k.name] = { name: k.name, rank: k.rank ?? k.skillLevel, max: k.maxRank ?? k.maxSkillLevel }; return m; };
+  const pm = synced.map(c => ({ c, m: profOf(c) }));
+  const rowsP = [...MAIN, ...SEC].filter(n => forever ? n !== 'Inscription' && n !== 'Jewelcrafting' : true).filter(n => pm.some(x => x.m[n]) || SEC.includes(n));
+  const nobody = MAIN.filter(n => forever ? n !== 'Inscription' && n !== 'Jewelcrafting' : true).filter(n => !pm.some(x => x.m[n]));
+  const coverage = html`<div class="wow-card"><div class="card-header"><div class="card-title"><div class="dot dot-gold"></div> Profession coverage</div><span class="gp-sub">who can make or gather what</span></div>
+    <div class="card-body" style="overflow-x:auto;"><table class="gp-mx"><thead><tr><th>Profession</th>${pm.map(x => html`<th style="color:${gpColor(x.c)};">${x.c.name}</th>`)}</tr></thead>
+      <tbody>${rowsP.filter(n => pm.some(x => x.m[n])).map(n => html`<tr><td><img src=${fskIcon(n)} alt="" class="gp-ico" />${n}</td>${pm.map(x => {
+        const k = x.m[n]; if (!k) return html`<td class="none">·</td>`;
+        const r = FSK_RANKS.find(y => y.cap >= (k.max || 0)) || FSK_RANKS[3];
+        const tr = forever && r.next && ((k.rank || 0) >= (k.max || 0) || ((k.rank || 0) >= r.skill && (x.c.level || 0) >= r.lvl));
+        const best = Math.max(...pm.map(y => y.m[n]?.rank || 0)) === k.rank;
+        return html`<td class="v ${tr ? 'train' : best ? 'hi' : ''}" title=${tr ? `Can train ${r.next}` : `${k.rank}/${k.max}`}>${k.rank ?? '?'}</td>`;
+      })}</tr>`)}
+      ${nobody.length > 0 && html`<tr class="gap"><td>Nobody has</td><td colspan=${pm.length}>${nobody.join(' · ')}</td></tr>`}</tbody></table>
+      ${forever && html`<div class="gp-sub" style="margin:6px 0 0;">Gold-tinted = ready to train the next rank.</div>`}</div></div>`;
+
+  // ── Who has it? (opens on the most valuable holdings) ──
+  const items = agg.items || [];
+  const term = q.trim().toLowerCase();
+  const shown = term ? items.filter(it => (it.name || '').toLowerCase().includes(term)).slice(0, 25) : items.filter(it => it.value > 0).slice(0, 12);
+  const iconOf = id => foreverProfData?.items?.[id]?.icon;
+  const whoHas = html`<div class="wow-card"><div class="card-header"><div class="card-title"><div class="dot dot-gold"></div> Who has it?</div><span class="gp-sub">bags + banks · private bags show as "group member"</span></div>
+    <div class="card-body">
+      <input class="gp-search" type="search" placeholder="Search everyone's items…" value=${q} onInput=${e => setQ(e.target.value)} aria-label="Search items" />
+      <div class="gp-sub" style="margin:8px 0 4px;">${term ? `${shown.length} match${shown.length === 1 ? '' : 'es'}` : 'Most valuable holdings'}</div>
+      ${shown.map(it => html`<div class="gp-ri">
+        ${iconOf(it.id) ? html`<img src=${`https://render.worldofwarcraft.com/us/icons/56/${iconOf(it.id)}.jpg`} alt="" class="gp-ico lg" />` : html`<span class="gp-ico lg gp-ico-ph"></span>`}
+        <div style="flex:1;min-width:0;">
+          <div style="color:${gpQuality[it.quality] || 'var(--wow-text)'};" data-wowhead=${`item=${it.id}${forever ? '&domain=forever' : ''}`}>${it.name || `Item ${it.id}`}</div>
+          <div class="gp-hold">${[...(it.by || []).map(b => `${b.name} ${b.count}`), ...(it.hidden ? [`group member${it.holders - (it.by || []).length > 1 ? 's' : ''} ${it.hidden}`] : [])].join(' · ')}</div>
+        </div>
+        <div style="text-align:right;"><div class="gp-q">${it.total.toLocaleString()}</div>${it.value > 0 && html`<div class="gp-val" title=${it.priceSource === 'ah' ? 'auction price' : 'vendor price'}>${gpMoney(it.value)}</div>`}</div>
+      </div>`)}
+      ${!shown.length && html`<div class="empty">${term ? `Nobody has anything matching "${q}".` : 'No item values yet.'}</div>`}
+    </div></div>`;
+
+  // ── Right column ──
+  const deaths = synced.flatMap(c => (c.deaths || []).map(d => ({ ...d, c }))).sort((a, b) => (b.t || 0) - (a.t || 0));
+  const week = deaths.filter(d => d.t > Date.now() / 1000 - 7 * 86400).length;
+  const deathCard = html`<div class="wow-card"><div class="card-header"><div class="card-title"><div class="dot" style="background:var(--wow-red);"></div> Deaths</div><span class="gp-sub">last 7 days · ${week}</span></div>
+    <div class="card-body">${deaths.length ? deaths.slice(0, 8).map(d => html`<div class="gp-fi"><time>${new Date(d.t * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</time>
+      <div><b style="color:${gpColor(d.c)};">${d.c.name}</b> <span style="color:var(--wow-red);">✕</span> ${d.killer ? `${d.killer}${d.ability ? ` (${d.ability})` : ''}` : 'unknown cause'}, ${d.zone || '?'}${d.level ? `, lvl ${d.level}` : ''}${d.hardcore ? html` <b style="color:var(--wow-red);">HARDCORE</b>` : ''}</div></div>`)
+      : html`<div class="empty">No deaths recorded. Nice.</div>`}</div></div>`;
+  const goldCard = html`<div class="wow-card"><div class="card-header"><div class="card-title"><div class="dot dot-gold"></div> Group gold</div><span class="group-reload" style="margin-left:auto;cursor:pointer;" onClick=${onReload} title="Reload addon data">⟳</span></div>
+    <div class="card-body"><div class="gp-big">${goldStr(agg.gold?.total)}</div>
+      <div class="gp-sub" style="margin:6px 0 8px;">Combined across ${players.length} player${players.length === 1 ? '' : 's'}. Others' exact gold stays hidden; you only see your own rank.</div>
+      ${agg.gold?.myRank && html`<div class="gp-kv"><span>Your ${goldStr(agg.gold.myTotal)}</span><span>#${agg.gold.myRank} of ${agg.gold.players}</span></div>`}</div></div>`;
+  const held = items.slice().sort((a, b) => b.total - a.total).slice(0, 8);
+  const heldCard = held.length ? html`<div class="wow-card"><div class="card-header"><div class="card-title"><div class="dot"></div> Most held items</div></div>
+    <div class="card-body">${held.map(it => html`<div class="gp-kv"><span style="color:${gpQuality[it.quality] || 'var(--wow-text)'};">${it.name || `Item ${it.id}`}</span><span>${it.total.toLocaleString()} · ${it.holders} holder${it.holders === 1 ? '' : 's'}</span></div>`)}</div></div>` : null;
+  const houses = !forever ? players.map(pn => ({ pn, h: chars.filter(c => c.player_name === pn && c.housing).sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0))[0]?.housing?.houses?.[0] })).filter(x => x.h) : [];
+  const houseCard = houses.length ? html`<div class="wow-card"><div class="card-header"><div class="card-title"><div class="dot"></div> Housing</div></div>
+    <div class="card-body">${houses.map(x => html`<div class="gp-kv"><span>${x.pn} · ${x.h.houseName || 'Unnamed house'}</span><span>${x.h.neighborhoodName || ''}${x.h.plotID != null ? ` · plot ${x.h.plotID}` : ''}</span></div>`)}</div></div>` : null;
+  const syncCard = html`<div class="wow-card"><div class="card-header"><div class="card-title"><div class="dot"></div> Addon sync</div><span class="gp-sub">is everyone reporting?</span></div>
+    <div class="card-body">${chars.map(c => {
+      const age = c.neverSynced ? Infinity : Date.now() / 1000 - (c.updated_at || 0);
+      const col = c.neverSynced ? 'var(--wow-red)' : age < 6 * 3600 ? 'var(--wow-green)' : age < 3 * 86400 ? 'var(--wow-gold)' : 'var(--wow-red)';
+      return html`<div class="gp-kv"><span style="color:${gpColor(c)};">${c.name} <small style="color:var(--wow-muted);">${c.player_name}</small></span><span style="color:${col};">${c.neverSynced ? 'never synced' : gpAgo(c.updated_at)}</span></div>`;
+    })}</div></div>`;
+
+  return html`<div class="gp">
+    <div class="gp-presence">${presence}</div>
+    <div class="gp-cols">
+      <div class="gp-stack">${party}${race}${coverage}${whoHas}</div>
+      <div class="gp-stack">${goldCard}${deathCard}${heldCard}${houseCard}${syncCard}</div>
+    </div>
+  </div>`;
+}
 function WowKeys({ addon, addonErr, onReload }) {
   const empty = wowAddonEmptyState(addon, addonErr);
   if (empty) return empty;
@@ -5911,7 +6011,9 @@ export function WowTab({ me }) {
   gameRef.current = game;
   const [activeChar, setActiveChar] = useState(-1); // -1 = Overview/Roster
   const [subTab, setSubTab] = useState(
-    (typeof window !== 'undefined' && window.GZN_WOW_ROUTE) || HOST.defaultTab || 'overview');
+    (typeof window !== 'undefined' && window.GZN_WOW_ROUTE) || HOST.defaultTab || 'hub');
+  // Last Characters sub-tab, so the Characters tab returns to it.
+  const lastCharSubRef = useRef('overview');
   const [loading, setLoading] = useState(true);
   const [dataTick, setDataTick] = useState(0); // Forces re-render when background data loads
   const [resetStr, setResetStr] = useState('—');
@@ -6154,11 +6256,23 @@ export function WowTab({ me }) {
   ];
   // No AH data and no Mythic+/vault in Forever, so those tabs go.
   const tabs = isForever ? allTabs.filter(t => t.id !== 'ah' && t.id !== 'keys') : allTabs;
+  // Two levels (2026-12-01): per-character views live under Characters with their
+  // own sub-tab row and the character bar; everything else is top level. Sub-tab ids
+  // are unchanged, so #wow/<id> links keep working.
+  const CHAR_SUBS = ['overview', 'world', 'professions', 'pve', 'pvp', 'keys'];
+  const inChars = CHAR_SUBS.includes(subTab);
+  const subTabs = tabs.filter(t => CHAR_SUBS.includes(t.id));
+  const topTabs = [
+    ...tabs.filter(t => t.id === 'hub'),
+    { id: '_chars', icon: '🧙', label: 'Characters', short: 'Chars' },
+    ...tabs.filter(t => !CHAR_SUBS.includes(t.id) && t.id !== 'hub').map(t => t.id === 'addon' ? { ...t, label: 'Addons', short: 'Addons' } : t),
+  ];
 
   // Host tabs render an empty slot; the host fills it. This fires after the
   // slot is in the DOM and again on every tab change, so switching away and
   // back re-populates it.
   useEffect(() => {
+    if (['overview', 'world', 'professions', 'pve', 'pvp', 'keys'].includes(subTab)) lastCharSubRef.current = subTab;
     if ((HOST.extraTabs || []).some(t => t.id === subTab) && HOST.onHostTab) HOST.onHostTab(subTab);
     // Report the sub-tab so the host can keep #wow/<sub> in the URL.
     if (typeof window !== 'undefined' && window.wowRouteSubTab) window.wowRouteSubTab(subTab);
@@ -6211,16 +6325,27 @@ export function WowTab({ me }) {
         </div>`}
       </div>
       <div class="wow-nav-tabs">
-        ${tabs.map(t => html`
-          <div class="wow-nav-tab ${subTab === t.id ? `active tab-${t.id}`:''}" title="${t.label}" onClick=${() => {
+        ${topTabs.map(t => {
+          const on = t.id === '_chars' ? inChars : subTab === t.id;
+          return html`
+          <div class="wow-nav-tab ${on ? `active tab-${t.id}` : ''}" title="${t.label}" onClick=${() => {
+            if (t.id === '_chars') { const last = lastCharSubRef.current; setSubTab(subTabs.some(x => x.id === last) ? last : 'overview'); if ((subTabs.some(x => x.id === last) ? last : 'overview') === 'overview') setActiveChar(-1); }
+            else setSubTab(t.id);
+          }}>
+            <span class="tab-icon">${t.icon}</span><span class="tab-label"> ${t.label}</span><span class="tab-label-short"> ${t.short || t.label}</span>
+          </div>`;
+        })}
+      </div>
+      ${inChars && html`<div class="wow-nav-tabs wow-sub-tabs">
+        ${subTabs.map(t => html`
+          <div class="wow-nav-tab ${subTab === t.id ? `active tab-${t.id}` : ''}" title="${t.label}" onClick=${() => {
             setSubTab(t.id);
             if (t.id === 'overview') setActiveChar(-1);
           }}>
             <span class="tab-icon">${t.icon}</span><span class="tab-label"> ${t.label}</span><span class="tab-label-short"> ${t.short || t.label}</span>
-          </div>
-        `)}
-      </div>
-      <${WowCharBar} characters=${characters} activeChar=${activeChar} subTab=${subTab} onSelect=${(idx) => { setActiveChar(idx); if (idx === -1) { if (!['world', 'pve', 'pvp', 'professions'].includes(subTab)) setSubTab('overview'); } else if (subTab === 'overview') setSubTab('world'); }} charCacheRef=${charCacheRef} dataTick=${dataTick} />
+          </div>`)}
+      </div>`}
+      ${inChars && html`<${WowCharBar} characters=${characters} activeChar=${activeChar} subTab=${subTab} onSelect=${(idx) => { setActiveChar(idx); if (idx === -1) { if (!['world', 'pve', 'pvp', 'professions'].includes(subTab)) setSubTab('overview'); } else if (subTab === 'overview') setSubTab('world'); }} charCacheRef=${charCacheRef} dataTick=${dataTick} />`}
       ${loading ? html`<div style="padding: 20px; color: var(--wow-muted);">Loading roster...</div>` : html`
         ${subTab === 'hub'     && html`<${WowHub} addon=${addon} addonErr=${addonErr} onReload=${loadAddon} charCacheRef=${charCacheRef} onOpen=${(tab) => setSubTab(tab)} roster=${characters} />`}
         ${subTab === 'overview' && html`<${WowOverview} characters=${characters} charCacheRef=${charCacheRef} affixCacheRef=${affixCacheRef} onSelectChar=${setActiveChar} onSubTab=${setSubTab} dataTick=${dataTick} addon=${addon} isForever=${isForever} />`}
@@ -6234,7 +6359,7 @@ export function WowTab({ me }) {
         ${subTab === 'pvp' && activeChar === -1 && html`<${WowRosterView} kind="pvp" characters=${characters} charCacheRef=${charCacheRef} addon=${addon} onPick=${setActiveChar} dataTick=${dataTick} />`}
         ${subTab === 'pve' && activeChar !== -1 && html`<${WowPVE}      character=${characters[activeChar]} charCacheRef=${charCacheRef} dataTick=${dataTick} addon=${addon} />`}
         ${subTab === 'pvp' && activeChar !== -1 && html`<${WowPVP}      character=${characters[activeChar]} charCacheRef=${charCacheRef} dataTick=${dataTick} />`}
-        ${subTab === 'group'   && html`<${WowGroup} addon=${addon} addonErr=${addonErr} onReload=${loadAddon} />`}
+        ${subTab === 'group'   && html`<${WowGroup} addon=${addon} addonErr=${addonErr} onReload=${loadAddon} game=${isForever ? 'forever' : 'retail'} />`}
         ${subTab === 'keys'    && html`<${WowKeys}  addon=${addon} addonErr=${addonErr} onReload=${loadAddon} />`}
         ${subTab === 'pulls'   && html`<${WowPulls} />`}
         ${subTab === 'account' && html`<${WowAccount} me=${me} characters=${characters} onRefresh=${loadCharacters} privacy=${privacy} onPrivacyChange=${setPrivacy} game=${game} />`}
