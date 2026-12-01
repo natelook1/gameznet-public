@@ -368,6 +368,65 @@
     #view-map:fullscreen { background: #0b1016; }
     .menu-btn { display: none; background: none; border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 4px 9px; font-size: 16px; margin-right: 8px; }
   </style>
+<script>
+/* gzn-sse:begin - canonical copy is tools/gzn-sse.js; tools/inject-gzn-sse.js pastes it into
+   templates/index.html and static/{satisfactory,zomboid,conan-exiles}.html, check-syntax compares.
+   One SSE connection per URL across every tab of this origin. The tab holding a Web Lock opens
+   the real EventSource and relays its events over a BroadcastChannel; the other tabs listen.
+   When that tab closes (or the page calls close(), e.g. when hidden) the next tab takes over.
+   Why: browsers allow 6 HTTP/1.1 connections per host, and the desktop app (gameznet.local)
+   used 3 streams per tab, so a second tab hung on "connecting" (2026-11-30). */
+window.SharedEventSource = window.SharedEventSource || (function () {
+  if (!(window.navigator && navigator.locks && window.BroadcastChannel)) return window.EventSource;
+  return class SharedEventSource {
+    constructor(url) {
+      this.url = url; this.on = {}; this.onmessage = null; this.onerror = null;
+      this.es = null; this.types = new Set(); this.closed = false; this.release = null;
+      const key = 'gzn-sse:' + new URL(url, location.href).href;
+      this.bc = new BroadcastChannel(key);
+      this.bc.onmessage = (e) => {
+        const m = e.data || {};
+        if (m.k === 'ev') this._fire(m.t, m.d);
+        else if (m.k === 'want') { if (this.es) this._want(m.t); }
+        else if (m.k === 'hello') { if (!this.es) for (const t of Object.keys(this.on)) this.bc.postMessage({ k: 'want', t }); }
+      };
+      this.ac = new AbortController();
+      navigator.locks.request(key, { signal: this.ac.signal }, () => {
+        if (this.closed) return;
+        this.es = new EventSource(url);
+        this.es.onerror = () => { this.bc.postMessage({ k: 'ev', t: 'error', d: null }); this._fire('error', null); };
+        for (const t of ['message', ...Object.keys(this.on)]) this._want(t);
+        this.bc.postMessage({ k: 'hello' });   // listening tabs re-announce the event types they need
+        return new Promise((r) => { this.release = r; });
+      }).catch(() => {});
+    }
+    _want(t) {
+      if (t === 'error' || this.types.has(t)) return;
+      this.types.add(t);
+      this.es.addEventListener(t, (e) => { this.bc.postMessage({ k: 'ev', t, d: e.data }); this._fire(t, e.data); });
+    }
+    _fire(t, d) {
+      const ev = { type: t, data: d };
+      if (t === 'message' && this.onmessage) this.onmessage(ev);
+      if (t === 'error' && this.onerror) this.onerror(ev);
+      for (const f of this.on[t] || []) { try { f(ev); } catch (err) { console.error(err); } }
+    }
+    addEventListener(t, f) {
+      (this.on[t] = this.on[t] || []).push(f);
+      if (this.es) this._want(t); else this.bc.postMessage({ k: 'want', t });
+    }
+    removeEventListener(t, f) { this.on[t] = (this.on[t] || []).filter((x) => x !== f); }
+    close() {
+      if (this.closed) return;
+      this.closed = true; this.ac.abort();
+      if (this.es) { this.es.close(); this.es = null; }
+      if (this.release) this.release();
+      this.bc.close();
+    }
+  };
+})();
+/* gzn-sse:end */
+</script>
 </head>
 <body>
 <div class="container">
@@ -1305,7 +1364,7 @@
     if (!mode || typeof EventSource === 'undefined') return;
     esMode = mode;
     const qs = `q=${mode}` + (GZN_TOKEN ? `&token=${encodeURIComponent(GZN_TOKEN)}` : '') + (SHARE ? `&share=${encodeURIComponent(SHARE)}` : '');
-    es = new EventSource(`${API}/live/stream?${qs}`);
+    es = new SharedEventSource(`${API}/live/stream?${qs}`);
     es.addEventListener('frame', e => { lastFrameAt = Date.now(); try { ingest(JSON.parse(e.data)); } catch {} });
     es.addEventListener('mapdelta', e => { try { applyMapDelta(JSON.parse(e.data)); } catch {} });
     es.addEventListener('stats', e => { try { onStats(JSON.parse(e.data)); } catch {} });

@@ -5206,7 +5206,7 @@ function WowPulls() {
     let es = null;
     try {
       const tok = authPair().token;
-      es = tok ? new EventSource(`${PUBLIC_ORIGIN}/api/wow/combatlog/stream?token=${encodeURIComponent(tok)}`) : null;
+      es = tok ? new (window.SharedEventSource || EventSource)(`${PUBLIC_ORIGIN}/api/wow/combatlog/stream?token=${encodeURIComponent(tok)}`) : null;
       if (es) es.onmessage = (m) => {
         try { if (JSON.parse(m.data)?.type === 'pull') loadPulls(); } catch {}
       };
