@@ -1399,28 +1399,45 @@ const FOREVER_ZONES = [
   { name: 'Mount Hyjal', min: 55, max: 60, isNew: true },
   { name: 'Eastern Plaguelands · Silithus', min: 55, max: 60 },
 ];
+// Dungeons: names and ranges from the Forever client build 1.60.1.71139 (as packaged in the
+// Forever Leveling Guide addon's wowF_Mazmorras.lua, 2026-11-30), except Razorfen Downs and
+// Uldaman: the client lists 25-46 and 30-51 (entry level, not a sensible "go now" range),
+// so they keep the community ranges. faction: 'H'/'A' = that side only.
 const FOREVER_DUNGEONS = [
-  { name: 'Ragefire Chasm', min: 13, max: 18, tile: ZT + 'ragefire-chasm-small.jpg' },
-  { name: 'Wailing Caverns', min: 17, max: 24, tile: ZT + 'wailing-caverns-small.jpg' },
+  { name: 'Ragefire Chasm', min: 13, max: 18, faction: 'H', tile: ZT + 'ragefire-chasm-small.jpg' },
+  { name: 'Hall of Thanes', min: 13, max: 20, isNew: true },
+  { name: 'Ruins of Lordaeron', min: 15, max: 22, isNew: true },
+  { name: 'Wailing Caverns', min: 15, max: 24, tile: ZT + 'wailing-caverns-small.jpg' },
   { name: 'The Deadmines', min: 17, max: 26, tile: ZT + 'deadmines-small.jpg' },
-  { name: 'Shadowfang Keep', min: 22, max: 30, tile: ZT + 'shadowfang-keep-small.jpg' },
+  { name: 'Shadowfang Keep', min: 20, max: 30, tile: ZT + 'shadowfang-keep-small.jpg' },
   { name: 'Blackfathom Deeps', min: 24, max: 32, tile: ZT + 'blackfathom-deeps-small.jpg' },
-  { name: 'The Stockade', min: 24, max: 32, tile: ZT + 'the-stockade-small.jpg' },
+  { name: 'The Stockade', min: 24, max: 32, faction: 'A', tile: ZT + 'the-stockade-small.jpg' },
+  { name: 'Excavation Site: Wetlands', min: 26, max: 31, isNew: true },
+  { name: 'City of Dalaran', min: 28, max: 35, isNew: true },
   { name: 'Gnomeregan', min: 29, max: 38, tile: ZT + 'gnomeregan-small.jpg' },
   { name: 'Razorfen Kraul', min: 29, max: 38, tile: ZT + 'razorfen-kraul-small.jpg' },
-  { name: 'Scarlet Monastery', min: 34, max: 45, tile: ZT + 'scarlet-monastery-small.jpg' },
+  { name: 'Scarlet Monastery: Graveyard', min: 30, max: 38, tile: ZT + 'scarlet-monastery-small.jpg' },
+  { name: 'Scarlet Monastery: Library', min: 33, max: 41, tile: ZT + 'scarlet-monastery-small.jpg' },
+  { name: 'The Drowned City', min: 35, max: 42, isNew: true },
+  { name: 'Scarlet Monastery: Armory', min: 36, max: 44, tile: ZT + 'scarlet-monastery-small.jpg' },
   { name: 'Razorfen Downs', min: 37, max: 46, tile: ZT + 'razorfen-downs-small.jpg' },
-  { name: "Krol'dok Stronghold", min: 40, max: 45, isNew: true },
+  { name: 'Scarlet Monastery: Cathedral', min: 38, max: 46, tile: ZT + 'scarlet-monastery-small.jpg' },
+  { name: "Krol'dok Stronghold", min: 40, max: 47, isNew: true },
   { name: 'Uldaman', min: 41, max: 51, tile: ZT + 'uldaman-small.jpg' },
   { name: "Zul'Farrak", min: 44, max: 54, tile: ZT + 'zulfarrak-small.jpg' },
   { name: 'Maraudon', min: 46, max: 55, tile: ZT + 'maraudon-small.jpg' },
+  { name: 'Alcaz Prison', min: 48, max: 55, isNew: true },
   { name: 'Sunken Temple', min: 50, max: 60, tile: ZT + 'the-temple-of-atalhakkar-small.jpg' },
   { name: 'Blackrock Depths', min: 52, max: 60, tile: ZT + 'blackrock-depths-small.jpg' },
+  { name: 'Dire Maul: East', min: 54, max: 60, tile: ZT + 'dire-maul-small.jpg' },
+  { name: 'Blackmaw Hold', min: 55, max: 60, isNew: true },
   { name: 'Lower Blackrock Spire', min: 55, max: 60, tile: ZT + 'lower-blackrock-spire-small.jpg' },
-  { name: 'Dire Maul', min: 55, max: 60, tile: ZT + 'dire-maul-small.jpg' },
+  { name: 'Dire Maul: North', min: 56, max: 60, tile: ZT + 'dire-maul-small.jpg' },
+  { name: 'Dire Maul: West', min: 56, max: 60, tile: ZT + 'dire-maul-small.jpg' },
   { name: 'Scholomance', min: 58, max: 60, tile: ZT + 'scholomance-small.jpg' },
   { name: 'Stratholme', min: 58, max: 60, tile: ZT + 'stratholme-small.jpg' },
-  { name: 'Upper Blackrock Spire', min: 58, max: 60, tile: ZT + 'lower-blackrock-spire-small.jpg' },
+  { name: "The Shaper's Terrace", min: 58, max: 60, isNew: true },
+  { name: 'Upper Blackrock Spire', min: 59, max: 60, tile: ZT + 'lower-blackrock-spire-small.jpg' },
   { name: 'Barrow Deeps (10-player raid)', min: 60, max: 60, raid: true, isNew: true },
   { name: 'Hyjal Summit (20-player raid)', min: 60, max: 60, raid: true, isNew: true },
   { name: "Onyxia's Lair", min: 60, max: 60, raid: true },
@@ -1432,8 +1449,9 @@ const FOREVER_DUNGEONS = [
   { name: 'Naxxramas', min: 60, max: 60, raid: true },
 ];
 // Zones and dungeons that fit a level right now (Hub "where to level").
-function foreverSuggestions(lvl) {
-  const fits = r => lvl >= r.min - 1 && lvl <= r.max;
+function foreverSuggestions(lvl, faction) {
+  const side = /^h/i.test(faction || '') ? 'H' : /^a/i.test(faction || '') ? 'A' : null;
+  const fits = r => lvl >= r.min - 1 && lvl <= r.max && !(side && r.faction && r.faction !== side);
   return {
     zones: FOREVER_ZONES.filter(fits).slice(-3),
     dungeons: FOREVER_DUNGEONS.filter(d => !d.raid && fits(d)).slice(-3),
@@ -1446,7 +1464,7 @@ function getForeverDungeonUnlocks(lvl) {
   return FOREVER_DUNGEONS.map(d => {
     const status = lvl < d.min ? 'ds-locked' : lvl <= d.max ? 'ds-current' : 'ds-unlocked';
     const label = lvl < d.min ? `LVL ${d.min}` : lvl <= d.max ? 'GOOD NOW' : 'OUTLEVELED';
-    return { name: `${d.name}${d.raid ? '' : ` (${d.min}–${d.max})`}${d.isNew ? ' · NEW' : ''}`, icon: d.raid ? '🏰' : '🗡️', tile: d.tile, status, label };
+    return { name: `${d.name}${d.raid ? '' : ` (${d.min}–${d.max})`}${d.faction ? (d.faction === 'H' ? ' · Horde' : ' · Alliance') : ''}${d.isNew ? ' · NEW' : ''}`, icon: d.raid ? '🏰' : '🗡️', tile: d.tile, status, label };
   });
 }
 
@@ -3098,7 +3116,7 @@ function WowForeverPVE({ character, addon }) {
   const ac = (addon?.characters || []).find(a => (a.name || '').toLowerCase() === (character.display_name || character.name || '').toLowerCase()
     && (a.flavor || 'retail') === 'forever');
   const lvl = ac?.level || 1;
-  const s = foreverSuggestions(lvl);
+  const s = foreverSuggestions(lvl, ac?.faction);
   const lock = ac?.lockouts || [];
   return html`
     <div class="wow-layout"><div class="col-main">
@@ -4358,7 +4376,7 @@ function WowLeveling({ chars, roster = [] }) {
                     return html`<div>Time per level (played): ${steps.join(' · ')}</div>`;
                   })()}
                   ${c.flavor === 'forever' && !atCap && (() => {
-                    const sg = foreverSuggestions(p.level);
+                    const sg = foreverSuggestions(p.level, c.faction || p.faction);
                     return html`<div>Where to level: ${sg.zones.map(z => z.isNew ? `${z.name} (new)` : z.name).join(' / ') || '?'}
                       ${sg.dungeons.length ? html`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;">${sg.dungeons.map(d => html`
                         <span style="display:inline-flex;align-items:center;gap:5px;padding:2px 6px 2px 2px;border:1px solid var(--wow-border2);border-radius:4px;">
