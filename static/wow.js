@@ -6491,7 +6491,7 @@ export function WowTab({ me }) {
         ${subTab === 'pvp' && activeChar === -1 && html`<${WowRosterView} kind="pvp" characters=${characters} charCacheRef=${charCacheRef} addon=${addon} onPick=${setActiveChar} dataTick=${dataTick} />`}
         ${subTab === 'pve' && activeChar !== -1 && html`<${WowPVE}      character=${characters[activeChar]} charCacheRef=${charCacheRef} dataTick=${dataTick} addon=${addon} />`}
         ${subTab === 'pvp' && activeChar !== -1 && html`<${WowPVP}      character=${characters[activeChar]} charCacheRef=${charCacheRef} dataTick=${dataTick} />`}
-        ${subTab === 'group'   && html`<${WowGroup} addon=${addon} addonErr=${addonErr} onReload=${loadAddon} game=${isForever ? 'forever' : 'retail'} roster=${characters} />`}
+        ${subTab === 'group'   && html`<${WowGroup} addon=${addon} addonErr=${addonErr} onReload=${loadAddon} game=${isForever ? 'forever' : 'retail'} roster=${characters} charCacheRef=${charCacheRef} onOpenChar=${c => { const i = characters.findIndex(x => (x.flavor || 'retail') === (isForever ? 'forever' : 'retail') && (x.display_name || x.name || '').toLowerCase() === (c.name || '').toLowerCase()); if (i >= 0) { setActiveChar(i); setSubTab('world'); } }} />`}
         ${subTab === 'keys'    && html`<${WowKeys}  addon=${addon} addonErr=${addonErr} onReload=${loadAddon} />`}
         ${subTab === 'pulls'   && html`<${WowPulls} />`}
         ${subTab === 'account' && html`<${WowAccount} me=${me} characters=${characters} onRefresh=${loadCharacters} privacy=${privacy} onPrivacyChange=${setPrivacy} game=${game} />`}
