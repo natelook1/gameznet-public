@@ -5423,7 +5423,7 @@ function WowGroup({ addon, addonErr, onReload, game = 'retail' }) {
       <input class="gp-search" type="search" placeholder="Search everyone's items…" value=${q} onInput=${e => setQ(e.target.value)} aria-label="Search items" />
       <div class="gp-sub" style="margin:8px 0 4px;">${term ? `${shown.length} match${shown.length === 1 ? '' : 'es'}` : 'Most valuable holdings'}</div>
       ${shown.map(it => html`<div class="gp-ri">
-        ${iconOf(it.id) ? html`<img src=${`https://render.worldofwarcraft.com/us/icons/56/${iconOf(it.id)}.jpg`} alt="" class="gp-ico lg" />` : html`<span class="gp-ico lg gp-ico-ph"></span>`}
+        ${it.icon || iconOf(it.id) ? html`<img src=${it.icon || `https://render.worldofwarcraft.com/us/icons/56/${iconOf(it.id)}.jpg`} alt="" class="gp-ico lg" />` : html`<span class="gp-ico lg gp-ico-ph"></span>`}
         <div style="flex:1;min-width:0;">
           <div style="color:${gpQuality[it.quality] || 'var(--wow-text)'};" data-wowhead=${`item=${it.id}${forever ? '&domain=forever' : ''}`}>${it.name || `Item ${it.id}`}</div>
           <div class="gp-hold">${[...(it.by || []).map(b => `${b.name} ${b.count}`), ...(it.hidden ? [`group member${it.holders - (it.by || []).length > 1 ? 's' : ''} ${it.hidden}`] : [])].join(' · ')}</div>
