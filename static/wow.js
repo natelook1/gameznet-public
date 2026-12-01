@@ -3404,6 +3404,7 @@ function WowForeverPVE({ character, addon }) {
   const [done, setDone] = useState(null);
   const [showAll, setShowAll] = useState(false);
   const [open, setOpen] = useState(null);
+  const [openDone, setOpenDone] = useState(null);
   useEffect(() => { if (!dungeons) loadForeverDungeons().then(setDungeons); }, []);
   useEffect(() => {
     let off = false;
@@ -3444,7 +3445,8 @@ function WowForeverPVE({ character, addon }) {
     const good = lvl >= d.min - 1 && lvl <= d.max;
     return html`<div class="wow-card" style="margin-bottom:10px;">
       <div class="card-header" style="cursor:pointer;gap:10px;" onClick=${() => setOpen(isOpen ? '' : d.name)}>
-        ${tile ? html`<img src=${tile} alt="" loading="lazy" style="width:56px;height:32px;object-fit:cover;border-radius:3px;" />` : html`<div style="width:56px;text-align:center;">🗡️</div>`}
+        ${tile ? html`<img src=${tile} alt="" loading="lazy" style="width:56px;height:32px;object-fit:cover;border-radius:3px;" />`
+          : html`<div style="width:56px;height:32px;border-radius:3px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#2a2014,#0d0b08);border:1px solid rgba(255,209,0,.25);"><img src="https://render.worldofwarcraft.com/us/icons/56/achievement_dungeon_classicdungeonmaster.jpg" alt="" style="width:24px;height:24px;border-radius:3px;" /></div>`}
         <div style="flex:1;min-width:0;">
           <div class="card-title" style="gap:6px;">${d.name}</div>
           <div style="font-size:11px;color:var(--wow-muted);">${d.zone || ''}${d.entrance ? ` · entrance ${foreverWhere(d.entrance.map, d.entrance.x, d.entrance.y)}` : ''}</div>
@@ -3457,7 +3459,16 @@ function WowForeverPVE({ character, addon }) {
       </div>
       ${isOpen && html`<div class="card-body">
         ${d.bosses.length > 0 && html`<div style="font-size:11px;color:var(--wow-muted);margin-bottom:8px;"><b style="color:var(--wow-text);">Bosses:</b> ${d.bosses.join(' · ')}</div>`}
-        ${qs.length ? html`<div style="font-size:11px;color:var(--wow-muted);margin-bottom:2px;">Quests (${qs.length})${done ? '' : ' · loading which are done…'}</div>${qs.map(questRow)}`
+        ${qs.length ? (() => {
+          const isDone = q => done?.has(q.id);
+          const rank = q => inLog.has(q.id) ? 0 : q.req <= lvl ? 1 : 2;
+          const todo = qs.filter(q => !isDone(q)).sort((a, b) => rank(a) - rank(b) || a.req - b.req), fin = qs.filter(isDone);
+          const showDone = openDone === d.name;
+          return html`<div style="font-size:11px;color:var(--wow-muted);margin-bottom:2px;">Quests (${qs.length})${done ? '' : ' · loading which are done…'}</div>
+            ${todo.map(questRow)}
+            ${fin.length > 0 && html`<div style="padding:6px 0;border-top:1px solid var(--wow-border);font-size:11px;color:var(--wow-green);cursor:pointer;" onClick=${() => setOpenDone(showDone ? null : d.name)}>✓ ${fin.length} done ${showDone ? '▴' : '▾'}</div>`}
+            ${showDone && fin.map(questRow)}`;
+        })()
           : html`<div class="empty">No quests for this dungeon.</div>`}
       </div>`}
     </div>`;
@@ -3466,7 +3477,7 @@ function WowForeverPVE({ character, addon }) {
     <div class="wow-layout"><div class="col-main">
       <div class="wow-card">
         <div class="card-header"><div class="card-title"><div class="dot dot-green"></div> Dungeons for level ${lvl}${side ? ` · ${side === 'H' ? 'Horde' : 'Alliance'}` : ''}</div>
-          <button class="wow-btn" style="margin-left:auto;font-size:11px;padding:3px 8px;" onClick=${() => setShowAll(!showAll)}>${showAll ? 'Just my level' : 'All dungeons'}</button></div>
+          <button class="btn btn-ghost" style="margin-left:auto;font-size:10px;padding:4px 10px;" onClick=${() => setShowAll(!showAll)}>${showAll ? 'Just my level' : 'All dungeons'}</button></div>
         <div class="card-body" style="font-size:11px;color:var(--wow-muted);">
           ${!dungeons ? 'Loading dungeons…' : !now.length ? (lvl >= 60 ? 'Level 60: raids are open.' : `Nothing at level ${lvl} yet. The first dungeons open around level 13.`) : 'Pick up the blue quests before you go: they are worth a lot of XP inside.'}
         </div>
@@ -4644,7 +4655,51 @@ function WowCharDetail({ character, rio, onBack, onOpen }) {
 // Family leveling race + Forever extras (addon schema 15, Extras.lua):
 // level/XP/rested, Hardcore/Self-Found badges, zone, timed buffs, talents,
 // skills and the death log. Every character in the feed, not just mine.
-function WowLeveling({ chars, roster = [] }) {
+// Hub "Next up" for a Forever character: the dungeon to run now (with how many of
+// its quests to grab first), professions ready to train, unspent talent points,
+// and where to level. Each line links to the tab that has the detail. 2026-11-30.
+function ForeverNextUp({ c, p, onOpen }) {
+  const lvl = p.level || c.level || 1;
+  const side = /^h/i.test(c.faction || '') ? 'H' : /^a/i.test(c.faction || '') ? 'A' : null;
+  const [dungeons, setDungeons] = useState(foreverDungeonData);
+  const [done, setDone] = useState(null);
+  useEffect(() => { if (!dungeons) loadForeverDungeons().then(setDungeons); }, []);
+  useEffect(() => {
+    let off = false;
+    req(`/api/wow/forever/quests-done?region=${String(c.region || 'us').toLowerCase()}&realm=${encodeURIComponent(c.realm)}&name=${encodeURIComponent(c.name)}`)
+      .then(r => r.ok ? r.json() : null).then(j => { if (!off && j) setDone(new Set(j.ids)); }).catch(() => {});
+    return () => { off = true; };
+  }, [c.char_key]);
+  const forSide = x => !(side && x.faction && x.faction !== side);
+  const inLog = new Set((c.questLog?.quests || []).map(q => q.id));
+  const fits = (dungeons || []).filter(d => !d.raid && forSide(d) && lvl >= d.min - 1 && lvl <= d.max);
+  // Best dungeon: the one with the most quests still to pick up, then the highest.
+  const scored = fits.map(d => ({ d, todo: d.quests.filter(q => forSide(q) && q.req <= lvl && !done?.has(q.id) && !inLog.has(q.id)).length }));
+  scored.sort((a, b) => b.todo - a.todo || b.d.min - a.d.min);
+  const best = scored[0];
+  const trades = (c.skills || []).filter(k => k.group === 'Professions' || k.group === 'Secondary Skills');
+  const train = trades.map(k => {
+    const r = FSK_RANKS.find(x => x.cap >= (k.max || 0)) || FSK_RANKS[3];
+    if (!r.next) return null;
+    if ((k.rank || 0) >= (k.max || 0)) return { k, msg: `capped at ${k.rank}: train ${r.next}`, hot: true };
+    if ((k.rank || 0) >= r.skill && lvl >= r.lvl) return { k, msg: `can train ${r.next}` };
+    return null;
+  }).filter(Boolean);
+  const tp = c.progress?.talentPoints;
+  const sg = foreverSuggestions(lvl, c.faction || p.faction);
+  const row = (icon, body, tab) => html`<div style="display:flex;gap:8px;align-items:center;padding:5px 0;border-top:1px solid var(--wow-border);${tab ? 'cursor:pointer;' : ''}" onClick=${tab && onOpen ? () => onOpen(tab) : null}>
+    <img src=${`https://render.worldofwarcraft.com/us/icons/56/${icon}.jpg`} alt="" style="width:24px;height:24px;border-radius:3px;border:1px solid #000;box-shadow:0 0 0 1px rgba(255,209,0,.3);" />
+    <div style="flex:1;min-width:0;font-size:12px;color:var(--wow-text);">${body}</div>${tab ? html`<span style="color:var(--wow-muted);">›</span>` : ''}</div>`;
+  return html`<div style="margin-top:8px;">
+    <div style="font-family:var(--wow-display);font-size:12px;font-weight:700;color:#ffd100;margin-bottom:2px;">Next up</div>
+    ${tp > 0 && row('ability_marksmanship', html`<b style="color:#ffd100;">${tp} talent point${tp > 1 ? 's' : ''}</b> to spend`, null)}
+    ${best && row('achievement_dungeon_classicdungeonmaster', html`Run <b>${best.d.name}</b> <span style="color:var(--wow-muted);">(${best.d.min}–${best.d.max}, ${best.d.zone || ''})</span>${best.todo ? html` · <span style="color:#4aa3ff;">${best.todo} quest${best.todo > 1 ? 's' : ''} to pick up first</span>` : done ? ' · quests done' : ''}`, 'pve')}
+    ${train.map(t => row(FSK_ICON[t.k.name] || 'inv_misc_questionmark', html`<b>${t.k.name}</b> <span style="color:${t.hot ? '#ff6b4a' : '#ffd100'};">${t.msg}</span>`, 'professions'))}
+    ${row('inv_misc_map_01', html`Level in ${sg.zones.map(z => z.isNew ? `${z.name} (new)` : z.name).join(' / ') || '?'}`, null)}
+  </div>`;
+}
+
+function WowLeveling({ chars, roster = [], onOpen }) {
   // Portraits: the roster rows carry the Blizzard render avatar (Forever has
   // its own on render.worldofwarcraft.com/forever-us).
   const avatarOf = c => (roster.find(r => (r.display_name || r.name || '').toLowerCase() === (c.name || '').toLowerCase()) || {}).thumbnail || null;
@@ -4720,13 +4775,7 @@ function WowLeveling({ chars, roster = [] }) {
                     });
                     return html`<div>Time per level (played): ${steps.join(' · ')}</div>`;
                   })()}
-                  ${c.flavor === 'forever' && !atCap && (() => {
-                    const sg = foreverSuggestions(p.level, c.faction || p.faction);
-                    return html`<div>Where to level: ${sg.zones.map(z => z.isNew ? `${z.name} (new)` : z.name).join(' / ') || '?'}
-                      ${sg.dungeons.length ? html`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;">${sg.dungeons.map(d => html`
-                        <span style="display:inline-flex;align-items:center;gap:5px;padding:2px 6px 2px 2px;border:1px solid var(--wow-border2);border-radius:4px;">
-                          ${d.tile ? html`<img src=${d.tile} alt="" style="width:40px;height:22px;object-fit:cover;border-radius:2px;" />` : '🗡️'}${d.name} ${d.min}–${d.max}</span>`)}</div>` : ''}</div>`;
-                  })()}
+                  ${c.flavor === 'forever' && !atCap && html`<${ForeverNextUp} c=${c} p=${p} onOpen=${onOpen} />`}
                   ${c.zone?.questsCompleted != null && html`<div>Quests completed: ${c.zone.questsCompleted.toLocaleString()}</div>`}
                   ${(c.buffs || []).length > 0 && html`<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">Buffs:
                     ${c.buffs.map(b => html`<span title=${b.name} style="display:inline-flex;align-items:center;gap:3px;">
@@ -5073,7 +5122,7 @@ function WowHub({ addon, addonErr, onReload, charCacheRef, onOpen, roster = [] }
 
       <div class="hub-cards">
         ${(addon.characters || []).some(c => c.flavor === 'forever') && html`<${WowGearHints} chars=${(addon.characters || []).filter(c => c.flavor === 'forever')} />`}
-        <${WowLeveling} chars=${addon.characters || []} roster=${roster} />
+        <${WowLeveling} chars=${addon.characters || []} roster=${roster} onOpen=${onOpen} />
       </div>
       <${WowQuestLog} chars=${addon.characters || []} />
     </div>
