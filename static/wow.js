@@ -1030,7 +1030,9 @@ function injectWowAssets() {
     .wow-wrap .gp { padding: 12px; }
     .wow-wrap .gp-presence { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 8px; margin-bottom: 12px; }
     .wow-wrap .gp-pc { display: flex; gap: 10px; align-items: center; background: var(--wow-surface); border: 1px solid var(--wow-border); border-radius: 6px; padding: 9px 12px; }
-    .wow-wrap .gp-av { position: relative; width: 36px; height: 36px; border-radius: 50%; border: 2px solid; display: grid; place-items: center; font-family: var(--wow-display); font-weight: 700; font-size: 15px; background: rgba(0,0,0,.4); flex-shrink: 0; }
+    .wow-wrap .gp-av { position: relative; width: 42px; height: 42px; border-radius: 50%; border: 2px solid; background: rgba(0,0,0,.4); flex-shrink: 0; }
+    .wow-wrap .gp-av > img:first-child { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+    .wow-wrap .gp-av .gp-badge { position: absolute; right: -4px; top: -4px; width: 18px; height: 18px; border-radius: 4px; border: 1px solid #000; box-shadow: 0 0 0 1px var(--wow-border2); }
     .wow-wrap .gp-av i { position: absolute; right: -2px; bottom: -2px; width: 11px; height: 11px; border-radius: 50%; background: #3a4457; border: 2px solid var(--wow-surface); }
     .wow-wrap .gp-av i.live { background: var(--wow-green); box-shadow: 0 0 6px var(--wow-green); }
     .wow-wrap .gp-who { font-family: var(--wow-display); font-weight: 700; font-size: 14px; }
@@ -5310,7 +5312,7 @@ function gpXpRate(c) {
   return gained > 0 && secs >= 300 ? gained / secs * 3600 : null;
 }
 
-function WowGroup({ addon, addonErr, onReload, game = 'retail' }) {
+function WowGroup({ addon, addonErr, onReload, game = 'retail', roster = [] }) {
   const empty = wowAddonEmptyState(addon, addonErr);
   const [online, setOnline] = useState([]);
   const [done, setDone] = useState({});
@@ -5345,8 +5347,18 @@ function WowGroup({ addon, addonErr, onReload, game = 'retail' }) {
   const presence = synced.slice().sort((a, b) => (playing.has(b.player_name) - playing.has(a.player_name)) || (b.updated_at || 0) - (a.updated_at || 0)).map(c => {
     const live = playing.has(c.player_name);
     const z = c.zone?.zone ? `${c.zone.zone}${c.zone.subzone && c.zone.subzone !== c.zone.zone ? ` · ${c.zone.subzone}` : ''}` : null;
+    // Character portrait (Blizzard) in a class-colour ring, class icon when there is
+    // none, plus the player's GamezNET (Steam) avatar as a corner badge. 2026-12-01.
+    const rc = roster.find(x => (x.flavor || 'retail') === game && (x.display_name || x.name || '').toLowerCase() === (c.name || '').toLowerCase());
+    const pl = online.find(x => x.name === c.player_name);
+    const cls = String(c.class || '').toLowerCase().replace(/\s/g, '');
+    const pic = rc?.thumbnail || `https://render.worldofwarcraft.com/us/icons/56/classicon_${cls || 'warrior'}.jpg`;
     return html`<div class="gp-pc">
-      <div class="gp-av" style="border-color:${gpColor(c)};">${(c.name || '?')[0]}<i class=${live ? 'live' : ''}></i></div>
+      <div class="gp-av" style="border-color:${gpColor(c)};box-shadow:0 0 8px ${gpColor(c)}55;">
+        <img src=${pic} alt="" onError=${e => { e.target.src = `https://render.worldofwarcraft.com/us/icons/56/classicon_${cls || 'warrior'}.jpg`; }} />
+        ${pl?.steam_avatar && html`<img class="gp-badge" src=${pl.steam_avatar} alt="" title=${c.player_name} onError=${e => { e.target.style.display = 'none'; }} />`}
+        <i class=${live ? 'live' : ''}></i>
+      </div>
       <div style="min-width:0;">
         <div class="gp-who" style="color:${gpColor(c)};">${c.name}${gpSide(c) && html`<span class="gp-fac ${gpSide(c)}">${gpSide(c) === 'H' ? 'Horde' : 'Alliance'}</span>`}</div>
         <div class="gp-meta">${c.player_name} · lvl ${c.level ?? '?'} ${c.class || ''} · ${live ? html`<b style="color:var(--wow-green);">playing now</b>` : `synced ${gpAgo(c.updated_at)}`}${z ? ` · ${z}` : ''}</div>
@@ -5391,7 +5403,7 @@ function WowGroup({ addon, addonErr, onReload, game = 'retail' }) {
       const rate = gpXpRate(c), eta = rate && p.xpMax ? (p.xpMax - p.xp) / rate * 60 : null;
       return html`<div class="gp-rr"><div class="gp-nm" style="color:${gpColor(c)};">${c.name}<small>${c.player_name} · ${c.class || ''}</small></div>
         <div class="gp-bar"><i class="rest" style="width:${rest}%"></i><i style="width:${pct}%"></i><span>${c.level ?? '?'} · ${Math.round(pct)}%</span></div>
-        <div class="gp-rate">${rate ? html`<b>${Math.round(rate).toLocaleString()}</b> XP/h · ding ~${eta < 60 ? `${Math.round(eta)}m` : `${(eta / 60).toFixed(1)}h`}` : p.rested && rest >= 99 ? 'fully rested' : `synced ${gpAgo(c.updated_at)}`}</div></div>`;
+        <div class="gp-rate">${rate ? html`<b>${Math.round(rate).toLocaleString()}</b> XP/h · ding in ${eta < 60 ? `${Math.round(eta)}m` : `${(eta / 60).toFixed(1)}h`}` : p.rested && rest >= 99 ? 'fully rested' : `synced ${gpAgo(c.updated_at)}`}</div></div>`;
     })}</div></div>` : null;
 
   // ── Profession coverage ──
@@ -6359,7 +6371,7 @@ export function WowTab({ me }) {
         ${subTab === 'pvp' && activeChar === -1 && html`<${WowRosterView} kind="pvp" characters=${characters} charCacheRef=${charCacheRef} addon=${addon} onPick=${setActiveChar} dataTick=${dataTick} />`}
         ${subTab === 'pve' && activeChar !== -1 && html`<${WowPVE}      character=${characters[activeChar]} charCacheRef=${charCacheRef} dataTick=${dataTick} addon=${addon} />`}
         ${subTab === 'pvp' && activeChar !== -1 && html`<${WowPVP}      character=${characters[activeChar]} charCacheRef=${charCacheRef} dataTick=${dataTick} />`}
-        ${subTab === 'group'   && html`<${WowGroup} addon=${addon} addonErr=${addonErr} onReload=${loadAddon} game=${isForever ? 'forever' : 'retail'} />`}
+        ${subTab === 'group'   && html`<${WowGroup} addon=${addon} addonErr=${addonErr} onReload=${loadAddon} game=${isForever ? 'forever' : 'retail'} roster=${characters} />`}
         ${subTab === 'keys'    && html`<${WowKeys}  addon=${addon} addonErr=${addonErr} onReload=${loadAddon} />`}
         ${subTab === 'pulls'   && html`<${WowPulls} />`}
         ${subTab === 'account' && html`<${WowAccount} me=${me} characters=${characters} onRefresh=${loadCharacters} privacy=${privacy} onPrivacyChange=${setPrivacy} game=${game} />`}
