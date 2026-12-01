@@ -2569,10 +2569,27 @@ function WowWorld({ characters, activeChar, charCacheRef, bnetTokenRef, collecti
 
   if (colView) return renderCollectionsView();
 
+  // Forever: Blizzard's API lists no pets, so pets come from the addon (1.8.8+):
+  // companions plus the hunter's active and stabled pets. 2026-11-30.
+  const fPets = activeChar?.flavor === 'forever'
+    ? (addon?.characters || []).find(a => (a.flavor || 'retail') === 'forever' && (a.name || '').toLowerCase() === (activeChar.display_name || activeChar.name || '').toLowerCase())?.pets || null
+    : null;
+  const renderHunterPets = () => {
+    const list = [...(fPets?.active ? [{ ...fPets.active, slot: 'out' }] : []), ...(fPets?.stable || [])];
+    if (!list.length) return null;
+    return html`<div style="margin-top:10px;">
+      <div style="font-family:var(--wow-mono);font-size:9px;color:var(--wow-muted);letter-spacing:2px;margin-bottom:4px;">HUNTER PETS</div>
+      ${list.map(p => html`<div style="display:flex;gap:8px;align-items:center;padding:4px 0;border-top:1px solid var(--wow-border);font-size:12px;">
+        <span style="flex:1;color:var(--wow-text);">${p.name}</span>
+        <span style="color:var(--wow-muted);">${[p.family, p.level ? `lvl ${p.level}` : null].filter(Boolean).join(' · ')}</span>
+        <span style="font-family:var(--wow-mono);font-size:10px;color:${p.slot === 'out' ? 'var(--wow-green)' : 'var(--wow-muted)'};">${p.slot === 'out' ? 'OUT' : 'STABLE'}</span>
+      </div>`)}
+    </div>`;
+  };
   const renderCollections = () => {
-    if (bnet && (bnet.mounts || bnet.pets)) {
+    if (bnet && (bnet.mounts || bnet.pets || fPets)) {
       const mounts = bnet.mounts?.mounts?.length || 0;
-      const pets = bnet.pets?.pets?.length || 0;
+      const pets = fPets ? (fPets.companions || []).length : bnet.pets?.pets?.length || 0;
       return html`
         <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 120px), 1fr));gap:10px;">
           <div style="background:var(--wow-surface2);border:1px solid var(--wow-border);border-radius:4px;padding:12px;text-align:center;position:relative;">
@@ -2587,7 +2604,7 @@ function WowWorld({ characters, activeChar, charCacheRef, bnetTokenRef, collecti
             <div style="font-family:var(--wow-mono);font-size:24px;font-weight:700;color:var(--wow-text);line-height:1;">${pets.toLocaleString()}</div>
             <div style="font-family:var(--wow-mono);font-size:9px;color:var(--wow-muted);letter-spacing:2px;margin-top:4px;">PETS</div>
           </div>
-        </div>`;
+        </div>${renderHunterPets()}`;
     }
     return html`<div class="empty" style="padding:16px;">Collections data not available.</div>`;
   };
@@ -3110,23 +3127,98 @@ function WowWorld({ characters, activeChar, charCacheRef, bnetTokenRef, collecti
   `;
 }
 
-// Forever has no Mythic+, keystones or Great Vault, so its PVE view is the
-// level-appropriate dungeon list plus whatever raid lockouts the addon saw.
+// Forever has no Mythic+, keystones or Great Vault, and Blizzard's encounter API
+// returns nothing for it. The PVE view is a "prep before you go" list instead:
+// each dungeon that fits the character's level with its entrance, bosses and
+// quests (done / in your log / where to pick it up). Dungeon data:
+// static/forever-dungeons.json (tools/forever-dungeons/build.js); done = Blizzard's
+// completed-quests list (/api/wow/forever/quests-done); in log = addon questLog.
+const FOREVER_MAPS = { 1411: 'Durotar', 1412: 'Mulgore', 1413: 'The Barrens', 1416: 'Alterac Mountains', 1417: 'Arathi Highlands', 1418: 'Badlands', 1419: 'Blasted Lands', 1420: 'Tirisfal Glades', 1421: 'Silverpine Forest', 1422: 'Western Plaguelands', 1423: 'Eastern Plaguelands', 1424: 'Hillsbrad Foothills', 1425: 'The Hinterlands', 1426: 'Dun Morogh', 1427: 'Searing Gorge', 1428: 'Burning Steppes', 1429: 'Elwynn Forest', 1430: 'Deadwind Pass', 1431: 'Duskwood', 1432: 'Loch Modan', 1433: 'Redridge Mountains', 1434: 'Stranglethorn Vale', 1435: 'Swamp of Sorrows', 1436: 'Westfall', 1437: 'Wetlands', 1438: 'Teldrassil', 1439: 'Darkshore', 1440: 'Ashenvale', 1441: 'Thousand Needles', 1442: 'Stonetalon Mountains', 1443: 'Desolace', 1444: 'Feralas', 1445: 'Dustwallow Marsh', 1446: 'Tanaris', 1447: 'Azshara', 1448: 'Felwood', 1449: "Un'Goro Crater", 1450: 'Moonglade', 1451: 'Silithus', 1452: 'Winterspring', 1453: 'Stormwind City', 1454: 'Orgrimmar', 1455: 'Ironforge', 1456: 'Thunder Bluff', 1457: 'Darnassus', 1458: 'Undercity' };
+let foreverDungeonData = null, foreverDungeonLoad = null;
+function loadForeverDungeons() {
+  if (foreverDungeonData) return Promise.resolve(foreverDungeonData);
+  return foreverDungeonLoad ||= fetch(`${ASSETS}/forever-dungeons.json`).then(r => r.json()).then(j => (foreverDungeonData = j.dungeons || [])).catch(() => { foreverDungeonLoad = null; return []; });
+}
+const foreverTile = name => { const k = String(name).toLowerCase().replace(/^the /, '').split(/ [-:(]/)[0]; return FOREVER_DUNGEONS.find(d => d.name.toLowerCase().replace(/^the /, '').split(/ [-:(]/)[0] === k)?.tile || null; };
+const foreverWhere = (map, x, y) => map ? `${FOREVER_MAPS[map] || 'map ' + map}${x != null ? ` ${x}, ${y}` : ''}` : '';
+
 function WowForeverPVE({ character, addon }) {
   const ac = (addon?.characters || []).find(a => (a.name || '').toLowerCase() === (character.display_name || character.name || '').toLowerCase()
     && (a.flavor || 'retail') === 'forever');
   const lvl = ac?.level || 1;
-  const s = foreverSuggestions(lvl, ac?.faction);
+  const side = /^h/i.test(ac?.faction || '') ? 'H' : /^a/i.test(ac?.faction || '') ? 'A' : null;
+  const [dungeons, setDungeons] = useState(foreverDungeonData);
+  const [done, setDone] = useState(null);
+  const [showAll, setShowAll] = useState(false);
+  const [open, setOpen] = useState(null);
+  useEffect(() => { if (!dungeons) loadForeverDungeons().then(setDungeons); }, []);
+  useEffect(() => {
+    let off = false;
+    req(`/api/wow/forever/quests-done?region=${character.region || 'us'}&realm=${encodeURIComponent(character.realm)}&name=${encodeURIComponent(character.name)}`)
+      .then(r => r.ok ? r.json() : null).then(j => { if (!off && j) setDone(new Set(j.ids)); }).catch(() => {});
+    return () => { off = true; };
+  }, [character.realm, character.name]);
+  const inLog = new Set((ac?.questLog?.quests || []).map(q => q.id));
   const lock = ac?.lockouts || [];
+  const deaths = ac?.deaths || [];
+  const forSide = x => !(side && x.faction && x.faction !== side);
+  const list = (dungeons || []).filter(d => !d.raid && forSide(d));
+  const now = list.filter(d => lvl >= d.min - 1 && lvl <= d.max);
+  const next = list.filter(d => d.min - 1 > lvl).slice(0, 2);
+  const shown = showAll ? list : [...now, ...next];
+  const chip = (t, col) => html`<span style="font-family:var(--wow-mono);font-size:10px;padding:1px 6px;border:1px solid ${col};color:${col};border-radius:3px;white-space:nowrap;">${t}</span>`;
+  const questRow = q => {
+    const st = done?.has(q.id) ? 'done' : inLog.has(q.id) ? 'log' : q.req > lvl ? 'later' : 'get';
+    const col = st === 'done' ? 'var(--wow-green)' : st === 'log' ? 'var(--wow-gold)' : st === 'later' ? 'var(--wow-muted)' : 'var(--wow-blue, #4aa3ff)';
+    const label = st === 'done' ? 'Done' : st === 'log' ? 'In log' : st === 'later' ? `Lvl ${q.req}` : 'Pick up';
+    const from = q.startsFrom ? `Starts from ${q.startsFrom.item}${q.startsFrom.dropBy ? ` (drops from ${q.startsFrom.dropBy})` : ''}`
+      : q.inside ? `${q.giver || '?'}, inside the dungeon` : `${q.giver || '?'}${q.map ? ` · ${foreverWhere(q.map, q.x, q.y)}` : ''}`;
+    return html`<div style="display:flex;gap:8px;align-items:baseline;padding:4px 0;border-top:1px solid var(--wow-border);opacity:${st === 'done' ? 0.55 : 1};">
+      ${chip(label, col)}
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:12px;color:var(--wow-text);">${q.name}${q.chain ? html` <span style="color:var(--wow-muted);font-size:10px;">part ${q.chain.part} of ${q.chain.of}</span>` : ''}</div>
+        ${st !== 'done' && html`<div style="font-size:11px;color:var(--wow-muted);">${from}</div>`}
+      </div>
+    </div>`;
+  };
+  const card = d => {
+    const qs = d.quests.filter(forSide).sort((a, b) => a.req - b.req);
+    const todo = qs.filter(q => !done?.has(q.id) && !inLog.has(q.id) && q.req <= lvl).length;
+    const nz = z => String(z || '').toLowerCase().replace(/^the /, '').split(/ [-:(]/)[0];
+    const dd = deaths.filter(x => x.zone && nz(x.zone) === nz(d.name)).length;
+    const isOpen = open === d.name || (open == null && now[0]?.name === d.name);
+    const tile = foreverTile(d.name);
+    const good = lvl >= d.min - 1 && lvl <= d.max;
+    return html`<div class="wow-card" style="margin-bottom:10px;">
+      <div class="card-header" style="cursor:pointer;gap:10px;" onClick=${() => setOpen(isOpen ? '' : d.name)}>
+        ${tile ? html`<img src=${tile} alt="" loading="lazy" style="width:56px;height:32px;object-fit:cover;border-radius:3px;" />` : html`<div style="width:56px;text-align:center;">🗡️</div>`}
+        <div style="flex:1;min-width:0;">
+          <div class="card-title" style="gap:6px;">${d.name}</div>
+          <div style="font-size:11px;color:var(--wow-muted);">${d.zone || ''}${d.entrance ? ` · entrance ${foreverWhere(d.entrance.map, d.entrance.x, d.entrance.y)}` : ''}</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+          ${chip(`${d.min}–${d.max}`, good ? 'var(--wow-green)' : 'var(--wow-muted)')}
+          ${todo > 0 && chip(`${todo} to pick up`, 'var(--wow-blue, #4aa3ff)')}
+          ${dd > 0 && chip(`${dd} death${dd > 1 ? 's' : ''}`, 'var(--wow-red)')}
+        </div>
+      </div>
+      ${isOpen && html`<div class="card-body">
+        ${d.bosses.length > 0 && html`<div style="font-size:11px;color:var(--wow-muted);margin-bottom:8px;"><b style="color:var(--wow-text);">Bosses:</b> ${d.bosses.join(' · ')}</div>`}
+        ${qs.length ? html`<div style="font-size:11px;color:var(--wow-muted);margin-bottom:2px;">Quests (${qs.length})${done ? '' : ' · loading which are done…'}</div>${qs.map(questRow)}`
+          : html`<div class="empty">No quests for this dungeon.</div>`}
+      </div>`}
+    </div>`;
+  };
   return html`
     <div class="wow-layout"><div class="col-main">
       <div class="wow-card">
-        <div class="card-header"><div class="card-title"><div class="dot dot-green"></div> Dungeons for level ${lvl}</div></div>
-        <div class="card-body">
-          ${s.dungeons.length ? s.dungeons.map(d => html`<div class="dungeon-row"><div class="dungeon-icon">${d.tile ? html`<img src=${d.tile} alt="" loading="lazy" style="width:44px;height:26px;object-fit:cover;border-radius:3px;display:block;" />` : '🗡️'}</div><div class="dungeon-name">${d.name}</div><div class="dungeon-status ds-current">${d.min}–${d.max}</div></div>`)
-            : html`<div class="empty">${lvl >= 60 ? 'Level 60: raids are open.' : `Ragefire Chasm and Wailing Caverns open from level 13.`}</div>`}
+        <div class="card-header"><div class="card-title"><div class="dot dot-green"></div> Dungeons for level ${lvl}${side ? ` · ${side === 'H' ? 'Horde' : 'Alliance'}` : ''}</div>
+          <button class="wow-btn" style="margin-left:auto;font-size:11px;padding:3px 8px;" onClick=${() => setShowAll(!showAll)}>${showAll ? 'Just my level' : 'All dungeons'}</button></div>
+        <div class="card-body" style="font-size:11px;color:var(--wow-muted);">
+          ${!dungeons ? 'Loading dungeons…' : !now.length ? (lvl >= 60 ? 'Level 60: raids are open.' : `Nothing at level ${lvl} yet. The first dungeons open around level 13.`) : 'Pick up the blue quests before you go: they are worth a lot of XP inside.'}
         </div>
       </div>
+      ${shown.map(card)}
       <div class="wow-card">
         <div class="card-header"><div class="card-title"><div class="dot"></div> Raid Lockouts</div></div>
         <div class="card-body">
