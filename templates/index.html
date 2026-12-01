@@ -7780,7 +7780,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
   // online catalog comes later, see infra-notes gameznet-addon-manager-plan.
   const amEsc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const am = { data: null, err: null, inst: null, char: '*', enabled: {}, pending: {}, filter: '', busy: false,
-    status: null, statusErr: null, q: '', results: null, searching: false, op: null, open: null };
+    status: null, statusErr: null, q: '', results: null, searching: false, op: null, open: null, picks: null };
 
   async function amLoad() {
     try {
@@ -7790,6 +7790,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     } catch (e) { am.data = null; am.err = e.message; }
     const insts = am.data?.installs || [];
     if (!insts.some(i => i.id === am.inst)) am.inst = insts[0]?.id || null;
+    if (am.picks === null) amLoadPicks();
     await amLoadState();
   }
 
@@ -7819,6 +7820,38 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       am.statusErr = d.catalog_error;
     } catch (e) { am.status = {}; am.statusErr = e.message; }
     amRender();
+  }
+
+  // Admin-curated picks from the backend (admin panel → WoW → Recommended Addons).
+  async function amLoadPicks() {
+    try {
+      const r = await fetch('/api/wow/addon-picks');
+      am.picks = r.ok ? (await r.json()).picks || [] : [];
+    } catch (e) { am.picks = []; }
+    amRender();
+  }
+
+  function amPicksCard(inst) {
+    const picks = (am.picks || []).filter(p => p.game === inst.flavor);
+    if (!picks.length) return '';
+    const have = new Set(inst.addons.map(a => a.folder.toLowerCase()));
+    const rows = picks.map(p => {
+      const installed = have.has(p.folder.toLowerCase());
+      const act = installed ? `<span title="Already installed" style="font-family:var(--mono);font-size:9px;color:var(--green, #22c55e);">✓ INSTALLED</span>`
+        : p.source === 'wowi' ? `<button class="wow-btn btn-accent" onclick="amInstall('${amEsc(p.id)}', '${amEsc(p.name).replace(/'/g, '')}')" ${am.op ? 'disabled' : ''}>${am.op === 'i' + p.id ? 'Installing...' : 'Install'}</button>`
+        : `<a class="wow-btn" href="${amEsc(p.url)}" target="_blank" rel="noopener" title="Only on CurseForge for now: download the zip there, then use Install from zip below" style="text-decoration:none;">Get ↗</a>`;
+      return `<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--border);">
+        <div style="flex:1;min-width:0;">
+          <div style="font-family:var(--display);font-size:12px;color:var(--text);">${amEsc(p.name)}</div>
+          ${p.note ? `<div style="font-family:var(--mono);font-size:9px;color:var(--text-muted);">${amEsc(p.note)}</div>` : ''}
+        </div>
+        ${act}
+      </div>`;
+    }).join('');
+    const missing = picks.filter(p => !have.has(p.folder.toLowerCase())).length;
+    return `<div class="card" style="margin-top:16px;"><div class="card-header"><div class="card-title"><div class="dot dot-gold"></div> Recommended</div>
+        <span style="font-family:var(--mono);font-size:10px;color:var(--text-muted);">${missing ? missing + ' not installed' : 'all installed'}</span></div>
+      <div class="card-body">${rows}</div></div>`;
   }
 
   async function amPost(url, body, label) {
@@ -7996,6 +8029,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
             <button class="wow-btn btn-accent" onclick="amApply()" ${am.busy || running ? 'disabled' : ''}>${am.busy ? 'Saving...' : 'Save'}</button>` : ''}
         </div>
       </div></div>
+      ${amPicksCard(inst)}
       ${amGetCard(inst)}`;
   }
 
