@@ -40,6 +40,7 @@ from flask import Flask, request, jsonify, render_template, send_from_directory
 
 import wow_addon
 import wow_addon_manager
+import wow_addon_sources
 import wow_combatlog
 
 # ─── Logging ──────────────────────────────────────────────────────────────────
@@ -288,7 +289,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.18.11"
+VERSION = "1.18.12"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -1516,6 +1517,89 @@ def api_wow_addons_state():
         return jsonify({"error": str(e)}), 400
     except RuntimeError as e:
         return jsonify({"error": str(e)}), 409
+
+
+def _addons_inst(data):
+    return wow_addon_manager.find_install((data or {}).get("install") or "", _wow_path_override())
+
+
+def _addons_call(fn):
+    """Shared error mapping for the addon source routes."""
+    try:
+        return jsonify(fn())
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    except RuntimeError as e:
+        return jsonify({"error": str(e)}), 503
+    except Exception as e:
+        log.warning("[ADDONS] %s", e)
+        return jsonify({"error": f"failed: {e}"}), 502
+
+
+@app.route("/api/wow/addons/search", methods=["GET"])
+def api_wow_addons_search():
+    inst = _addons_inst(request.args)
+    if not inst:
+        return jsonify({"error": "unknown WoW install"}), 404
+    return _addons_call(lambda: {"results": wow_addon_sources.search(inst, request.args.get("q", ""))})
+
+
+@app.route("/api/wow/addons/updates", methods=["GET"])
+def api_wow_addons_updates():
+    inst = _addons_inst(request.args)
+    if not inst:
+        return jsonify({"error": "unknown WoW install"}), 404
+    return _addons_call(lambda: wow_addon_sources.status(inst))
+
+
+@app.route("/api/wow/addons/install", methods=["POST"])
+def api_wow_addons_install():
+    data = request.get_json(silent=True) or {}
+    inst = _addons_inst(data)
+    if not inst:
+        return jsonify({"error": "unknown WoW install"}), 404
+    log.info("[ADDONS] install wowi %s into %s", data.get("id"), inst["flavor"])
+    return _addons_call(lambda: wow_addon_sources.install_wowi(inst, data.get("id")))
+
+
+@app.route("/api/wow/addons/install-zip", methods=["POST"])
+def api_wow_addons_install_zip():
+    inst = _addons_inst(request.form)
+    f = request.files.get("file")
+    if not inst:
+        return jsonify({"error": "unknown WoW install"}), 404
+    if not f or not (f.filename or "").lower().endswith(".zip"):
+        return jsonify({"error": "pick a .zip file"}), 400
+    fd, tmp = tempfile.mkstemp(suffix=".zip")
+    os.close(fd)
+    try:
+        f.save(tmp)
+        log.info("[ADDONS] install zip %s into %s", f.filename, inst["flavor"])
+        return _addons_call(lambda: wow_addon_sources.install_zip_file(inst, tmp, os.path.basename(f.filename)))
+    finally:
+        os.remove(tmp)
+
+
+@app.route("/api/wow/addons/uninstall", methods=["POST"])
+def api_wow_addons_uninstall():
+    data = request.get_json(silent=True) or {}
+    inst = _addons_inst(data)
+    if not inst:
+        return jsonify({"error": "unknown WoW install"}), 404
+    log.info("[ADDONS] uninstall %s from %s", data.get("folder"), inst["flavor"])
+    return _addons_call(lambda: wow_addon_sources.uninstall(inst, data.get("folder") or ""))
+
+
+@app.route("/api/wow/addons/checked", methods=["POST"])
+def api_wow_addons_checked():
+    data = request.get_json(silent=True) or {}
+    inst = _addons_inst(data)
+    if not inst:
+        return jsonify({"error": "unknown WoW install"}), 404
+    def mark():
+        wow_addon_sources.mark_checked(inst, data.get("folder") or "", data.get("version"))
+        return {"ok": True}
+    return _addons_call(mark)
 
 
 @app.route("/api/wow/addon/installed", methods=["GET"])
