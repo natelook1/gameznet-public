@@ -1027,6 +1027,7 @@ function injectWowAssets() {
       .wow-wrap .fsk-char:hover .fsk-more { transform: rotate(180deg); }
     }
     /* Group page (2026-12-01). */
+    .wow-wrap .gp-link { cursor: pointer; } .wow-wrap .gp-link:hover, .wow-wrap .gp-link:focus-visible { text-decoration: underline; outline: none; }
     .wow-wrap .gp { padding: 12px; }
     .wow-wrap .gp-presence { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 8px; margin-bottom: 12px; }
     .wow-wrap .gp-pc > div:last-child { min-width: 0; padding-right: 90px; }
@@ -5373,7 +5374,9 @@ function gpFrame(url) {
   return p;
 }
 
-function WowGroup({ addon, addonErr, onReload, game = 'retail', roster = [], charCacheRef }) {
+function WowGroup({ addon, addonErr, onReload, game = 'retail', roster = [], charCacheRef, onOpenChar }) {
+  // Character names open that character under Characters (2026-12-01).
+  const nameLink = (c, label) => html`<span class="gp-link" role="link" tabindex="0" title=${`Open ${c.name}`} onClick=${() => onOpenChar && onOpenChar(c)} onKeyDown=${e => { if (e.key === 'Enter') onOpenChar && onOpenChar(c); }}>${label ?? c.name}</span>`;
   const empty = wowAddonEmptyState(addon, addonErr);
   const [online, setOnline] = useState([]);
   const [done, setDone] = useState({});
@@ -5428,7 +5431,7 @@ function WowGroup({ addon, addonErr, onReload, game = 'retail', roster = [], cha
         <i class=${live ? 'live' : ''}></i>
       </div>
       <div style="min-width:0;">
-        <div class="gp-who" style="color:${gpColor(c)};">${c.name}${gpSide(c) && html`<span class="gp-fac ${gpSide(c)}">${gpSide(c) === 'H' ? 'Horde' : 'Alliance'}</span>`}</div>
+        <div class="gp-who" style="color:${gpColor(c)};">${nameLink(c)}${gpSide(c) && html`<span class="gp-fac ${gpSide(c)}">${gpSide(c) === 'H' ? 'Horde' : 'Alliance'}</span>`}</div>
         <div class="gp-meta">${c.player_name} · lvl ${c.level ?? '?'} ${c.class || ''} · ${live ? html`<b style="color:var(--wow-green);">playing now</b>` : `synced ${gpAgo(c.updated_at)}`}${z ? ` · ${z}` : ''}</div>
       </div>
     </div>`;
@@ -5458,7 +5461,7 @@ function WowGroup({ addon, addonErr, onReload, game = 'retail', roster = [], cha
         ${split && html`<div class="gp-warn">${[...hordeP].join(', ')} ${hordeP.size > 1 ? 'are' : 'is'} <b>Horde</b> and ${[...allyP].join(', ')} ${allyP.size > 1 ? 'are' : 'is'} <b>Alliance</b>, so you can't group in Forever. A character on the other side would open this up.</div>`}
         ${matches.slice(0, 4).map(m => html`<div class="gp-pf">
           <div class="gp-pf-top"><b>${m.d.name}</b><span>levels ${m.d.min}–${m.d.max}${m.d.zone ? ` · ${m.d.zone}` : ''}</span></div>
-          <div class="gp-chips">${m.needs.map(n => html`<span class="gp-chip"><span style="color:${gpColor(n.c)};">${n.c.name} ${n.c.level}</span> · ${n.q.length ? html`needs ${n.q.slice(0, 3).map((x, i) => html`${i ? ', ' : ''}<em>${x.name}</em>`)}${n.q.length > 3 ? ` +${n.q.length - 3}` : ''}` : 'quests done'}</span>`)}</div>
+          <div class="gp-chips">${m.needs.map(n => html`<span class="gp-chip"><span style="color:${gpColor(n.c)};">${nameLink(n.c, `${n.c.name} ${n.c.level}`)}</span> · ${n.q.length ? html`needs ${n.q.slice(0, 3).map((x, i) => html`${i ? ', ' : ''}<em>${x.name}</em>`)}${n.q.length > 3 ? ` +${n.q.length - 3}` : ''}` : 'quests done'}</span>`)}</div>
         </div>`)}
         ${!matches.length && !split && html`<div class="empty">No dungeon fits two players' levels on the same side right now.</div>`}
       </div></div>`;
@@ -5469,7 +5472,7 @@ function WowGroup({ addon, addonErr, onReload, game = 'retail', roster = [], cha
     <div class="card-body gp-race">${synced.slice().sort((a, b) => (b.level || 0) - (a.level || 0) || ((b.progress?.xp || 0) / (b.progress?.xpMax || 1)) - ((a.progress?.xp || 0) / (a.progress?.xpMax || 1))).map(c => {
       const p = c.progress || {}, pct = p.xpMax ? Math.min(100, p.xp / p.xpMax * 100) : 0, rest = p.xpMax && p.rested ? Math.min(100, (p.xp + p.rested) / p.xpMax * 100) : pct;
       const rate = gpXpRate(c), eta = rate && p.xpMax ? (p.xpMax - p.xp) / rate * 60 : null;
-      return html`<div class="gp-rr"><div class="gp-nm" style="color:${gpColor(c)};">${c.name}<small>${c.player_name} · ${c.class || ''}</small></div>
+      return html`<div class="gp-rr"><div class="gp-nm" style="color:${gpColor(c)};">${nameLink(c)}<small>${c.player_name} · ${c.class || ''}</small></div>
         <div class="gp-bar"><i class="rest" style="width:${rest}%"></i><i style="width:${pct}%"></i><span>${c.level ?? '?'} · ${Math.round(pct)}%</span></div>
         <div class="gp-rate">${rate ? html`<b>${Math.round(rate).toLocaleString()}</b> XP/h · ding in ${eta < 60 ? `${Math.round(eta)}m` : `${(eta / 60).toFixed(1)}h`}` : p.rested && rest >= 99 ? 'fully rested' : `synced ${gpAgo(c.updated_at)}`}</div></div>`;
     })}</div></div>` : null;
@@ -5482,7 +5485,7 @@ function WowGroup({ addon, addonErr, onReload, game = 'retail', roster = [], cha
   const rowsP = [...MAIN, ...SEC].filter(n => forever ? n !== 'Inscription' && n !== 'Jewelcrafting' : true).filter(n => pm.some(x => x.m[n]) || SEC.includes(n));
   const nobody = MAIN.filter(n => forever ? n !== 'Inscription' && n !== 'Jewelcrafting' : true).filter(n => !pm.some(x => x.m[n]));
   const coverage = html`<div class="wow-card"><div class="card-header"><div class="card-title"><div class="dot dot-gold"></div> Profession coverage</div><span class="gp-sub">who can make or gather what</span></div>
-    <div class="card-body" style="overflow-x:auto;"><table class="gp-mx"><thead><tr><th>Profession</th>${pm.map(x => html`<th style="color:${gpColor(x.c)};">${x.c.name}</th>`)}</tr></thead>
+    <div class="card-body" style="overflow-x:auto;"><table class="gp-mx"><thead><tr><th>Profession</th>${pm.map(x => html`<th style="color:${gpColor(x.c)};">${nameLink(x.c)}</th>`)}</tr></thead>
       <tbody>${rowsP.filter(n => pm.some(x => x.m[n])).map(n => html`<tr><td><img src=${fskIcon(n)} alt="" class="gp-ico" />${n}</td>${pm.map(x => {
         const k = x.m[n]; if (!k) return html`<td class="none">·</td>`;
         const r = FSK_RANKS.find(y => y.cap >= (k.max || 0)) || FSK_RANKS[3];
@@ -5518,7 +5521,7 @@ function WowGroup({ addon, addonErr, onReload, game = 'retail', roster = [], cha
   const week = deaths.filter(d => d.t > Date.now() / 1000 - 7 * 86400).length;
   const deathCard = html`<div class="wow-card"><div class="card-header"><div class="card-title"><div class="dot" style="background:var(--wow-red);"></div> Deaths</div><span class="gp-sub">last 7 days · ${week}</span></div>
     <div class="card-body">${deaths.length ? deaths.slice(0, 8).map(d => html`<div class="gp-fi"><time>${new Date(d.t * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</time>
-      <div><b style="color:${gpColor(d.c)};">${d.c.name}</b> <span style="color:var(--wow-red);">✕</span> ${d.killer ? `${d.killer}${d.killerLevel ? ` (lvl ${d.killerLevel})` : ''}${d.attackers ? ` + ${d.attackers.split(', ').length - 1} more` : ''}` : 'unknown cause'}, ${d.zone || '?'}${d.level ? `, lvl ${d.level}` : ''}${d.hardcore ? html` <b style="color:var(--wow-red);">HARDCORE</b>` : ''}</div></div>`)
+      <div><b style="color:${gpColor(d.c)};">${nameLink(d.c)}</b> <span style="color:var(--wow-red);">✕</span> ${d.killer ? `${d.killer}${d.killerLevel ? ` (lvl ${d.killerLevel})` : ''}${d.attackers ? ` + ${d.attackers.split(', ').length - 1} more` : ''}` : 'unknown cause'}, ${d.zone || '?'}${d.level ? `, lvl ${d.level}` : ''}${d.hardcore ? html` <b style="color:var(--wow-red);">HARDCORE</b>` : ''}</div></div>`)
       : html`<div class="empty">No deaths recorded. Nice.</div>`}</div></div>`;
   const goldCard = html`<div class="wow-card"><div class="card-header"><div class="card-title"><div class="dot dot-gold"></div> Group gold</div><span class="group-reload" style="margin-left:auto;cursor:pointer;" onClick=${onReload} title="Reload addon data">⟳</span></div>
     <div class="card-body"><div class="gp-big">${agg.gold?.copper != null ? gpMoneyFull(agg.gold.copper) : goldStr(agg.gold?.total)}</div>
@@ -5534,7 +5537,7 @@ function WowGroup({ addon, addonErr, onReload, game = 'retail', roster = [], cha
     <div class="card-body">${chars.map(c => {
       const age = c.neverSynced ? Infinity : Date.now() / 1000 - (c.updated_at || 0);
       const col = c.neverSynced ? 'var(--wow-red)' : age < 6 * 3600 ? 'var(--wow-green)' : age < 3 * 86400 ? 'var(--wow-gold)' : 'var(--wow-red)';
-      return html`<div class="gp-kv"><span style="color:${gpColor(c)};">${c.name} <small style="color:var(--wow-muted);">${c.player_name}</small></span><span style="color:${col};">${c.neverSynced ? 'never synced' : gpAgo(c.updated_at)}</span></div>`;
+      return html`<div class="gp-kv"><span style="color:${gpColor(c)};">${nameLink(c)} <small style="color:var(--wow-muted);">${c.player_name}</small></span><span style="color:${col};">${c.neverSynced ? 'never synced' : gpAgo(c.updated_at)}</span></div>`;
     })}</div></div>`;
 
   return html`<div class="gp">
@@ -6344,8 +6347,9 @@ export function WowTab({ me }) {
   const subTabs = tabs.filter(t => CHAR_SUBS.includes(t.id));
   const topTabs = [
     ...tabs.filter(t => t.id === 'hub'),
+    ...tabs.filter(t => t.id === 'group'),
     { id: '_chars', icon: '🧙', label: 'Characters', short: 'Chars' },
-    ...tabs.filter(t => !CHAR_SUBS.includes(t.id) && t.id !== 'hub').map(t => t.id === 'addon' ? { ...t, label: 'Addons', short: 'Addons' } : t),
+    ...tabs.filter(t => !CHAR_SUBS.includes(t.id) && t.id !== 'hub' && t.id !== 'group').map(t => t.id === 'addon' ? { ...t, label: 'Addons', short: 'Addons' } : t),
   ];
 
   // Host tabs render an empty slot; the host fills it. This fires after the
@@ -6427,7 +6431,7 @@ export function WowTab({ me }) {
       </div>`}
       ${inChars && html`<${WowCharBar} characters=${characters} activeChar=${activeChar} subTab=${subTab} onSelect=${(idx) => { setActiveChar(idx); if (idx === -1) { if (!['world', 'pve', 'pvp', 'professions'].includes(subTab)) setSubTab('overview'); } else if (subTab === 'overview') setSubTab('world'); }} charCacheRef=${charCacheRef} dataTick=${dataTick} />`}
       ${loading ? html`<div style="padding: 20px; color: var(--wow-muted);">Loading roster...</div>` : html`
-        ${subTab === 'hub'     && html`<${WowHub} addon=${addon} addonErr=${addonErr} onReload=${loadAddon} charCacheRef=${charCacheRef} onOpen=${(tab) => setSubTab(tab)} roster=${characters} charCacheRef=${charCacheRef} />`}
+        ${subTab === 'hub'     && html`<${WowHub} addon=${addon} addonErr=${addonErr} onReload=${loadAddon} charCacheRef=${charCacheRef} onOpen=${(tab) => setSubTab(tab)} roster=${characters} charCacheRef=${charCacheRef} onOpenChar=${c => { const i = characters.findIndex(x => (x.flavor || 'retail') === (isForever ? 'forever' : 'retail') && (x.display_name || x.name || '').toLowerCase() === (c.name || '').toLowerCase()); if (i >= 0) { setActiveChar(i); setSubTab('world'); } }} />`}
         ${subTab === 'overview' && html`<${WowOverview} characters=${characters} charCacheRef=${charCacheRef} affixCacheRef=${affixCacheRef} onSelectChar=${setActiveChar} onSubTab=${setSubTab} dataTick=${dataTick} addon=${addon} isForever=${isForever} />`}
         ${subTab === 'world' && activeChar === -1 && html`<${WowRosterView} kind="world" characters=${characters} charCacheRef=${charCacheRef} addon=${addon} onPick=${setActiveChar} dataTick=${dataTick} />`}
         ${subTab === 'world' && activeChar !== -1 && html`<${WowWorld}    characters=${characters} activeChar=${activeChar} charCacheRef=${charCacheRef} bnetTokenRef=${bnetTokenRef} collectionsRef=${collectionsRef} decorCatalogRef=${decorCatalogRef} petCatalogRef=${petCatalogRef} mountSpellIdsRef=${mountSpellIdsRef} dataTick=${dataTick} addon=${addon} />`}
