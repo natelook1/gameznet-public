@@ -1032,7 +1032,7 @@ function injectWowAssets() {
     .wow-wrap .gp-pc { position: relative; overflow: hidden; display: flex; gap: 10px; align-items: center; min-height: 66px; border: 1px solid var(--wow-border); border-radius: 6px; padding: 9px 12px;
       background: radial-gradient(ellipse 60% 120% at 88% 40%, color-mix(in srgb, var(--cc) 28%, transparent), transparent 70%), var(--wow-surface); }
     .wow-wrap .gp-pc > * { position: relative; z-index: 1; }
-    .wow-wrap .gp-pc > .gp-art { position: absolute; inset: 0; z-index: 0; background: var(--body) no-repeat; background-size: 900px auto; background-position: right -418px top var(--art-top, -219px);
+    .wow-wrap .gp-pc > .gp-art { position: absolute; inset: 0; z-index: 0; background: var(--body) no-repeat; 
       -webkit-mask-image: linear-gradient(90deg, transparent 55%, #000 85%); mask-image: linear-gradient(90deg, transparent 55%, #000 85%); opacity: .95; }
     .wow-wrap .gp-av { position: relative; width: 42px; height: 42px; border-radius: 50%; border: 2px solid; background: rgba(0,0,0,.4); flex-shrink: 0; }
     .wow-wrap .gp-av > img:first-child { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
@@ -5315,12 +5315,67 @@ function gpXpRate(c) {
   return gained > 0 && secs >= 300 ? gained / secs * 3600 : null;
 }
 
+// Frame a Blizzard character render (transparent 1600x1200, feet on a fixed
+// ground line) on its shoulders: read the alpha channel at 1/8 size, take the body's
+// centre and torso width from the middle rows, find the shoulder line (first row
+// that is still torso-wide, walking up from the chest to the neck, so ears, horns,
+// hats and held weapons above the neck don't count), then scale so every torso has the
+// same width and the shoulders land at the same height. Renders allow CORS.
+// Cached per URL (memory + localStorage). 2026-12-01.
+const gpFrameCache = new Map();
+const GP_CARD = { shoulderY: 50, torso: 58, fromRight: 58 };
+function gpFrame(url) {
+  if (gpFrameCache.has(url)) return gpFrameCache.get(url);
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem('gp-frame:' + url) || 'null'); } catch {}
+  if (saved) { const p = Promise.resolve(saved); gpFrameCache.set(url, p); return p; }
+  const p = new Promise(resolve => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const W = 200, H = 150, cv = document.createElement('canvas');
+        cv.width = W; cv.height = H;
+        const g = cv.getContext('2d', { willReadFrequently: true });
+        g.drawImage(img, 0, 0, W, H);
+        const a = g.getImageData(0, 0, W, H).data, on = (x, y) => a[(y * W + x) * 4 + 3] > 40;
+        let top = -1, bot = -1;
+        for (let y = 0; y < H && top < 0; y++) for (let x = 0; x < W; x++) if (on(x, y)) { top = y; break; }
+        for (let y = H - 1; y >= 0 && bot < 0; y--) for (let x = 0; x < W; x++) if (on(x, y)) { bot = y; break; }
+        if (top < 0 || bot - top < 10) return resolve(null);
+        const hgt = bot - top;
+        const xs = [];
+        for (let y = top + Math.round(hgt * .35); y <= top + Math.round(hgt * .6); y++) for (let x = 0; x < W; x++) if (on(x, y)) xs.push(x);
+        xs.sort((p, q) => p - q);
+        const cx = xs.length ? xs[xs.length >> 1] : W / 2;
+        const run = y => { if (!on(Math.round(cx), y)) return 0; let l = Math.round(cx), r = l; while (l > 0 && on(l - 1, y)) l--; while (r < W - 1 && on(r + 1, y)) r++; return Math.min(r - l + 1, hgt * .5); };
+        const torsoRows = []; for (let y = top + Math.round(hgt * .3); y <= top + Math.round(hgt * .45); y++) torsoRows.push(run(y));
+        torsoRows.sort((p, q) => p - q);
+        const torso = torsoRows[torsoRows.length >> 1] || hgt * .2;
+        // Walk up from the chest while the silhouette stays torso-wide; the row where
+        // it narrows is the neck, so wide ears/hair/horns above it never count.
+        let sh = top + Math.round(hgt * .35);
+        while (sh > top && run(sh - 1) >= torso * .7) sh--;
+        const k = GP_CARD.torso / torso;   // css px per sample px
+        const f = { size: Math.round(W * k), top: Math.round(GP_CARD.shoulderY - sh * k), right: Math.round(cx * k + GP_CARD.fromRight - W * k) };
+        try { localStorage.setItem('gp-frame:' + url, JSON.stringify(f)); } catch {}
+        resolve(f);
+      } catch { resolve(null); }
+    };
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+  gpFrameCache.set(url, p);
+  return p;
+}
+
 function WowGroup({ addon, addonErr, onReload, game = 'retail', roster = [], charCacheRef }) {
   const empty = wowAddonEmptyState(addon, addonErr);
   const [online, setOnline] = useState([]);
   const [done, setDone] = useState({});
   const [dungeons, setDungeons] = useState(foreverDungeonData);
   const [q, setQ] = useState('');
+  const [frames, setFrames] = useState({});
   const forever = game === 'forever';
   const chars = addon?.characters || [];
   useEffect(() => {
@@ -5360,11 +5415,10 @@ function WowGroup({ addon, addonErr, onReload, game = 'retail', roster = [], cha
     const classIcon = `https://render.worldofwarcraft.com/us/icons/56/classicon_${cls || 'warrior'}.jpg`;
     const pic = pl?.steam_avatar || rc?.thumbnail || classIcon;
     const body = rc?.thumbnail && /-avatar\.jpg$/.test(rc.thumbnail) ? rc.thumbnail.replace(/-avatar\.jpg$/, '-main-raw.png') : null;
-    // Renders share a ground line, so short races need a lower crop to frame the head.
-    const race = rc && charCacheRef?.current?.[`${rc.region}-${rc.realm}-${rc.name}`]?._bnet?.profile?.race?.name || '';
-    const artTop = /gnome|goblin|vulpera/i.test(race) ? -325 : /dwarf|earthen|pandaren/i.test(race) ? -280 : -219;
-    return html`<div class="gp-pc" style=${`--cc:${gpColor(c)};--art-top:${artTop}px;${body ? `--body:url('${body}');` : ''}`}>
-      ${body && html`<div class="gp-art" aria-hidden="true"></div>`}
+    if (body && !(body in frames)) gpFrame(body).then(f => setFrames(m => ({ ...m, [body]: f })));
+    const fr = body ? frames[body] : null;
+    return html`<div class="gp-pc" style=${`--cc:${gpColor(c)};${body ? `--body:url('${body}');` : ''}`}>
+      ${fr && html`<div class="gp-art" aria-hidden="true" style=${`background-size:${fr.size}px auto;background-position:right ${fr.right}px top ${fr.top}px;`}></div>`}
       <div class="gp-av" style="border-color:${gpColor(c)};box-shadow:0 0 10px ${gpColor(c)}66;">
         <img src=${pic} alt="" title=${c.player_name} onError=${e => { if (e.target.src !== classIcon) e.target.src = rc?.thumbnail && e.target.src !== rc.thumbnail ? rc.thumbnail : classIcon; }} />
         <i class=${live ? 'live' : ''}></i>
