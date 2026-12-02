@@ -7847,7 +7847,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       const act = installed ? `<span title="Already installed" style="font-family:var(--mono);font-size:9px;color:var(--green, #22c55e);">✓ INSTALLED</span>`
         : p.source === 'wowi' ? `<button class="wow-btn btn-accent" onclick="amInstall('${amEsc(p.id)}', '${amEsc(p.name).replace(/'/g, '')}')" ${am.op ? 'disabled' : ''}>${am.op === 'i' + p.id ? 'Installing...' : 'Install'}</button>`
         : p.source === 'github' ? `<button class="wow-btn btn-accent" onclick="amInstallGh('${amEsc(p.repo)}', '${amEsc(p.folder)}', '${amEsc(p.name).replace(/'/g, '')}')" ${am.op ? 'disabled' : ''}>${am.op === 'i' + p.repo ? 'Installing...' : 'Install'}</button>`
-        : `<a class="wow-btn" href="${amEsc(p.url)}" target="_blank" rel="noopener" title="Only on CurseForge for now: download the zip there, then use Install from zip below" style="text-decoration:none;">Get ↗</a>`;
+        : `<a class="wow-btn" href="${amEsc(p.url)}" target="_blank" rel="noopener" title="Only on CurseForge for now: download the zip there, then use Install from zip below" style="text-decoration:none;color:var(--text);">Get ↗</a>`;
       return `<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--border);">
         <div style="flex:1;min-width:0;">
           <div style="font-family:var(--display);font-size:12px;color:var(--text);">${amEsc(p.name)}</div>
@@ -8198,7 +8198,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       ${kv('Source', src)}
       ${a.parent || a.locked ? '' : `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
         ${amCanInstall(st) ? btn('Update to ' + amEsc(st.latest_version), `amUpdateIdx(${idx})`, true) : ''}
-        ${st?.page_url ? `<a class="wow-btn" href="${amEsc(st.page_url)}" target="_blank" rel="noopener" style="text-decoration:none;">Open page ↗</a>` : ''}
+        ${st?.page_url ? `<a class="wow-btn" href="${amEsc(st.page_url)}" target="_blank" rel="noopener" style="text-decoration:none;color:var(--text);">Open page ↗</a>` : ''}
         ${st?.source === 'manual' ? btn('Mark checked', `amChecked(${idx})`) : ''}
         ${btn('Uninstall', `amUninstall(${idx})`)}
       </div>`}

@@ -289,7 +289,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.18.17"
+VERSION = "1.18.18"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -1573,6 +1573,29 @@ def _backend_json(method, path, body=None, timeout=6):
         return None
 
 
+def _report_addon_versions(inst):
+    """Tell the backend which addon versions this PC has (group-shared updates)."""
+    mine = [{"folder": a["folder"], "version": a["version"], "title": a["title"]}
+            for a in wow_addon_manager.list_addons(inst) if not a["parent"] and not a["locked"] and a["version"]]
+    return _backend_json("POST", "/api/wow/addon-versions", {"game": inst["flavor"], "addons": mine,
+                                                             "pc": os.environ.get("COMPUTERNAME", "")})
+
+
+def _addon_version_reporter():
+    """Report on launch and every 6 h, so a newer addon on this PC reaches the
+    group without anyone opening the Addons tab. 2026-12-01."""
+    time.sleep(60)  # let the VPN and token settle after launch
+    while True:
+        try:
+            if _player_token():
+                for inst in wow_addon_manager.installs(_wow_path_override()):
+                    if inst["flavor"] in ("retail", "forever", "classic", "classic_era"):
+                        _report_addon_versions(inst)
+        except Exception as e:
+            log.debug("[ADDONS] version report failed: %s", e)
+        time.sleep(6 * 3600)
+
+
 @app.route("/api/wow/addons/updates", methods=["GET"])
 def api_wow_addons_updates():
     inst = _addons_inst(request.args)
@@ -1583,9 +1606,7 @@ def api_wow_addons_updates():
     picks = (_backend_json("GET", "/api/wow/addon-picks") or {}).get("picks") or []
     repos = {p["folder"].lower(): p["repo"] for p in picks if p.get("source") == "github" and p.get("game") == game and p.get("repo")}
     # Group-wide newest versions: report ours, then read everyone's.
-    mine = [{"folder": a["folder"], "version": a["version"], "title": a["title"]}
-            for a in wow_addon_manager.list_addons(inst) if not a["parent"] and not a["locked"] and a["version"]]
-    _backend_json("POST", "/api/wow/addon-versions", {"game": game, "addons": mine})
+    _report_addon_versions(inst)
     shared = (_backend_json("GET", f"/api/wow/addon-versions?game={game}") or {}).get("versions") or {}
     return _addons_call(lambda: wow_addon_sources.status(inst, repos, shared))
 
@@ -3842,6 +3863,7 @@ if __name__ == "__main__":
 
     # Watch WoW SavedVariables for GamezNET addon exports
     wow_addon.start_watcher(_backend_url, _player_token, log, _wow_path_override)
+    threading.Thread(target=_addon_version_reporter, daemon=True).start()
 
     # Live combat log tail. Opt-in: WoW only writes the file after /combatlog,
     # and the watcher no-ops when disabled or when no log exists.
