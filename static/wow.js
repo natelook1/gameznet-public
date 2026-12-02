@@ -6407,10 +6407,10 @@ export function WowTab({ me }) {
   // back re-populates it.
   useEffect(() => {
     if (['overview', 'world', 'professions', 'pve', 'pvp', 'keys'].includes(subTab)) lastCharSubRef.current = subTab;
-    if ((HOST.extraTabs || []).some(t => t.id === subTab) && HOST.onHostTab) HOST.onHostTab(subTab);
+    if ((HOST.extraTabs || []).some(t => t.id === subTab) && HOST.onHostTab) HOST.onHostTab(subTab, game);
     // Report the sub-tab so the host can keep #wow/<sub> in the URL.
     if (typeof window !== 'undefined' && window.wowRouteSubTab) window.wowRouteSubTab(subTab);
-  }, [subTab]);
+  }, [subTab, game]);  // game too: the Addons host tab follows the Retail/Forever switch
 
   // Expose the component's refresh so host chrome (the desktop REFRESH button)
   // can drive the same path pull-to-refresh uses on mobile.
@@ -6497,7 +6497,7 @@ export function WowTab({ me }) {
         ${subTab === 'keys'    && html`<${WowKeys}  addon=${addon} addonErr=${addonErr} onReload=${loadAddon} />`}
         ${subTab === 'pulls'   && html`<${WowPulls} />`}
         ${subTab === 'account' && html`<${WowAccount} me=${me} characters=${characters} onRefresh=${loadCharacters} privacy=${privacy} onPrivacyChange=${setPrivacy} game=${game} />`}
-        ${(HOST.extraTabs || []).some(t => t.id === subTab) && html`<div id="wow-host-panel" ref=${el => { if (el && HOST.onHostTab) HOST.onHostTab(subTab); }}></div>`}
+        ${(HOST.extraTabs || []).some(t => t.id === subTab) && html`<div id="wow-host-panel" ref=${el => { if (el && HOST.onHostTab) HOST.onHostTab(subTab, game); }}></div>`}
       `}
     </div>
   `;

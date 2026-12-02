@@ -7595,8 +7595,10 @@ window.SharedEventSource = window.SharedEventSource || (function () {
   // The Addon tab is a host tab: the component renders the nav entry and an
   // empty #wow-host-panel for its body, and we fill that in. Selecting any
   // other tab leaves it the normal way, so there is no mode to get stuck in.
-  window.wowRenderHostPanel = function() {
+  window.wowRenderHostPanel = function(game) {
     const el = document.getElementById('wow-host-panel');
+    // The Addons tab opens on the install matching the WoW tab's Retail/Forever switch.
+    if (game && window.amPreferFlavor) window.amPreferFlavor(game);
     if (!el || el.dataset.filled === '1') return;
     el.dataset.filled = '1';
     wowLoadAddonStatus().then(() => wowRenderAddonMgmtTab(el));
@@ -7796,7 +7798,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       am.err = r.ok ? null : `HTTP ${r.status}`;
     } catch (e) { am.data = null; am.err = e.message; }
     const insts = am.data?.installs || [];
-    if (!insts.some(i => i.id === am.inst)) am.inst = insts[0]?.id || null;
+    if (!insts.some(i => i.id === am.inst)) am.inst = (insts.find(i => i.flavor === am.prefer) || insts[0])?.id || null;
     if (am.picks === null) amLoadPicks();
     amLoadAuto();
     await amLoadState();
@@ -8303,6 +8305,14 @@ window.SharedEventSource = window.SharedEventSource || (function () {
   window.amInstallCache = amInstallCache;
   window.amSetAuto = amSetAuto;
   window.amSetView = amSetView;
+  // Called with the WoW tab's game ('retail' / 'forever'); switches only when it changes,
+  // so picking another install inside the Addons tab still sticks.
+  window.amPreferFlavor = game => {
+    if (am.prefer === game) return;
+    am.prefer = game;
+    const hit = (am.data?.installs || []).find(i => i.flavor === game);
+    if (hit && hit.id !== am.inst) { am.inst = hit.id; am.char = '*'; am.filter = ''; am.status = null; am.results = null; amLoadState(); }
+  };
   window.amExpand = idx => { const f = amCurrent()?.addons[idx]?.folder; if (!f) return; am.expanded.has(f) ? am.expanded.delete(f) : am.expanded.add(f); amRender(); };
   window.amUpdateAll = amUpdateAll;
   window.amUninstall = amUninstall;
@@ -8353,7 +8363,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     // folder), so it is declared as an extra nav tab rather than living in
     // the shared component. Restores the 10th tab the old UI had.
     extraTabs: [{ id: 'addon', icon: '🧮', label: 'Addon', short: 'Addon' }],
-    onHostTab: () => window.wowRenderHostPanel && window.wowRenderHostPanel(),
+    onHostTab: (sub, game) => window.wowRenderHostPanel && window.wowRenderHostPanel(game),
     // This is a classic script, so the bare `state` identifier does resolve
     // here (unlike wowRemount's module block) - but window.state was still
     // always undefined before window.state = state was added (see that
