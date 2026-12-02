@@ -290,7 +290,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.18.19"
+VERSION = "1.18.20"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -1603,15 +1603,19 @@ def api_wow_addons_updates():
     inst = _addons_inst(request.args)
     if not inst:
         return jsonify({"error": "unknown WoW install"}), 404
+    return _addons_call(lambda: _addon_status(inst))
+
+
+def _addon_status(inst):
+    """Update status for one install, with every source: WoWInterface, GitHub
+    (built-in + admin picks), group cache and group-reported versions."""
     game = inst["flavor"]
-    # Admin picks with a GitHub repo extend the GitHub source map.
     picks = (_backend_json("GET", "/api/wow/addon-picks") or {}).get("picks") or []
     repos = {p["folder"].lower(): p["repo"] for p in picks if p.get("source") == "github" and p.get("game") == game and p.get("repo")}
-    # Group-wide newest versions: report ours, then read everyone's.
     _report_addon_versions(inst)
     shared = (_backend_json("GET", f"/api/wow/addon-versions?game={game}") or {}).get("versions") or {}
     cache = (_backend_json("GET", f"/api/wow/addon-cache?game={game}") or {}).get("cache") or {}
-    return _addons_call(lambda: wow_addon_sources.status(inst, repos, shared, cache))
+    return wow_addon_sources.status(inst, repos, shared, cache)
 
 
 def _upload_manual_addons(inst):
@@ -1651,18 +1655,100 @@ def api_wow_addons_install_cache():
     folder = str(data.get("folder") or "")
     if not re.match(r"^[\w!.\- ]{1,64}$", folder):
         return jsonify({"error": "bad folder"}), 400
-    def run():
-        q = urllib.parse.urlencode({"game": inst["flavor"], "folder": folder})
-        req = _ur.Request(f"{_backend_url()}/api/wow/addon-cache/file?{q}", headers={"User-Agent": "GamezNET", "X-Token": _player_token() or ""})
-        with _ur.urlopen(req, timeout=180) as resp:
-            body = resp.read(150 * 1024 * 1024 + 1)
-            sha = resp.headers.get("X-Sha256") or ""
-            version = urllib.parse.unquote(resp.headers.get("X-Version") or "")
-        if len(body) > 150 * 1024 * 1024:
-            raise ValueError("cached copy too large")
-        log.info("[ADDONS] install cache %s %s into %s", folder, version, inst["flavor"])
-        return wow_addon_sources.install_cache_bytes(inst, folder, body, sha, version)
-    return _addons_call(run)
+    return _addons_call(lambda: _install_from_cache(inst, folder))
+
+
+def _install_from_cache(inst, folder):
+    import urllib.request as _ur
+    q = urllib.parse.urlencode({"game": inst["flavor"], "folder": folder})
+    req = _ur.Request(f"{_backend_url()}/api/wow/addon-cache/file?{q}", headers={"User-Agent": "GamezNET", "X-Token": _player_token() or ""})
+    with _ur.urlopen(req, timeout=180) as resp:
+        body = resp.read(150 * 1024 * 1024 + 1)
+        sha = resp.headers.get("X-Sha256") or ""
+        version = urllib.parse.unquote(resp.headers.get("X-Version") or "")
+    if len(body) > 150 * 1024 * 1024:
+        raise ValueError("cached copy too large")
+    log.info("[ADDONS] install cache %s %s into %s", folder, version, inst["flavor"])
+    return wow_addon_sources.install_cache_bytes(inst, folder, body, sha, version)
+
+
+# ─── Auto-update (opt-in per PC, 2026-12-01) ──────────────────────────────────
+# Updates only: never installs an addon the PC doesn't have. Runs ~2 min after
+# every app start (so after every app update too) and every 2 h, and skips a
+# run while WoW is open so nothing changes under a live game.
+_addon_auto_last = {"at": None, "updated": [], "failed": [], "skipped": None}
+
+
+def _addon_auto_enabled():
+    try:
+        with open(CONFIG_FILE, "r") as f:
+            return bool(json.load(f).get("addon_auto_update"))
+    except Exception:
+        return False
+
+
+def _addon_auto_run():
+    global _addon_auto_last
+    run = {"at": int(time.time()), "updated": [], "failed": [], "skipped": None}
+    if wow_addon_manager.wow_running():
+        run["skipped"] = "WoW was running"
+        _addon_auto_last = run
+        return run
+    for inst in wow_addon_manager.installs(_wow_path_override()):
+        if inst["flavor"] not in ("retail", "forever", "classic", "classic_era"):
+            continue
+        try:
+            rows = _addon_status(inst)["addons"]
+        except Exception as e:
+            run["failed"].append({"flavor": inst["flavor"], "folder": "*", "error": str(e)})
+            continue
+        for r in rows:
+            if not r.get("update"):
+                continue
+            try:
+                if r.get("cache"):
+                    _install_from_cache(inst, r["folder"])
+                elif r["source"] == "wowi":
+                    wow_addon_sources.install_wowi(inst, r["id"])
+                elif r["source"] == "github":
+                    wow_addon_sources.install_github(inst, r["id"], r["folder"])
+                else:
+                    continue  # only reported by another PC, nothing to download
+                run["updated"].append({"flavor": inst["flavor"], "folder": r["folder"], "title": r.get("title"),
+                                       "from": r.get("installed_version"), "to": r.get("latest_version")})
+            except Exception as e:
+                run["failed"].append({"flavor": inst["flavor"], "folder": r["folder"], "error": str(e)})
+    if run["updated"] or run["failed"]:
+        log.info("[ADDONS] auto-update: %d updated, %d failed", len(run["updated"]), len(run["failed"]))
+    _addon_auto_last = run
+    return run
+
+
+def _addon_auto_updater():
+    time.sleep(120)  # after launch: VPN, token and the version reporter first
+    while True:
+        try:
+            if _addon_auto_enabled() and _player_token():
+                _addon_auto_run()
+        except Exception as e:
+            log.warning("[ADDONS] auto-update run failed: %s", e)
+        time.sleep(2 * 3600)
+
+
+@app.route("/api/wow/addons/auto", methods=["GET", "POST"])
+def api_wow_addons_auto():
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        try:
+            with open(CONFIG_FILE, "r") as f:
+                cfg = json.load(f)
+        except Exception:
+            cfg = {}
+        cfg["addon_auto_update"] = bool(data.get("enabled"))
+        _write_config(cfg)
+        if cfg["addon_auto_update"] and data.get("run_now"):
+            threading.Thread(target=_addon_auto_run, daemon=True).start()
+    return jsonify({"enabled": _addon_auto_enabled(), "last": _addon_auto_last})
 
 
 @app.route("/api/wow/addons/install-github", methods=["POST"])
@@ -3921,6 +4007,7 @@ if __name__ == "__main__":
     # Watch WoW SavedVariables for GamezNET addon exports
     wow_addon.start_watcher(_backend_url, _player_token, log, _wow_path_override)
     threading.Thread(target=_addon_version_reporter, daemon=True).start()
+    threading.Thread(target=_addon_auto_updater, daemon=True).start()
 
     # Live combat log tail. Opt-in: WoW only writes the file after /combatlog,
     # and the watcher no-ops when disabled or when no log exists.

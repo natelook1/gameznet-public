@@ -7798,6 +7798,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     const insts = am.data?.installs || [];
     if (!insts.some(i => i.id === am.inst)) am.inst = insts[0]?.id || null;
     if (am.picks === null) amLoadPicks();
+    amLoadAuto();
     await amLoadState();
   }
 
@@ -7862,6 +7863,33 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     return `<div class="card" style="margin-top:16px;"><div class="card-header"><div class="card-title"><div class="dot dot-gold"></div> Recommended</div>
         <span style="font-family:var(--mono);font-size:10px;color:var(--text-muted);">${missing ? missing + ' not installed' : 'all installed'}</span></div>
       <div class="card-body">${rows}</div></div>`;
+  }
+
+  // Per-PC auto-update switch (app.py runs it on start and every 2 h).
+  async function amLoadAuto() {
+    try { const r = await fetch('/api/wow/addons/auto'); if (r.ok) { am.auto = await r.json(); amRender(); } } catch (e) {}
+  }
+  async function amSetAuto(on) {
+    try {
+      const r = await fetch('/api/wow/addons/auto', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: on, run_now: on }) });
+      if (r.ok) am.auto = await r.json();
+      toast(on ? 'Auto-update on. Checking now, then on every app start and every 2 hours.' : 'Auto-update off.');
+    } catch (e) { toast('Could not change auto-update: ' + e.message, 'error'); }
+    amRender();
+    if (on) setTimeout(() => amLoad(), 20000);
+  }
+  function amAutoBits() {
+    const a = am.auto; if (!a) return '';
+    const last = a.last || {};
+    let msg = '';
+    if (last.at) {
+      const t = new Date(last.at * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+      msg = last.skipped ? `Last check ${t}: skipped, ${amEsc(last.skipped)}`
+        : `Last check ${t}: ${last.updated.length ? 'updated ' + last.updated.map(u => amEsc(u.title || u.folder)).join(', ') : 'nothing to update'}${last.failed.length ? `, <span style="color:var(--red, #ef4444);" title="${amEsc(last.failed.map(f => f.folder + ': ' + f.error).join(' | '))}">${last.failed.length} failed</span>` : ''}`;
+    }
+    return `<label title="Updates only (never installs new addons). Runs on every app start and every 2 hours, and waits while WoW is open." style="display:flex;align-items:center;gap:6px;cursor:pointer;margin-left:auto;">
+        <input type="checkbox" ${a.enabled ? 'checked' : ''} onchange="amSetAuto(this.checked)" style="margin:0;"> Auto-update
+      </label>${a.enabled && msg ? `<span style="width:100%;text-align:right;">${msg}</span>` : ''}`;
   }
 
   async function amPost(url, body, label) {
@@ -8226,6 +8254,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       ${sharedUps.length ? `<span>· <span style="color:var(--wow-gold);">${sharedUps.length} newer on a group member's PC</span></span>` : ''}
       <span>· ${manual.length} manual${unchecked.length ? `, <span style="color:var(--wow-gold);">${unchecked.length} not checked</span>` : ''}</span>
       ${ups.length ? `<button class="wow-btn btn-accent" onclick="amUpdateAll()" ${am.op ? 'disabled' : ''}>${am.op ? 'Working...' : 'Update all'}</button>` : ''}
+      ${amAutoBits()}
     </div>`;
   }
 
@@ -8272,6 +8301,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
   window.amUpdateIdx = amUpdateIdx;
   window.amInstallGh = amInstallGh;
   window.amInstallCache = amInstallCache;
+  window.amSetAuto = amSetAuto;
   window.amSetView = amSetView;
   window.amExpand = idx => { const f = amCurrent()?.addons[idx]?.folder; if (!f) return; am.expanded.has(f) ? am.expanded.delete(f) : am.expanded.add(f); amRender(); };
   window.amUpdateAll = amUpdateAll;
