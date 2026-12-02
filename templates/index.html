@@ -7824,6 +7824,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
       am.status = Object.fromEntries(d.addons.map(x => [x.folder, x]));
+      am.cache = d.cache || {};
       am.statusErr = d.catalog_error;
     } catch (e) { am.status = {}; am.statusErr = e.message; }
     amRender();
@@ -7847,6 +7848,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       const act = installed ? `<span title="Already installed" style="font-family:var(--mono);font-size:9px;color:var(--green, #22c55e);">✓ INSTALLED</span>`
         : p.source === 'wowi' ? `<button class="wow-btn btn-accent" onclick="amInstall('${amEsc(p.id)}', '${amEsc(p.name).replace(/'/g, '')}')" ${am.op ? 'disabled' : ''}>${am.op === 'i' + p.id ? 'Installing...' : 'Install'}</button>`
         : p.source === 'github' ? `<button class="wow-btn btn-accent" onclick="amInstallGh('${amEsc(p.repo)}', '${amEsc(p.folder)}', '${amEsc(p.name).replace(/'/g, '')}')" ${am.op ? 'disabled' : ''}>${am.op === 'i' + p.repo ? 'Installing...' : 'Install'}</button>`
+        : (am.cache || {})[p.folder.toLowerCase()] ? `<button class="wow-btn btn-accent" title="Group copy ${amEsc(am.cache[p.folder.toLowerCase()].version)} shared by ${amEsc(am.cache[p.folder.toLowerCase()].uploader)}" onclick="amInstallCache('${amEsc(p.folder)}', '${amEsc(p.name).replace(/'/g, '')}')" ${am.op ? 'disabled' : ''}>${am.op === 'i' + p.folder ? 'Installing...' : 'Install'}</button>`
         : `<a class="wow-btn" href="${amEsc(p.url)}" target="_blank" rel="noopener" title="Only on CurseForge for now: download the zip there, then use Install from zip below" style="text-decoration:none;color:var(--text);">Get ↗</a>`;
       return `<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--border);">
         <div style="flex:1;min-width:0;">
@@ -7880,8 +7882,9 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     await amLoad();
   }
 
-  const amCanInstall = st => st && st.update && (st.source === 'wowi' || st.source === 'github');
+  const amCanInstall = st => st && st.update && (st.source === 'wowi' || st.source === 'github' || !!st.cache);
   function amInstallCall(st, folder) {
+    if (st.cache) return amPost('/api/wow/addons/install-cache', { folder }, 'i' + folder);
     return st.source === 'github'
       ? amPost('/api/wow/addons/install-github', { repo: st.id, main: folder }, 'i' + st.id)
       : amPost('/api/wow/addons/install', { id: st.id }, 'i' + st.id);
@@ -7890,6 +7893,10 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     const a = amCurrent()?.addons[idx]; const st = a && am.status?.[a.folder]; if (!st) return;
     if (!amCanInstall(st)) { if (st.page_url) window.open(st.page_url, '_blank'); return; }
     if (await amInstallCall(st, a.folder)) toast(`Updated ${a.title} to ${st.latest_version}. /reload or relog to load it.`);
+    await amLoad();
+  }
+  async function amInstallCache(folder, name) {
+    if (await amPost('/api/wow/addons/install-cache', { folder }, 'i' + folder)) toast(`Installed ${name} from the group copy. /reload or relog to load it.`);
     await amLoad();
   }
   async function amInstallGh(repo, folder, name) {
@@ -8162,7 +8169,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     if (!a.parent && st) {
       const SRC = { wowi: 'WoWInterface', github: 'GitHub' };
       if (amCanInstall(st)) {
-        out.push(`<span title="Update ${amEsc(st.installed_version || '')} → ${amEsc(st.latest_version)} from ${SRC[st.source]}" onclick="event.stopPropagation();amUpdateIdx(${idx})"
+        out.push(`<span title="Update ${amEsc(st.installed_version || '')} → ${amEsc(st.latest_version)} from ${st.cache ? 'the group copy (shared by ' + amEsc(st.cache.uploader) + ')' : SRC[st.source]}" onclick="event.stopPropagation();amUpdateIdx(${idx})"
           style="font-family:var(--mono);font-size:9px;padding:2px 6px;border-radius:3px;cursor:pointer;background:var(--accent);color:#000;">${am.op === 'i' + st.id ? '...' : '⬆ ' + amEsc(st.latest_version)}</span>`);
       } else if (st.source === 'wowi' || st.source === 'github') {
         out.push(amIco(st.source === 'wowi' ? '🌐' : '🐙', `Up to date with ${SRC[st.source]} (${st.latest_version})`));
@@ -8185,6 +8192,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     let src = '';
     if (a.locked) src = 'Managed by the GamezNET app.';
     else if (st?.source === 'wowi' || st?.source === 'github') src = `${st.source === 'wowi' ? 'WoWInterface' : 'GitHub ' + amEsc(st.id)}: latest ${amEsc(st.latest_version)}${st.latest_date ? ' (' + new Date(st.latest_date * 1000).toISOString().slice(0, 10) + ')' : ''}${st.update ? ', update available' : ', up to date'}`;
+    else if (st?.cache) src = `Manual (CurseForge only). Group copy ${amEsc(st.latest_version)} on the GamezNET server, shared by ${amEsc(st.cache.uploader)} ${amAgo(st.cache.at)}.`;
     else if (st?.shared) src = `Manual, but ${amEsc(st.shared.player)} has ${amEsc(st.latest_version)} (seen ${amAgo(st.shared.at)}). Download it from the page and use Install from zip.`;
     else if (st) src = `Manual: not on a source we can read yet, and nobody in the group has a newer version. ${st.checked ? `Last checked ${amAgo(st.checked.at)} at ${amEsc(st.checked.version || '?')}.` : 'Never checked.'} Open the page, and if there is a newer version download the zip and use Install from zip.`;
     return `<div style="margin:0 0 8px ${indent ?? (a.parent ? 52 : 26)}px;padding:10px 12px;background:var(--surface2);border-radius:4px;font-family:var(--mono);font-size:10px;line-height:1.8;color:var(--text);">
@@ -8244,7 +8252,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
           <label class="wow-btn" style="cursor:pointer;">${am.op === 'zip' ? 'Installing...' : 'Install from zip'}<input type="file" accept=".zip" style="display:none;" onchange="amZip(this)"></label>
         </div>
         <div style="font-family:var(--mono);font-size:9px;color:var(--text-muted);margin:6px 0 4px;line-height:1.6;">
-          Installs into ${amEsc(inst.flavor === 'forever' ? 'Forever' : inst.flavor)}. For addons only on CurseForge (Forever Leveling Guide, Details...), download the zip from their page and use Install from zip.
+          Installs into ${amEsc(inst.flavor === 'forever' ? 'Forever' : inst.flavor)}. For addons only on CurseForge (Forever Leveling Guide, Details...), download the zip from their page and use Install from zip; GamezNET then shares that copy with the group.
         </div>
         <div style="max-height:400px;overflow-y:auto;">${list}</div>
       </div></div>`;
@@ -8263,6 +8271,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
   window.amInstall = amInstall;
   window.amUpdateIdx = amUpdateIdx;
   window.amInstallGh = amInstallGh;
+  window.amInstallCache = amInstallCache;
   window.amSetView = amSetView;
   window.amExpand = idx => { const f = amCurrent()?.addons[idx]?.folder; if (!f) return; am.expanded.has(f) ? am.expanded.delete(f) : am.expanded.add(f); amRender(); };
   window.amUpdateAll = amUpdateAll;

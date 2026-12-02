@@ -30,6 +30,7 @@ import tempfile
 # to be loaded and HTTPSHandler defined before anything can race it.
 import ssl
 import urllib.request
+import urllib.parse
 import mimetypes
 # Windows' registry can map .mjs to text/plain, and browsers refuse module scripts
 # served as text/plain (the WoW tab's preact.mjs failed to load in the desktop app).
@@ -289,7 +290,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.18.18"
+VERSION = "1.18.19"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -1591,6 +1592,7 @@ def _addon_version_reporter():
                 for inst in wow_addon_manager.installs(_wow_path_override()):
                     if inst["flavor"] in ("retail", "forever", "classic", "classic_era"):
                         _report_addon_versions(inst)
+                        _upload_manual_addons(inst)
         except Exception as e:
             log.debug("[ADDONS] version report failed: %s", e)
         time.sleep(6 * 3600)
@@ -1608,7 +1610,59 @@ def api_wow_addons_updates():
     # Group-wide newest versions: report ours, then read everyone's.
     _report_addon_versions(inst)
     shared = (_backend_json("GET", f"/api/wow/addon-versions?game={game}") or {}).get("versions") or {}
-    return _addons_call(lambda: wow_addon_sources.status(inst, repos, shared))
+    cache = (_backend_json("GET", f"/api/wow/addon-cache?game={game}") or {}).get("cache") or {}
+    return _addons_call(lambda: wow_addon_sources.status(inst, repos, shared, cache))
+
+
+def _upload_manual_addons(inst):
+    """Upload this PC's copy of each manual (CurseForge-only) addon that is newer
+    than the group cache. Never WoWInterface/GitHub/API downloads."""
+    import urllib.request as _ur
+    game = inst["flavor"]
+    cache = (_backend_json("GET", f"/api/wow/addon-cache?game={game}") or {}).get("cache")
+    if cache is None:
+        return
+    st = wow_addon_sources.status(inst, None, None, cache)["addons"]
+    for r in wow_addon_sources.uploads_due(inst, st):
+        try:
+            data = wow_addon_sources.zip_addon(inst, r["folder"])
+            if len(data) > 140 * 1024 * 1024:
+                continue
+            req = _ur.Request(f"{_backend_url()}/api/wow/addon-cache/upload", data=data, method="POST", headers={
+                "User-Agent": "GamezNET", "Content-Type": "application/zip", "X-Token": _player_token() or "",
+                "X-Game": game, "X-Folder": r["folder"], "X-Version": r["installed_version"],
+                "X-Title": (r.get("title") or "")[:80].encode("ascii", "ignore").decode(),
+                "X-Folders": json.dumps(wow_addon_sources.addon_folders(inst, r["folder"])),
+                "X-Pc": os.environ.get("COMPUTERNAME", "")})
+            with _ur.urlopen(req, timeout=120) as resp:
+                log.info("[ADDONS] cached %s/%s %s: %s", game, r["folder"], r["installed_version"], resp.read()[:120])
+        except Exception as e:
+            log.warning("[ADDONS] cache upload %s failed: %s", r["folder"], e)
+
+
+@app.route("/api/wow/addons/install-cache", methods=["POST"])
+def api_wow_addons_install_cache():
+    """Install/update a manual addon from the group copy on the GamezNET server."""
+    import urllib.request as _ur
+    data = request.get_json(silent=True) or {}
+    inst = _addons_inst(data)
+    if not inst:
+        return jsonify({"error": "unknown WoW install"}), 404
+    folder = str(data.get("folder") or "")
+    if not re.match(r"^[\w!.\- ]{1,64}$", folder):
+        return jsonify({"error": "bad folder"}), 400
+    def run():
+        q = urllib.parse.urlencode({"game": inst["flavor"], "folder": folder})
+        req = _ur.Request(f"{_backend_url()}/api/wow/addon-cache/file?{q}", headers={"User-Agent": "GamezNET", "X-Token": _player_token() or ""})
+        with _ur.urlopen(req, timeout=180) as resp:
+            body = resp.read(150 * 1024 * 1024 + 1)
+            sha = resp.headers.get("X-Sha256") or ""
+            version = urllib.parse.unquote(resp.headers.get("X-Version") or "")
+        if len(body) > 150 * 1024 * 1024:
+            raise ValueError("cached copy too large")
+        log.info("[ADDONS] install cache %s %s into %s", folder, version, inst["flavor"])
+        return wow_addon_sources.install_cache_bytes(inst, folder, body, sha, version)
+    return _addons_call(run)
 
 
 @app.route("/api/wow/addons/install-github", methods=["POST"])
@@ -1644,7 +1698,10 @@ def api_wow_addons_install_zip():
     try:
         f.save(tmp)
         log.info("[ADDONS] install zip %s into %s", f.filename, inst["flavor"])
-        return _addons_call(lambda: wow_addon_sources.install_zip_file(inst, tmp, os.path.basename(f.filename)))
+        out = _addons_call(lambda: wow_addon_sources.install_zip_file(inst, tmp, os.path.basename(f.filename)))
+        # Share the new copy with the group in the background.
+        threading.Thread(target=lambda: _upload_manual_addons(inst), daemon=True).start()
+        return out
     finally:
         os.remove(tmp)
 
