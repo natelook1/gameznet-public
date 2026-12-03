@@ -5300,10 +5300,10 @@ function WowHub({ addon, addonErr, onReload, charCacheRef, onOpen, roster = [] }
       </div>
 
       <div class="hub-cards">
-        ${(addon.characters || []).some(c => c.flavor === 'forever') && html`<${WowGearHints} chars=${(addon.characters || []).filter(c => c.flavor === 'forever')} />`}
-        <${WowLeveling} chars=${addon.characters || []} roster=${roster} onOpen=${onOpen} />
+        ${mine.some(c => c.flavor === 'forever') && html`<${WowGearHints} chars=${mine.filter(c => c.flavor === 'forever')} />`}
+        <${WowLeveling} chars=${mine} roster=${roster} onOpen=${onOpen} />
       </div>
-      <${WowQuestLog} chars=${addon.characters || []} />
+      <${WowQuestLog} chars=${mine} />
     </div>
   `;
 }
