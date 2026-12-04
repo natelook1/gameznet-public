@@ -1188,6 +1188,9 @@ window.SharedEventSource = window.SharedEventSource || (function () {
         const skills = (prof && Object.keys(prof.skills || {}).length ? prof.skills : null)
           ?? stats.current_skills?.[p.username] ?? p.skills ?? {};
         const liveWounds = p.live_wounds || null;
+        // Mod 2.18.1+: infected_risk is real infection. A bite whose infection was
+        // cured (ZombieCureSyringe) stays as a wound until it heals.
+        const infected = !!(p.infected_risk || (prof?.stats?.zombie_infection > 0));
         const bites = p.bite_wounds || [];
         const wounds = (p.wounds || []).filter(w => !w.includes('Bite'));
         const traits = (prof?.traits?.length ? prof.traits : null) ?? p.traits ?? [];
@@ -1213,7 +1216,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
             const tag = w.bitten ? 'bite' : 'wound';
             const icon = w.bitten ? '🩸' : '';
             const treat = w.bandaged ? ' 🩹' : '';
-            const inf = w.infected ? ' ⚠infected' : '';
+            const inf = w.infected ? ' ⚠infected' : (w.bitten && !infected ? ' (cured)' : '');
             return `<span class="tag ${tag}">${icon} ${w.part}${treat}${inf}</span>`;
           };
           biteTagsHtml = liveWounds.filter(w => w.bitten).map(fmt).join('');
@@ -1237,9 +1240,6 @@ window.SharedEventSource = window.SharedEventSource || (function () {
           .map(([cat, count]) => `<div class="kills-row"><span>${escHtml(cat)}</span><span>${count}</span></div>`).join('');
 
         const isOnline = liveNames.has(p.username) || liveNames.has(p.name);
-        // B42: the mod's infection stat or a live bite wound marks a player as bitten.
-        const infected = !!(p.infected_risk || (prof?.stats?.zombie_infection > 0)
-          || (liveWounds || []).some(w => w.bitten));
         // Mod 2.2.0+: real infection countdown (game hours to zombification).
         const inf = !p.isDead && prof?.infection;
         let infHtml = '';
@@ -1260,7 +1260,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
           <div class="player-name">
             ${p.name}
             <span class="username">${p.username}</span>
-            ${infected ? '<span class="infection-badge">BITTEN</span>' : ''}
+            ${infected ? '<span class="infection-badge">INFECTED</span>' : ''}
             ${p.isDead ? '<span class="dead-badge">DEAD</span>' : isOnline ? '<span class="online-badge">ONLINE</span>' : ''}
           </div>
 
