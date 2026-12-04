@@ -1230,7 +1230,11 @@ window.SharedEventSource = window.SharedEventSource || (function () {
         const traitTagsHtml = traits.map(t => `<span class="tag ${NEG_TRAITS.has(t) ? 'trait-neg' : 'trait-pos'}">${t}</span>`).join('');
         // The blob scrape also catches inventory items (keys, water bottles, tools); once
         // the wearables table is loaded, only show IDs it knows.
-        const gearTagsHtml = clothing.filter(id => !PZ_ITEMS || pzItem(id)).map(gearSlotHtml).join('');
+        // Hidden body overlays are clothing to the game but not gear: stubble and zombie
+        // damage (zeddmg), wound and bandage decals. No icon, nothing to show.
+        const HIDDEN_LOCS = new Set(['zeddmg', 'wound', 'bandage']);
+        const gearTagsHtml = clothing.filter(id => !PZ_ITEMS || (pzItem(id) && !HIDDEN_LOCS.has(pzItem(id).loc)))
+          .map(gearSlotHtml).join('');
 
         const killTotal = Object.values(p.kills || {}).reduce((s, v) => s + v, 0);
         const weaponKills = Object.keys(p.kills_by_weapon || {}).length ? p.kills_by_weapon : (life?.alive ? life.weapons : null);
