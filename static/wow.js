@@ -1,5 +1,5 @@
 import { h } from './vendor/preact.mjs';
-import { useState, useEffect, useRef, useCallback, useMemo } from './vendor/hooks.mjs';
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from './vendor/hooks.mjs';
 import htm from './vendor/htm.mjs';
 const html = htm.bind(h);
 
@@ -495,7 +495,7 @@ function injectWowAssets() {
     }
     /* Tier 1 (default, wide): full label. */
     .wow-wrap .wow-nav-tab .tab-label-short { display: none; }
-    .wow-wrap .wow-sub-tabs { background: rgba(0,0,0,.25); border-top: 1px solid var(--wow-border); }
+    .wow-wrap .wow-sub-tabs { background: linear-gradient(rgba(0,0,0,.25), rgba(0,0,0,.25)), var(--wow-surface); border-top: 1px solid var(--wow-border); z-index: 184; }
     .wow-wrap .wow-sub-tabs .wow-nav-tab { padding-top: 9px; padding-bottom: 9px; font-size: 11px; }
     /* Tier 2 (mid width): swap to the fixed short abbreviation - no
        ellipsis, no free shrinking. */
@@ -644,15 +644,12 @@ function injectWowAssets() {
     .wow-wrap .conquest-bar-wrap { background: var(--wow-bg); border: 1px solid var(--wow-border); border-radius: 4px; height: 12px; overflow: hidden; margin: 8px 0 4px; }
     .wow-wrap .conquest-bar-fill { height: 100%; background: linear-gradient(90deg, var(--wow-purple), #7c3aed); border-radius: 4px; transition: width 0.8s ease; }
     .wow-wrap .wow-topbar { display: flex; align-items: center; justify-content: space-between; padding: 12px 20px; background: var(--wow-surface); border-bottom: 1px solid var(--wow-border); position: sticky; top: 0; z-index: 190; min-height: 48px; box-sizing: border-box; }
-    .wow-wrap .reset-banner { background: linear-gradient(90deg, var(--wow-surface) 0%, rgba(240,180,41,0.06) 50%, var(--wow-surface) 100%); border-bottom: 1px solid rgba(240,180,41,0.2); padding: 6px 20px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 14px; position: sticky; top: 48px; z-index: 188; min-height: 34px; box-sizing: border-box; }
+    .wow-wrap .reset-banner { background: linear-gradient(90deg, transparent 0%, rgba(240,180,41,0.06) 50%, transparent 100%), var(--wow-surface); border-bottom: 1px solid rgba(240,180,41,0.2); padding: 6px 20px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 14px; position: sticky; top: 48px; z-index: 188; min-height: 34px; box-sizing: border-box; }
     .wow-wrap .reset-label   { font-family: var(--wow-mono); font-size: 10px; color: var(--wow-muted); text-transform: uppercase; letter-spacing: 2px; }
     .wow-wrap .reset-time    { font-family: var(--wow-mono); font-size: 15px; color: var(--wow-gold); font-weight: 700; letter-spacing: 3px; }
     .wow-wrap .reset-divider { color: var(--wow-border2); }
     .wow-wrap .wow-token-chip { display: inline-flex; align-items: center; gap: 6px; cursor: help; }
     .wow-wrap .wow-roster-count { display: inline-flex; align-items: center; gap: 6px; }
-    .wow-wrap .hub-cards { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 12px; }
-    .wow-wrap .hub-cards > .wow-card { margin: 0 !important; }
-    @media (min-width: 1000px) { .wow-wrap .hub-cards { grid-template-columns: 1fr 1fr; align-items: start; } }
     .wow-wrap .wow-game-switch { display: inline-flex; border: 1px solid var(--wow-border2); border-radius: 6px; overflow: hidden; }
     .wow-wrap .wow-game-switch button { background: transparent; border: 0; color: var(--wow-muted); font-family: var(--wow-mono); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; padding: 3px 10px 3px 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
     .wow-wrap .wow-game-switch button img { width: 18px; height: 18px; opacity: .55; filter: grayscale(.6); transition: opacity .15s, filter .15s; }
@@ -952,58 +949,47 @@ function injectWowAssets() {
       .wow-wrap .k-lo-bar { display: none; }
     }
 
-    /* ── Hub ─────────────────────────────────────────────────────────────── */
-    .wow-wrap .hub { padding: 10px 12px 16px; max-width: 1100px; margin: 0 auto; }
-    .wow-wrap .hub-bar { display: flex; align-items: center; gap: 10px; padding: 2px 2px 10px; }
-    .wow-wrap .hub-count { font-family: var(--wow-mono); font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--wow-muted); }
-    .wow-wrap .hub-pill { font-family: var(--wow-mono); font-size: 9px; letter-spacing: 1px; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; }
+    /* ── Hub (2026-12-03: card layout shared with Group, .gp/.gp-pc/.gp-cols) ── */
+    .wow-wrap .hub .gp-stack > .wow-card, .wow-wrap .hub-even > .wow-card { margin: 0 !important; }
+    .wow-wrap .gp-cols.hub-even { grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }
+    .wow-wrap .hub-pc { cursor: pointer; align-items: flex-start; min-height: 84px; transition: border-color 0.12s, filter 0.12s; }
+    .wow-wrap .hub-pc:hover, .wow-wrap .hub-pc:focus-visible { border-color: var(--cc, var(--wow-border2)); filter: brightness(1.08); outline: none; }
+    .wow-wrap .hub-pc .gp-av { margin-top: 2px; }
+    .wow-wrap .hub-lv { position: absolute; right: -6px; bottom: -6px; min-width: 18px; padding: 1px 3px; box-sizing: border-box; text-align: center; border-radius: 9px; background: #06080c; border: 1px solid var(--cc, var(--wow-border2)); font-family: var(--wow-mono); font-size: 9px; font-weight: 700; color: var(--wow-text); line-height: 13px; }
+    .wow-wrap .hub-pc-main { flex: 1; min-width: 0; padding-right: 90px; }
+    .wow-wrap .hub-pc .gp-who { display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; }
+    .wow-wrap .hub-pc .gp-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+    .wow-wrap .hub-pc-stats { display: flex; flex-wrap: wrap; gap: 3px 14px; margin-top: 6px; }
+    .wow-wrap .hub-xp { position: relative; height: 4px; margin-top: 7px; max-width: 260px; background: rgba(0,0,0,.55); border-radius: 2px; overflow: hidden; }
+    .wow-wrap .hub-xp i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #5a2fa8, #8f5bd9); }
+    .wow-wrap .hub-xp i.rest { background: #2c4f9e; opacity: .7; }
+    .wow-wrap .hub-pill { font-family: var(--wow-mono); font-size: 9px; letter-spacing: 1px; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; margin-left: auto; }
     .wow-wrap .hub-pill.ok   { background: var(--wow-green-dim); color: var(--wow-green); border: 1px solid rgba(34,197,94,0.3); }
     .wow-wrap .hub-pill.warn { background: var(--wow-gold-dim);  color: var(--wow-gold);  border: 1px solid rgba(240,180,41,0.35); }
-    .wow-wrap .hub-reload { margin-left: auto; font-size: 13px; color: var(--wow-muted); cursor: pointer; padding: 4px 6px; border-radius: 4px; }
-    .wow-wrap .hub-reload:hover { color: var(--wow-accent); background: var(--wow-surface2); }
-
-    .wow-wrap .hub-totals { display: grid; grid-template-columns: repeat(auto-fit,minmax(84px,1fr)); gap: 1px; background: var(--wow-border); border: 1px solid var(--wow-border); border-radius: 6px; overflow: hidden; margin-bottom: 12px; }
-    .wow-wrap .hub-total { background: var(--wow-surface); padding: 9px 12px; display: flex; flex-direction: column; gap: 2px; }
-    .wow-wrap .hub-total i { font-family: var(--wow-mono); font-size: 9px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--wow-muted); font-style: normal; }
-    .wow-wrap .hub-total b { font-family: var(--wow-display); font-size: 19px; font-weight: 700; color: var(--wow-text); line-height: 1.1; }
-    .wow-wrap .hub-total b.gold { color: var(--wow-gold); }
-    .wow-wrap .hub-total b.on   { color: var(--wow-accent); }
-    .wow-wrap .hub-total b.off  { color: var(--wow-muted); }
-
-    .wow-wrap .hub-alerts { display: flex; flex-direction: column; gap: 1px; margin-bottom: 12px; border-radius: 6px; overflow: hidden; }
-    .wow-wrap .hub-alert { display: flex; align-items: center; gap: 9px; padding: 8px 12px; background: var(--wow-surface); border-left: 3px solid var(--cc, var(--wow-gold)); cursor: pointer; }
-    .wow-wrap .hub-alert:hover { background: var(--wow-surface2); }
+    .wow-wrap .hub-alert { display: flex; align-items: center; gap: 9px; padding: 7px 10px; margin: 0 -4px 4px; background: var(--wow-surface2); border-left: 3px solid var(--cc, var(--wow-gold)); border-radius: 0 4px 4px 0; cursor: pointer; }
+    .wow-wrap .hub-alert:last-child { margin-bottom: 0; }
+    .wow-wrap .hub-alert:hover { filter: brightness(1.15); }
     .wow-wrap .hub-alert-icon { font-size: 13px; flex-shrink: 0; }
-    .wow-wrap .hub-alert-text { font-family: var(--wow-mono); font-size: 11px; color: var(--wow-text); }
-
-    .wow-wrap .hub-rows { display: flex; flex-direction: column; gap: 6px; }
-    .wow-wrap .hub-row { background: var(--wow-surface); border: 1px solid var(--wow-border); border-left: 3px solid var(--cc, var(--wow-gold)); border-radius: 5px; padding: 8px 12px; cursor: pointer; transition: background 0.12s, border-color 0.12s; }
-    .wow-wrap .hub-row:hover { background: var(--wow-surface2); border-color: var(--wow-border2); border-left-color: var(--cc, var(--wow-gold)); }
-    .wow-wrap .hub-row-top { display: flex; align-items: baseline; gap: 8px; }
-    .wow-wrap .hub-icon { width: 20px; height: 20px; border-radius: 3px; border: 1px solid var(--cc, var(--wow-border2)); flex-shrink: 0; align-self: center; }
-    .wow-wrap .hub-name { font-family: var(--wow-display); font-size: 15px; font-weight: 700; letter-spacing: 0.3px; }
-    .wow-wrap .hub-spec { font-family: var(--wow-mono); font-size: 10px; color: var(--wow-dim); text-transform: uppercase; letter-spacing: 0.5px; }
-    .wow-wrap .hub-realm { font-family: var(--wow-mono); font-size: 10px; color: var(--wow-muted); }
-    .wow-wrap .hub-lvl { font-family: var(--wow-mono); font-size: 10px; color: var(--wow-muted); }
-    .wow-wrap .hub-lvl::before { content: 'lv '; opacity: 0.6; }
-    .wow-wrap .hub-gap { flex: 1; }
-    .wow-wrap .hub-tag { font-family: var(--wow-mono); font-size: 10px; padding: 1px 7px; border-radius: 3px; white-space: nowrap; }
+    .wow-wrap .hub-alert-text { flex: 1; font-size: 12px; color: var(--wow-text); }
+    .wow-wrap .hub-chev { font-family: var(--wow-mono); font-size: 15px; color: var(--wow-border2); }
+    .wow-wrap .hub-alert:hover .hub-chev { color: var(--wow-accent); }
+    .wow-wrap .hub-tag { font-family: var(--wow-mono); font-size: 10px; font-weight: 400; padding: 1px 6px; border-radius: 3px; white-space: nowrap; }
     .wow-wrap .hub-tag.key   { background: var(--wow-accent-dim); color: var(--wow-accent); border: 1px solid rgba(240,180,41,0.3); }
     .wow-wrap .hub-tag.vault { background: var(--wow-green-dim);  color: var(--wow-green);  border: 1px solid rgba(34,197,94,0.3); }
+    .wow-wrap .hub-tag.up    { background: rgba(30,255,0,.08); color: #1eff00; border: 1px solid rgba(30,255,0,.3); }
+    .wow-wrap .hub-tag.train { background: rgba(255,209,0,.1); color: #ffd100; border: 1px solid rgba(255,209,0,.3); }
+    .wow-wrap .hub-where { color: var(--wow-dim); }
+    .wow-wrap .hub-go { display: flex; gap: 5px; margin-top: 7px; }
+    .wow-wrap .hub-go button { font-family: var(--wow-display); font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 2px 9px; border-radius: 3px; cursor: pointer;
+      background: rgba(0,0,0,.45); color: var(--wow-dim); border: 1px solid var(--wow-border2); transition: color .12s, border-color .12s; }
+    .wow-wrap .hub-go button:hover, .wow-wrap .hub-go button:focus-visible { color: var(--wow-gold); border-color: var(--wow-gold); outline: none; }
     .wow-wrap .hub-tag.lock  { background: var(--wow-surface2);   color: var(--wow-muted);  border: 1px solid var(--wow-border2); }
-    .wow-wrap .hub-chev { font-family: var(--wow-mono); font-size: 15px; color: var(--wow-border2); margin-left: 2px; }
-    .wow-wrap .hub-row:hover .hub-chev { color: var(--wow-accent); }
-
-    .wow-wrap .hub-row-stats { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 7px; }
     .wow-wrap .hub-stat { display: inline-flex; align-items: baseline; gap: 5px; }
     .wow-wrap .hub-stat i { font-family: var(--wow-mono); font-size: 9px; letter-spacing: 1px; text-transform: uppercase; color: var(--wow-muted); font-style: normal; }
     .wow-wrap .hub-stat b { font-family: var(--wow-mono); font-size: 12px; font-weight: 600; color: var(--wow-text); }
     .wow-wrap .hub-stat b.gold { color: var(--wow-gold); }
-
     @media (max-width: 768px) {
-      .wow-wrap .hub { padding: 8px 8px 14px; }
-      .wow-wrap .hub-row-stats { gap: 5px 12px; }
-      .wow-wrap .hub-realm { display: none; }
+      .wow-wrap .hub-pc-main { padding-right: 60px; }
     }
 
     .wow-wrap .dungeon-list { display: flex; flex-direction: column; gap: 5px; }
@@ -4383,11 +4369,11 @@ const WOW_SUBGROUPS = {
   ],
 };
 
-function WowInventory({ character, onClose }) {
-  const [src, setSrc] = useState('bags');
+function WowInventory({ character, onClose, initialSrc = 'bags', initialSearch = '' }) {
+  const [src, setSrc] = useState(initialSrc);
   const [group, setGroup] = useState('all');
   const [subgroup, setSubgroup] = useState('all');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(initialSearch);
 
   const c = character;
   const SOURCES = [
@@ -4514,8 +4500,8 @@ function WowInventory({ character, onClose }) {
 
 // Full character detail: addon-sourced data merged with the Blizzard/RIO cache
 // the WoW tab already loads. Reached by clicking a card in the Hub.
-function WowCharDetail({ character, rio, onBack, onOpen }) {
-  const [pane, setPane] = useState('overview');
+function WowCharDetail({ character, rio, onBack, onOpen, initialPane = 'overview', initialSrc, initialSearch }) {
+  const [pane, setPane] = useState(initialPane);
   const c = character;
   const bnet = rio?._bnet || {};
   const equipped = bnet.equipment?.equipped_items || [];
@@ -4716,7 +4702,7 @@ function WowCharDetail({ character, rio, onBack, onOpen }) {
 
       ${pane === 'overview'  && renderOverview()}
       ${pane === 'gear'      && renderGear()}
-      ${pane === 'inventory' && html`<${WowInventory} character=${c} onClose=${() => setPane('overview')} />`}
+      ${pane === 'inventory' && html`<${WowInventory} character=${c} initialSrc=${initialSrc} initialSearch=${initialSearch} onClose=${() => setPane('overview')} />`}
     </div>
   `;
 }
@@ -5027,7 +5013,7 @@ function WowGearHints({ chars }) {
   const lvl = c.level || c.progress?.level || 1;
   const eq = Object.fromEntries((c.equipped || []).map(e => [e.slot, e]));
   const slots = Object.keys(GEAR_SLOTS).map(Number);
-  const filledEarly = slots.filter(sl => eq[sl]);
+  const filledEarly = slots.filter(sl => eq[sl] && !isHeirloom(eq[sl]));
   const weakestEarly = (filledEarly.length ? filledEarly : slots).reduce((best, sl) =>
     best == null || (eq[sl]?.ilvl ?? 0) < (eq[best]?.ilvl ?? 0) ? sl : best, null);
   const slotEarly = slotSel === 'auto' ? weakestEarly : Number(slotSel);
@@ -5040,7 +5026,7 @@ function WowGearHints({ chars }) {
   if (!pool.length) return null;
   // Default: the equipped piece with the lowest item level (shirt/tabard are
   // not in GEAR_SLOTS). Empty slots are reachable through the slot picker.
-  const filled = slots.filter(sl => eq[sl]);
+  const filled = slots.filter(sl => eq[sl] && !isHeirloom(eq[sl]));
   const weakest = (filled.length ? filled : slots).reduce((best, sl) =>
     best == null || (eq[sl]?.ilvl ?? 0) < (eq[best]?.ilvl ?? 0) ? sl : best, null);
   const slot = slotSel === 'auto' ? weakest : Number(slotSel);
@@ -5052,7 +5038,7 @@ function WowGearHints({ chars }) {
       && reachable.has(dungeonKey(it.instance)) && canUseItem(it, c.skills, it.slot === 'TWOHWEAPON'))
     .sort((a, b) => Math.abs((a.req_level ?? 0) - lvl) - Math.abs((b.req_level ?? 0) - lvl) || (b.ilvl - a.ilvl))
     .slice(0, 6);
-  const bag = (c.bagGear || []).filter(it => invSlots(it.gear.equipLoc).includes(slot)
+  const bag = (c.bagGear || []).filter(it => !isHeirloom(it) && invSlots(it.gear.equipLoc).includes(slot)
     && (it.gear.ilvl ?? 0) > curIlvl && (it.gear.reqLevel ?? 0) <= lvl);
   const qColor = q => ({ POOR: '#9d9d9d', COMMON: '#ffffff', UNCOMMON: '#1eff00', RARE: '#0070dd', EPIC: '#a335ee' }[q] || 'inherit');
   const sel = 'background:var(--wow-surface2);color:var(--wow-text);border:1px solid var(--wow-border2);border-radius:3px;font-size:11px;padding:2px 4px;';
@@ -5177,8 +5163,66 @@ function WowQuestLog({ chars }) {
 
 // Hub order (2026-11-28, Nate): character rows first, then Gear Upgrades
 // beside Leveling (two columns on wide screens), Quest Log full width last.
+// Hub helpers (2026-12-03). Durability per slot from the addon's equipped list
+// (Forever also sends c.durability.worstPct; retail only has per-item dur).
+const HUB_SLOT = { 1: 'Head', 2: 'Neck', 3: 'Shoulder', 4: 'Shirt', 5: 'Chest', 6: 'Waist', 7: 'Legs', 8: 'Feet', 9: 'Wrist', 10: 'Hands', 11: 'Ring 1', 12: 'Ring 2', 13: 'Trinket 1', 14: 'Trinket 2', 15: 'Back', 16: 'Main Hand', 17: 'Off Hand', 18: 'Ranged' };
+function hubDurability(c) {
+  const items = (c.equipped || []).filter(e => e.durMax > 0).map(e => ({ slot: HUB_SLOT[e.slot] || `Slot ${e.slot}`, pct: Math.round(e.dur / e.durMax * 100) })).sort((a, b) => a.pct - b.pct);
+  const worstPct = c.durability?.worstPct ?? (items.length ? items[0].pct : null);
+  return { worstPct, low: items.filter(x => x.pct <= 50) };
+}
+// Bag items with a higher item level than what is in the slot they go to. Armor
+// must be a type the class can wear at its level (vanilla rules on Forever: mail
+// and plate open at 40), and a weapon is only compared with one of its own type.
+const HUB_EQUIP = { INVTYPE_HEAD: [1], INVTYPE_NECK: [2], INVTYPE_SHOULDER: [3], INVTYPE_CHEST: [5], INVTYPE_ROBE: [5], INVTYPE_WAIST: [6], INVTYPE_LEGS: [7], INVTYPE_FEET: [8], INVTYPE_WRIST: [9], INVTYPE_HAND: [10], INVTYPE_FINGER: [11, 12], INVTYPE_TRINKET: [13, 14], INVTYPE_CLOAK: [15],
+  INVTYPE_WEAPON: [16, 17], INVTYPE_2HWEAPON: [16], INVTYPE_WEAPONMAINHAND: [16], INVTYPE_WEAPONOFFHAND: [17], INVTYPE_SHIELD: [17], INVTYPE_HOLDABLE: [17], INVTYPE_RANGED: [18], INVTYPE_RANGEDRIGHT: [18], INVTYPE_THROWN: [18] };
+// Heirlooms scale with level, so their recorded item level (often 1) says nothing.
+const isHeirloom = it => it && (it.quality === 7 || it.quality === 'HEIRLOOM' || /heirloom/i.test(it.name || '') || (it.ilvl ?? it.gear?.ilvl) === 1 && !(it.reqLevel ?? it.gear?.reqLevel));
+const HUB_ARMOR = { Cloth: 1, Leather: 2, Mail: 3, Plate: 4 };
+const HUB_WEAPON_LOCS = new Set(['INVTYPE_WEAPON', 'INVTYPE_2HWEAPON', 'INVTYPE_WEAPONMAINHAND', 'INVTYPE_WEAPONOFFHAND', 'INVTYPE_RANGED', 'INVTYPE_RANGEDRIGHT', 'INVTYPE_THROWN']);
+function hubArmorMax(c) {
+  const k = String(c.class || '').toUpperCase().replace(/\s/g, ''), lvl = c.level || 0, vanilla = c.flavor === 'forever';
+  if (['MAGE', 'PRIEST', 'WARLOCK'].includes(k)) return 1;
+  if (['ROGUE', 'DRUID', 'MONK', 'DEMONHUNTER'].includes(k)) return 2;
+  if (['HUNTER', 'SHAMAN', 'EVOKER'].includes(k)) return vanilla && lvl < 40 ? 2 : 3;
+  if (['WARRIOR', 'PALADIN', 'DEATHKNIGHT'].includes(k)) return vanilla && lvl < 40 ? 3 : 4;
+  return 4;
+}
+function hubBagUpgrades(c) {
+  const eq = {}; for (const e of (c.equipped || [])) if (e.slot != null) eq[e.slot] = e;
+  const out = [];
+  for (const it of (c.bagGear || [])) {
+    const g = it.gear || {}, slots = HUB_EQUIP[g.equipLoc];
+    if (!slots || !g.ilvl || (g.reqLevel || 0) > (c.level || 0) || isHeirloom(it)) continue;
+    if (HUB_ARMOR[g.subType] && g.equipLoc !== 'INVTYPE_CLOAK' && HUB_ARMOR[g.subType] > hubArmorMax(c)) continue;
+    const weapon = HUB_WEAPON_LOCS.has(g.equipLoc);
+    let best = null;
+    for (const s of slots) {
+      const cur = eq[s];
+      if (isHeirloom(cur)) continue;
+      if (weapon && cur && cur.subType !== g.subType) continue;
+      if (weapon && !cur) continue;
+      const v = cur?.ilvl || 0;
+      if (!best || v < best.cur) best = { slot: s, cur: v };
+    }
+    if (best && g.ilvl > best.cur) out.push({ item: it, ilvl: g.ilvl, slot: HUB_SLOT[best.slot], cur: best.cur });
+  }
+  return out.sort((a, b) => (b.ilvl - b.cur) - (a.ilvl - a.cur));
+}
+// Professions ready for the next rank (same rule as Group's coverage table).
+function hubTrainable(c) {
+  if (c.flavor !== 'forever') return [];
+  return (c.skills || []).filter(k => k.group === 'Professions' || k.group === 'Secondary Skills').map(k => {
+    const r = FSK_RANKS.find(y => y.cap >= (k.max || 0)) || FSK_RANKS[3];
+    return r.next && ((k.rank || 0) >= (k.max || 0) || ((k.rank || 0) >= r.skill && (c.level || 0) >= r.lvl)) ? { name: k.name, next: r.next } : null;
+  }).filter(Boolean);
+}
+
 function WowHub({ addon, addonErr, onReload, charCacheRef, onOpen, roster = [] }) {
-  const [detailChar, setDetailChar] = useState(null);
+  // { key, pane, src, q }: which character detail is open, and on what.
+  const [detail, setDetail] = useState(null);
+  const [frames, setFrames] = useState({});
+  const [findQ, setFindQ] = useState('');
   if (addonErr) {
     return html`<div class="wow-card" style="margin:12px;">
       <div style="font-family:var(--wow-display);font-size:13px;color:var(--wow-red);margin-bottom:6px;">Addon data unavailable</div>
@@ -5200,14 +5244,16 @@ function WowHub({ addon, addonErr, onReload, charCacheRef, onOpen, roster = [] }
     </div>`;
   }
 
-  const selected = detailChar ? mine.find(c => c.char_key === detailChar) : null;
+  const open = (c, pane = 'overview', src, q) => setDetail({ key: c.char_key, pane, src, q });
+  const selected = detail ? mine.find(c => c.char_key === detail.key) : null;
   if (selected) {
     // The API cache is keyed region-realm-name with a url-encoded lowercase name.
     const ck = `${selected.region || 'us'}-${selected.realm}-${encodeURIComponent((selected.name || '').toLowerCase())}`.toLowerCase();
     const cache = charCacheRef?.current || {};
     const rio = cache[ck] || Object.values(cache).find(v =>
       (v?._bnet?.profile?.name || '').toLowerCase() === (selected.name || '').toLowerCase());
-    return html`<${WowCharDetail} character=${selected} rio=${rio} onBack=${() => setDetailChar(null)} onOpen=${onOpen} />`;
+    return html`<${WowCharDetail} character=${selected} rio=${rio} onBack=${() => setDetail(null)} onOpen=${onOpen}
+      initialPane=${detail.pane} initialSrc=${detail.src} initialSearch=${detail.q} />`;
   }
 
   const totalGold = mine.reduce((n, c) => n + (c.gold || 0), 0);
@@ -5218,12 +5264,19 @@ function WowHub({ addon, addonErr, onReload, charCacheRef, onOpen, roster = [] }
   // Things that want attention: low durability, near-full bags, ready vault slots.
   const alerts = [];
   for (const c of mine) {
-    const d = c.durability;
-    if (d?.worstPct != null && d.worstPct <= 25) {
-      alerts.push({ kind: 'dur', char: c, text: `${c.name} gear at ${d.worstPct}%` });
+    const d = hubDurability(c);
+    if (d.worstPct != null && d.worstPct <= 25) {
+      const low = d.low.slice(0, 3).map(x => `${x.slot} ${x.pct}%`).join(', ');
+      alerts.push({ kind: 'dur', char: c, pane: 'gear', text: `${c.name} needs a repair${low ? `: ${low}` : ` (${d.worstPct}%)`}` });
     }
     if (c.bagFree != null && c.bagSlots && c.bagFree <= 4) {
-      alerts.push({ kind: 'bag', char: c, text: `${c.name} bags nearly full (${c.bagFree} free)` });
+      alerts.push({ kind: 'bag', char: c, pane: 'inventory', src: 'bags', text: `${c.name} bags nearly full (${c.bagFree} free)` });
+    }
+    for (const u of hubBagUpgrades(c)) {
+      alerts.push({ kind: 'up', char: c, pane: 'inventory', src: 'bags', q: u.item.name, text: `${c.name}: ${u.item.name} (ilvl ${u.ilvl}) beats ${u.slot}${u.cur ? ` (ilvl ${u.cur})` : ' (empty)'}` });
+    }
+    for (const t of hubTrainable(c)) {
+      alerts.push({ kind: 'train', char: c, pane: 'overview', text: `${c.name} can train ${t.next} ${t.name}` });
     }
     const ready = (c.vault || []).filter(v => v.progress >= v.threshold).length;
     if (ready > 0) {
@@ -5236,74 +5289,131 @@ function WowHub({ addon, addonErr, onReload, charCacheRef, onOpen, roster = [] }
     }
   }
 
-  return html`
-    <div class="hub">
-      <div class="hub-bar">
-        <span class="hub-count">${mine.length} character${mine.length > 1 ? 's' : ''} synced</span>
-        ${alerts.length > 0
-          ? html`<span class="hub-pill warn">${alerts.length} need${alerts.length > 1 ? '' : 's'} attention</span>`
-          : html`<span class="hub-pill ok">all clear</span>`}
-        <span class="hub-reload" onClick=${onReload} title="Reload addon data">⟳</span>
+  // Restyled after the Group page (2026-12-03): character cards with the
+  // Blizzard render behind them, then two columns of cards.
+  const flavorOf = c => c.flavor || 'retail';
+  const forever = mine.some(c => flavorOf(c) === 'forever');
+  // Forever money is often under 1 gold, so it shows g/s/c from copper.
+  const moneyOf = c => forever && c.money != null ? gpMoney(c.money) : goldStr(c.gold);
+  const totalCopper = mine.reduce((n, c) => n + (c.money || 0), 0);
+  const cards = mine.map(c => {
+    const col = classColor(c.class);
+    const d = hubDurability(c);
+    const ups = hubBagUpgrades(c);
+    const train = hubTrainable(c);
+    const rate = gpXpRate(c);
+    const freePct = (c.bagFree != null && c.bagSlots) ? Math.round(c.bagFree / c.bagSlots * 100) : null;
+    const vaultReady = (c.vault || []).filter(v => v.progress >= v.threshold).length;
+    const locked = (c.lockouts || []).length;
+    const rc = roster.find(x => (x.flavor || 'retail') === flavorOf(c) && (x.display_name || x.name || '').toLowerCase() === (c.name || '').toLowerCase());
+    const icon = classIcon(c.class);
+    const pic = rc?.thumbnail || icon;
+    const body = rc?.thumbnail && /-avatar\.jpg$/.test(rc.thumbnail) ? rc.thumbnail.replace(/-avatar\.jpg$/, '-main-raw.png') : null;
+    if (body && !(body in frames)) gpFrame(body).then(f => setFrames(m => ({ ...m, [body]: f })));
+    const fr = body ? frames[body] : null;
+    const p = c.progress || {};
+    const atCap = !p.xpMax || (p.maxLevel && p.level >= p.maxLevel);
+    const pct = atCap ? 0 : Math.min(100, p.xp / p.xpMax * 100);
+    const rest = atCap || !p.rested ? pct : Math.min(100, (p.xp + p.rested) / p.xpMax * 100);
+    const eta = rate && !atCap ? (p.xpMax - p.xp) / rate * 60 : null;
+    const where = [c.zone?.zone, rate ? `${Math.round(rate).toLocaleString()} XP/h` : null, eta ? `level in ${eta < 60 ? `${Math.round(eta)}m` : `${(eta / 60).toFixed(1)}h`}` : null].filter(Boolean).join(' · ');
+    const go = (e, pane, src) => { e.stopPropagation(); open(c, pane, src); };
+    return html`<div class="gp-pc hub-pc" style=${`--cc:${col};`} role="button" tabindex="0" title=${`Open ${c.name}`}
+        onClick=${() => open(c)} onKeyDown=${e => { if (e.key === 'Enter' && e.target === e.currentTarget) open(c); }}>
+      ${fr && html`<div class="gp-art" aria-hidden="true" style=${`--body:url('${body}');background-size:${fr.size}px auto;background-position:right ${fr.right}px top ${fr.top}px;`}></div>`}
+      <div class="gp-av" style="border-color:${col};box-shadow:0 0 10px ${col}66;">
+        ${pic ? html`<img src=${pic} alt="" onError=${e => { if (icon && e.target.src !== icon) e.target.src = icon; else e.target.style.visibility = 'hidden'; }} />` : ''}
+        <b class="hub-lv">${c.level || '?'}</b>
       </div>
-
-      <div class="hub-totals">
-        <div class="hub-total"><i>gold</i><b class="gold">${goldStr(totalGold)}</b></div>
-        <div class="hub-total"><i>played</i><b>${playedStr(totalPlayed)}</b></div>
-        <div class="hub-total"><i>keys</i><b class=${keys.length ? 'on' : 'off'}>${keys.length}</b></div>
-        <div class="hub-total"><i>locked</i><b class=${lockouts.length ? 'on' : 'off'}>${lockouts.length}</b></div>
-      </div>
-
-      ${alerts.length > 0 && html`
-        <div class="hub-alerts">
-          ${alerts.map(a => html`
-            <div class="hub-alert" onClick=${() => setDetailChar(a.char.char_key)}
-                 style="--cc:${classColor(a.char.class)};">
-              <span class="hub-alert-icon">${a.kind === 'dur' ? '🔧' : a.kind === 'bag' ? '🎒' : a.kind === 'vault' ? '🎁' : '⏳'}</span>
-              <span class="hub-alert-text">${a.text}</span>
-            </div>
-          `)}
+      <div class="hub-pc-main">
+        <div class="gp-who" style="color:${col};">${wowFullName(c)}
+          ${c.keystone?.level ? html`<span class="hub-tag key" title=${c.keystone.name || ''}>🗝 +${c.keystone.level}</span>` : ''}
+          ${vaultReady ? html`<span class="hub-tag vault" title="Vault rewards ready">🎁 ${vaultReady}</span>` : ''}
+          ${locked ? html`<span class="hub-tag lock" title="Lockouts">🔒 ${locked}</span>` : ''}
+          ${ups.length ? html`<span class="hub-tag up" title=${ups.map(u => `${u.item.name} beats ${u.slot}`).join('\n')}>⬆ ${ups.length}</span>` : ''}
+          ${train.length ? html`<span class="hub-tag train" title=${train.map(t => `Train ${t.next} ${t.name}`).join('\n')}>📘 ${train.length}</span>` : ''}
         </div>
-      `}
-
-      <div class="hub-rows">
-        ${mine.map(c => {
-          const col = classColor(c.class);
-          const d = c.durability;
-          const freePct = (c.bagFree != null && c.bagSlots) ? Math.round(c.bagFree / c.bagSlots * 100) : null;
-          const vaultReady = (c.vault || []).filter(v => v.progress >= v.threshold).length;
-          const locked = (c.lockouts || []).length;
-          return html`
-            <div class="hub-row" style="--cc:${col};" onClick=${() => setDetailChar(c.char_key)}>
-              <div class="hub-row-top">
-                ${classIcon(c.class) ? html`<img class="hub-icon" src=${classIcon(c.class)} alt="" loading="lazy"
-                     onError=${e => { e.target.style.visibility = 'hidden'; }} />` : ''}
-                <span class="hub-name" style="color:${col};">${wowFullName(c)}</span>
-                <span class="hub-spec">${wowClassLine(c)}</span>
-                ${wowRealmLabel(c) ? html`<span class="hub-realm">${wowRealmLabel(c)}</span>` : ''}
-                <span class="hub-lvl">${c.level || '?'}</span>
-                <span class="hub-gap"></span>
-                ${c.keystone?.level ? html`<span class="hub-tag key" title=${c.keystone.name || ''}>🗝 +${c.keystone.level}</span>` : ''}
-                ${vaultReady ? html`<span class="hub-tag vault">🎁 ${vaultReady}</span>` : ''}
-                ${locked ? html`<span class="hub-tag lock">🔒 ${locked}</span>` : ''}
-                <span class="hub-chev">›</span>
-              </div>
-              <div class="hub-row-stats">
-                <span class="hub-stat"><i>ilvl</i><b style="color:${ilvlColor(c.ilvl)};">${c.ilvl ? Math.round(c.ilvl) : '—'}</b></span>
-                <span class="hub-stat"><i>gold</i><b class="gold">${goldStr(c.gold)}</b></span>
-                ${d?.worstPct != null ? html`<span class="hub-stat" title=${d.worstPct <= 60 ? `Worst item at ${d.worstPct}% — needs repair` : `Worst item at ${d.worstPct}%`}><i>dur</i><b style="color:${durColor(d.worstPct)};">${d.worstPct <= 60 ? '⚒ ' : ''}${d.worstPct}%</b></span>` : ''}
-                ${freePct != null ? html`<span class="hub-stat"><i>bags</i><b style="color:${bagColor(freePct)};">${c.bagFree} free</b></span>` : ''}
-                <span class="hub-stat"><i>played</i><b>${playedStr(c.played)}</b></span>
-              </div>
-            </div>
-          `;
-        })}
+        <div class="gp-meta">${wowClassLine(c)}${wowRealmLabel(c) ? ` · ${wowRealmLabel(c)}` : ''} · ${playedStr(c.played)} played</div>
+        ${where && html`<div class="gp-meta hub-where">${where}</div>`}
+        <div class="hub-pc-stats">
+          <span class="hub-stat"><i>ilvl</i><b style="color:${ilvlColor(c.ilvl)};">${c.ilvl ? Math.round(c.ilvl) : '—'}</b></span>
+          ${(c.money != null || c.gold != null) && html`<span class="hub-stat"><i>gold</i><b class="gold">${moneyOf(c)}</b></span>`}
+          ${d.worstPct != null ? html`<span class="hub-stat" title=${d.low.length ? `Needs repair: ${d.low.map(x => `${x.slot} ${x.pct}%`).join(', ')}` : `Worst item at ${d.worstPct}%`}><i>dur</i><b style="color:${durColor(d.worstPct)};">${d.worstPct}%</b></span>` : ''}
+          ${freePct != null ? html`<span class="hub-stat"><i>bags</i><b style="color:${bagColor(freePct)};">${c.bagFree} free</b></span>` : ''}
+        </div>
+        <div class="hub-go">
+          <button type="button" onClick=${e => go(e, 'gear')}>Gear</button>
+          <button type="button" onClick=${e => go(e, 'inventory', 'bags')}>Bags</button>
+          <button type="button" onClick=${e => go(e, 'inventory', 'bank')}>Bank</button>
+        </div>
+        ${!atCap && html`<div class="hub-xp" title=${`${Math.round(pct)}% to level ${(c.level || 0) + 1}${p.rested ? `, ${p.rested.toLocaleString()} rested` : ''}`}><i class="rest" style="width:${rest}%"></i><i style="width:${pct}%"></i></div>`}
       </div>
+    </div>`;
+  });
 
-      <div class="hub-cards">
-        ${mine.some(c => c.flavor === 'forever') && html`<${WowGearHints} chars=${mine.filter(c => c.flavor === 'forever')} />`}
-        <${WowLeveling} chars=${mine} roster=${roster} onOpen=${onOpen} />
+  const summary = html`<div class="wow-card"><div class="card-header"><div class="card-title"><div class="dot dot-gold"></div> Your characters</div>
+      <span class="group-reload" style="margin-left:auto;cursor:pointer;" onClick=${onReload} title="Reload addon data">⟳</span></div>
+    <div class="card-body">
+      <div class="gp-big">${forever && totalCopper ? gpMoneyFull(totalCopper) : goldStr(totalGold)}</div>
+      <div class="gp-sub" style="margin:6px 0 8px;">Gold across ${mine.length} character${mine.length > 1 ? 's' : ''} synced.</div>
+      <div class="gp-kv"><span>Time played</span><span>${playedStr(totalPlayed)}</span></div>
+      <div class="gp-kv"><span>Keystones held</span><span>${keys.length}</span></div>
+      <div class="gp-kv"><span>Characters with lockouts</span><span>${lockouts.length}</span></div>
+    </div></div>`;
+
+  const attention = html`<div class="wow-card"><div class="card-header"><div class="card-title"><div class="dot" style=${alerts.length ? 'background:var(--wow-red);' : ''}></div> Needs attention</div>
+      ${alerts.length > 0 ? html`<span class="hub-pill warn">${alerts.length}</span>` : html`<span class="hub-pill ok">all clear</span>`}</div>
+    <div class="card-body">${alerts.length ? alerts.map(a => html`
+      <div class="hub-alert" style="--cc:${classColor(a.char.class)};" role="button" tabindex="0" onClick=${() => open(a.char, a.pane, a.src, a.q)} onKeyDown=${e => { if (e.key === 'Enter') open(a.char, a.pane, a.src, a.q); }}>
+        <span class="hub-alert-icon">${{ dur: '🔧', bag: '🎒', vault: '🎁', up: '⬆️', train: '📘' }[a.kind] || '⏳'}</span>
+        <span class="hub-alert-text">${a.text}</span><span class="hub-chev">›</span>
+      </div>`) : html`<div class="empty">Gear, bags${forever ? '' : ', vaults'} and cooldowns all look fine.</div>`}</div></div>`;
+
+  const SRC = { bags: 'bags', bank: 'bank', reagentBank: 'reagent bank', accountBank: 'warband bank' };
+  const fq = findQ.trim().toLowerCase();
+  const found = {};
+  if (fq.length >= 2) {
+    const warbandFrom = mine.filter(c => (c.accountBank || []).length).sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0))[0];
+    for (const c of mine) for (const src of Object.keys(SRC)) for (const it of (src === 'accountBank' && c !== warbandFrom ? [] : (c[src] || []))) {
+      if (!(it.name || '').toLowerCase().includes(fq)) continue;
+      const e = found[it.id] ||= { it, total: 0, at: [] };
+      e.total += it.count || 1;
+      const prev = e.at.find(a => a.c === c && a.src === src);
+      if (prev) prev.n += it.count || 1; else e.at.push({ c, src, n: it.count || 1 });
+    }
+  }
+  const foundList = Object.values(found).sort((a, b) => b.total - a.total).slice(0, 15);
+  const finder = html`<div class="wow-card"><div class="card-header"><div class="card-title"><div class="dot dot-green"></div> Find item</div><span class="gp-sub">bags and banks of your characters</span></div>
+    <div class="card-body">
+      <input class="gp-search" type="search" placeholder="Search your bags and banks…" value=${findQ} onInput=${e => setFindQ(e.target.value)} aria-label="Find an item" />
+      ${fq.length >= 2 && (foundList.length ? foundList.map(f => html`<div class="gp-ri">
+        ${f.it.icon ? html`<img src=${blizzIcon(f.it.icon, 'small')} alt="" class="gp-ico lg" onError=${e => { e.target.style.visibility = 'hidden'; }} />` : html`<span class="gp-ico lg gp-ico-ph"></span>`}
+        <div style="flex:1;min-width:0;">
+          <div style="color:${qColor(f.it.quality)};" data-wowhead=${`item=${f.it.id}${forever ? '&domain=forever' : ''}`}>${f.it.name || `Item ${f.it.id}`}</div>
+          <div class="gp-hold">${f.at.map((a, i) => html`${i ? ' · ' : ''}<span class="gp-link" role="link" tabindex="0" style="color:${classColor(a.c.class)};"
+            onClick=${() => open(a.c, 'inventory', a.src, f.it.name)} onKeyDown=${e => { if (e.key === 'Enter') open(a.c, 'inventory', a.src, f.it.name); }}>${a.src === 'accountBank' ? 'Warband bank' : a.c.name}</span>${a.src === 'accountBank' ? '' : ` ${SRC[a.src]}`} ×${a.n}`)}</div>
+        </div>
+        <div class="gp-q">${f.total.toLocaleString()}</div>
+      </div>`) : html`<div class="empty">None of your characters has anything matching "${findQ.trim()}".</div>`)}
+    </div></div>`;
+  const leveling = html`<${WowLeveling} chars=${mine} roster=${roster} onOpen=${onOpen} />`;
+  // Retail at max level has no leveling or quest log: keep the two cards side by side.
+  if (!forever && !mine.some(c => c.progress?.level != null || c.questLog?.quests?.length)) {
+    return html`<div class="gp hub">
+      <div class="gp-presence">${cards}</div>
+      <div class="gp-cols hub-even">${summary}${attention}${finder}</div>
+    </div>`;
+  }
+  return html`
+    <div class="gp hub">
+      <div class="gp-presence">${cards}</div>
+      <div class="gp-cols">
+        <div class="gp-stack">
+          ${forever ? html`<${WowGearHints} chars=${mine.filter(c => flavorOf(c) === 'forever')} />` : leveling}
+          <${WowQuestLog} chars=${mine} />
+        </div>
+        <div class="gp-stack">${finder}${summary}${attention}${forever && leveling}</div>
       </div>
-      <${WowQuestLog} chars=${mine} />
     </div>
   `;
 }
@@ -6178,6 +6288,33 @@ export function WowTab({ me }) {
   const pullYRef = useRef(0);
 
   const PTR_THRESHOLD = 65;
+
+  // Sticky header stack (topbar, reset banner, tab rows, character bar): each bar
+  // sticks right under the bars above it at their measured heights. Fixed CSS
+  // offsets drifted from the real heights (topbar 51px vs 48, nav 48 vs 40, the
+  // sub-tab row reused the nav's offset), leaving bars stacked on each other or
+  // gaps where content scrolled through. Media queries that unstick the topbar on
+  // phones are respected: only bars that are sticky right now count.
+  useLayoutEffect(() => {
+    const wrap = scrollRef.current;
+    if (!wrap || typeof ResizeObserver === 'undefined') return;
+    const stack = () => {
+      let y = 0;
+      for (const el of wrap.children) {
+        if (getComputedStyle(el).position !== 'sticky') continue;
+        const top = `${y}px`;
+        if (el.style.top !== top) el.style.top = top;
+        y += el.getBoundingClientRect().height;
+      }
+    };
+    const ro = new ResizeObserver(stack);
+    const watch = () => { ro.disconnect(); for (const el of wrap.children) ro.observe(el); stack(); };
+    const mo = new MutationObserver(watch);
+    mo.observe(wrap, { childList: true });
+    watch();
+    window.addEventListener('resize', stack);
+    return () => { ro.disconnect(); mo.disconnect(); window.removeEventListener('resize', stack); };
+  }, []);
 
   const loadAddon = (arg) => {
     // Called as an onReload handler too, where arg is an event, not a game.
