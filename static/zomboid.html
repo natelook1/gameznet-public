@@ -574,7 +574,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
               <div id="map-layers">
                   <div class="map-chip-group"><span class="map-chip-group-name">Survivors</span><label class="map-chip" title="Players (🟢 healthy, 🔴 infected)"><input type="checkbox" id="map-show-players" checked onchange="mapRedrawAll()"><span>🟢</span>Players</label><label class="map-chip" title="Graves: each player's last 3 deaths"><input type="checkbox" id="map-show-graves" checked onchange="mapRedrawAll()"><span>🪦</span>Graves</label><label class="map-chip" title="Show every death on record, not just each player's last 3"><input type="checkbox" id="map-show-allgraves" onchange="mapRedrawAll()"><span>📜</span>All deaths</label><label class="map-chip" title="Dead players' zombies, last seen spot"><input type="checkbox" id="map-show-reanimated" checked onchange="mapRedrawAll()"><span>🧟</span>Reanimated</label></div>
                   <div class="map-chip-group"><span class="map-chip-group-name">Bases</span><label class="map-chip" title="Safehouses"><input type="checkbox" id="map-show-safehouses" checked onchange="mapRedrawAll()"><span>🏠</span>Safehouses</label><label class="map-chip" title="Campfires"><input type="checkbox" id="map-show-campfires" checked onchange="mapRedrawAll()"><span>🔥</span>Campfires</label><label class="map-chip" title="Farming"><input type="checkbox" id="map-show-farming" checked onchange="mapRedrawAll()"><span>🌿</span>Farming</label><label class="map-chip" title="Traps"><input type="checkbox" id="map-show-traps" checked onchange="mapRedrawAll()"><span>🕷</span>Traps</label><label class="map-chip" title="Animals"><input type="checkbox" id="map-show-animals" checked onchange="mapRedrawAll()"><span>🐄</span>Animals</label><label class="map-chip" title="Generators (as last seen; faded = nobody nearby now)"><input type="checkbox" id="map-show-generators" checked onchange="mapRedrawAll()"><span>⚡</span>Generators</label></div>
-                  <div class="map-chip-group"><span class="map-chip-group-name">Vehicles</span><label class="map-chip" title="Vehicles"><input type="checkbox" id="map-show-vehicles" checked onchange="mapRedrawAll()"><span>⬜</span>Vehicles</label><label class="map-chip" title="Wrecked"><input type="checkbox" id="map-show-destroyed" checked onchange="mapRedrawAll()"><span>💥</span>Wrecked</label></div>
+                  <div class="map-chip-group"><span class="map-chip-group-name">Vehicles</span><label class="map-chip" title="Vehicles"><input type="checkbox" id="map-show-vehicles" checked onchange="mapRedrawAll()"><span>⬜</span>Vehicles</label><label class="map-chip" title="Wrecked"><input type="checkbox" id="map-show-destroyed" checked onchange="mapRedrawAll()"><span>💥</span>Wrecked</label><label class="map-chip" title="Vehicles nobody has seen for 3+ days (faded after 24 h)"><input type="checkbox" id="map-show-oldveh" onchange="mapRedrawAll()"><span>🕓</span>Old sightings</label></div>
                   <div class="map-chip-group"><span class="map-chip-group-name">Loot</span><label class="map-chip" title="Rare"><input type="checkbox" id="map-show-rare" checked onchange="toggleRareFilters();mapRedrawAll()"><span>💎</span>Rare</label><label class="map-chip" title="Crates"><input type="checkbox" id="map-show-crates" checked onchange="mapRedrawAll()"><span>📦</span>Crates</label><label class="map-chip" title="Warning: may show 300+ markers and lag the map"><input type="checkbox" id="map-show-empty-crates" checked onchange="mapRedrawAll()"><span>⚠</span>Empty crates</label><label class="map-chip" title="Containers the game spawned: treasure-map stashes, survivor stories, basements. Not base inventory."><input type="checkbox" id="map-show-caches" checked onchange="mapRedrawAll()"><span>🎁</span>Stashes</label></div>
                   <div class="map-chip-group"><span class="map-chip-group-name">Overlays</span><label class="map-chip" title="Heatmap"><input type="checkbox" id="map-show-heatmap" checked onchange="mapRedrawAll()"><span>🌡</span>Heatmap</label><label class="map-chip" title="Zombie hordes near players (8+), arrow = walking direction"><input type="checkbox" id="map-show-hordes" checked onchange="mapRedrawAll()"><span>🧟</span>Hordes</label><label class="map-chip" title="Zombie density change over the last 6 hours (red gained, blue lost)"><input type="checkbox" id="map-show-drift" checked onchange="pzLoadDrift(true); mapRedrawAll()"><span>↗</span>Drift 6h</label><label class="map-chip" title="Towns"><input type="checkbox" id="map-show-towns" checked onchange="mapRedrawAll()"><span>🏘</span>Towns</label></div>
               </div>
@@ -2026,6 +2026,12 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     }
     const VEH_RGB = { grey: '#94a3b8', wreck: '#4b5563', green: '#22c55e', amber: '#f59e0b', red: '#ef4444' };
     const vehCondRgb = x => x > 0.6 ? VEH_RGB.green : x > 0.3 ? VEH_RGB.amber : VEH_RGB.red;
+    // Last sighting age: after VEH_FADE_H a car draws faded, after VEH_HIDE_H it is hidden
+    // unless "Old sightings" is ticked. Favourites always show at full strength.
+    const VEH_FADE_H = 24, VEH_HIDE_H = 72;
+    const vehAgeH = v => v.seen ? (Date.now() / 1000 - v.seen) / 3600 : 0;
+    const vehShown = v => vehIsFav(v) || vehAgeH(v) < VEH_HIDE_H || !!document.getElementById('map-show-oldveh')?.checked;
+    const vehFade = v => vehIsFav(v) || vehAgeH(v) < VEH_FADE_H ? 1 : 0.45;
     // Data URL for a vehicle's icon, or null until the art has loaded.
     // plain: solid silhouette, no panel lines or rim (for the iso map, where the
     // outline art laid flat reads as loose panels).
@@ -2088,10 +2094,11 @@ window.SharedEventSource = window.SharedEventSource || (function () {
         const destroyed = isVehicleDestroyed(v);
         if (destroyed && !showDestroyed) return;
         if (!destroyed && !showVehicles) return;
+        if (!vehShown(v)) return;
 
         const id = v.id ?? `${v.x}:${v.y}`;
         seen.add(id);
-        const key = _vehicleMarkerKey(v);
+        const key = _vehicleMarkerKey(v) + ':' + vehFade(v);
         const existing = vehicleMarkerMap.get(id);
 
         // Skip if marker exists and nothing changed
@@ -2108,11 +2115,11 @@ window.SharedEventSource = window.SharedEventSource || (function () {
         const marker = L.marker(pzToLatLng(v.x, v.y), {
           icon: url ? L.divIcon({
             className: '',
-            html: `<div style="position:relative;width:${box}px;height:${box}px;display:flex;align-items:center;justify-content:center;">${vehIsFav(v) ? '<span style="position:absolute;top:-9px;right:-7px;font-size:11px;color:#facc15;text-shadow:0 0 2px #000,0 0 2px #000;">★</span>' : ''}<img src="${url}" style="width:${iw}px;height:${ih}px;opacity:${destroyed ? 0.6 : 1};filter:drop-shadow(0 0 1px #000);transform:rotate(${vehHeading(v)}deg)"></div>`,
+            html: `<div style="position:relative;width:${box}px;height:${box}px;display:flex;align-items:center;justify-content:center;">${vehIsFav(v) ? '<span style="position:absolute;top:-9px;right:-7px;font-size:11px;color:#facc15;text-shadow:0 0 2px #000,0 0 2px #000;">★</span>' : ''}<img src="${url}" style="width:${iw}px;height:${ih}px;opacity:${(destroyed ? 0.6 : 1) * vehFade(v)};filter:drop-shadow(0 0 1px #000);transform:rotate(${vehHeading(v)}deg)"></div>`,
             iconSize: [box, box], iconAnchor: [box / 2, box / 2],
           }) : L.divIcon({
             className: '',
-            html: `<div style="width:7px;height:7px;background:${color};border:1px solid #000;border-radius:2px;opacity:${destroyed ? 0.5 : 0.85}"></div>`,
+            html: `<div style="width:7px;height:7px;background:${color};border:1px solid #000;border-radius:2px;opacity:${(destroyed ? 0.5 : 0.85) * vehFade(v)}"></div>`,
             iconSize: [7, 7], iconAnchor: [3, 3],
           }),
           zIndexOffset: -100,
@@ -2904,7 +2911,42 @@ window.SharedEventSource = window.SharedEventSource || (function () {
         return c;
       }
 
-      function drawVehicle3d(v, label) {
+      // A facing with its exposure filter (and outline, once looked over) baked in, so
+      // a frame is a plain drawImage: ctx.filter per car per frame made panning crawl.
+      const _veh3dBaked = new Map();
+      const VEH_FILTER = { wreck: 'grayscale(0.6) brightness(0.7)', spotted: 'grayscale(0.6) brightness(1.35)', normal: 'brightness(1.3) saturate(1.1)' };
+      function veh3dSprite(sheet, idx, F, color, mode) {
+        const key = `${sheet.src || ''}|${idx}|${color || ''}|${mode}`;
+        let c = _veh3dBaked.get(key);
+        if (c) return c;
+        c = document.createElement('canvas'); c.width = c.height = F;
+        const g = c.getContext('2d');
+        g.filter = VEH_FILTER[mode];
+        if (color) g.drawImage(veh3dOutlined(sheet, idx, F, color), 0, 0);
+        else g.drawImage(sheet, idx * F, 0, F, F, 0, 0, F, F);
+        _veh3dBaked.set(key, c);
+        return c;
+      }
+      // Blurred ground shadow in world units (R px per unit), cached per heading step,
+      // length and colour; drawn with the tile transform at any zoom.
+      const _vehShadow = new Map(), SH_R = 24;
+      function vehShadow(len, headDeg, fill) {
+        const hs = Math.round(headDeg / 15) * 15, key = `${len.toFixed(2)}|${hs}|${fill}`;
+        let c = _vehShadow.get(key);
+        if (c) return c;
+        const half = Math.ceil(len + 1);
+        c = document.createElement('canvas'); c.width = c.height = half * 2 * SH_R;
+        const g = c.getContext('2d');
+        g.filter = `blur(${SH_R * 0.25}px)`;
+        g.translate(half * SH_R, half * SH_R); g.scale(SH_R, SH_R);
+        g.beginPath(); g.ellipse(0, 0, 0.95, len, hs * Math.PI / 180, 0, Math.PI * 2);
+        g.fillStyle = fill; g.fill();
+        c._half = half;
+        _vehShadow.set(key, c);
+        return c;
+      }
+
+      function drawVehicle3d(v, label, fade = 1) {
         const sheet = veh3dSheet(v);
         const p0 = vpToPx(v.x, v.y, 0);
         if (p0 && !onScreen(p0)) return true;   // off screen: handled, draw nothing
@@ -2923,22 +2965,17 @@ window.SharedEventSource = window.SharedEventSource || (function () {
               .map(k => v.parts?.[k]).filter(x => x != null); return t.length ? t.reduce((a, b) => a + b, 0) / t.length : null; })() : null;
         // Soft car-shaped shadow on the ground (world units, turned with the car); it takes
         // the condition colour once the car has been looked over.
+        const sh = vehShadow(2.2 * F / VEH_3D.frame, vehHeading(v), cond == null ? 'rgba(0,0,0,0.28)' : vehCondRgb(cond) + '66');
         ctx.save();
-        ctx.setTransform(wx.x, wx.y, wy.x, wy.y, p0.x, p0.y);
-        ctx.filter = `blur(${Math.max(1, tile * 0.25)}px)`;
-        ctx.beginPath(); ctx.ellipse(0, 0, 0.95, 2.2 * F / VEH_3D.frame, vehHeading(v) * Math.PI / 180, 0, Math.PI * 2);
-        ctx.fillStyle = cond == null ? 'rgba(0,0,0,0.28)' : vehCondRgb(cond) + '66';
-        ctx.fill();
+        ctx.globalAlpha = fade;
+        ctx.setTransform(wx.x / SH_R, wx.y / SH_R, wy.x / SH_R, wy.y / SH_R, p0.x, p0.y);
+        ctx.drawImage(sh, -sh._half * SH_R, -sh._half * SH_R);
         ctx.restore();
         ctx.save();
-        ctx.globalAlpha = wrecked ? 0.75 : v.disc === 'spotted' ? 0.85 : 1;
-        // Renders come out mid-grey; lift them to the map tiles' bright, pastel exposure.
-        if (wrecked) ctx.filter = 'grayscale(0.6) brightness(0.7)';
-        else if (v.disc === 'spotted') ctx.filter = 'grayscale(0.6) brightness(1.35)';
-        else ctx.filter = 'brightness(1.3) saturate(1.1)';
-        const spr = cond == null ? null : veh3dOutlined(sheet, idx, F, vehCondRgb(cond));
-        if (spr) ctx.drawImage(spr, 0, 0, F, F, p0.x - F * s / 2, p0.y - F * s / 2, F * s, F * s);
-        else ctx.drawImage(sheet, idx * F, 0, F, F, p0.x - F * s / 2, p0.y - F * s / 2, F * s, F * s);
+        ctx.globalAlpha = (wrecked ? 0.75 : v.disc === 'spotted' ? 0.85 : 1) * fade;
+        // Renders come out mid-grey; the baked filter lifts them to the tiles' exposure.
+        const spr = veh3dSprite(sheet, idx, F, cond == null ? null : vehCondRgb(cond), wrecked ? 'wreck' : v.disc === 'spotted' ? 'spotted' : 'normal');
+        ctx.drawImage(spr, 0, 0, F, F, p0.x - F * s / 2, p0.y - F * s / 2, F * s, F * s);
         ctx.restore();
         if (label) _isoCanvasHits.push({ x: p0.x, y: p0.y, r: Math.max(8, tile * 2), label, veh: v.id });
         return true;
@@ -2996,10 +3033,12 @@ window.SharedEventSource = window.SharedEventSource || (function () {
           const destroyed = isDestroyed(v);
           if (destroyed && !chk('map-show-destroyed')) return;
           if (!destroyed && !chk('map-show-vehicles')) return;
+          if (!vehShown(v)) return;
+          const fade = vehFade(v);
           const engine = v.parts?.Engine ?? 0;
           const color  = destroyed ? '#6b7280' : !vehKnown(v) ? '#94a3b8' : engine > 0.6 ? '#60a5fa' : engine > 0.3 ? '#f59e0b' : '#ef4444';
           const lbl = vehTooltip(v);
-          if (!drawVehicle3d(v, lbl) && !drawVehicle(v, destroyed ? 0.6 : 1, lbl)) drawDot(v.x, v.y, color, 5, destroyed ? 0.5 : 0.85, lbl);
+          if (!drawVehicle3d(v, lbl, fade) && !drawVehicle(v, (destroyed ? 0.6 : 1) * fade, lbl)) drawDot(v.x, v.y, color, 5, (destroyed ? 0.5 : 0.85) * fade, lbl);
           if (vehIsFav(v)) drawEmoji(v.x - 1.5, v.y - 1.5, 0, '⭐', 7);
         });
         // No permanent names: vehicle info shows on hover only (2026-11-29, keeps the map clean).
