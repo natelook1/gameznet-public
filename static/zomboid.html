@@ -35,6 +35,9 @@
     .nav-item { padding: 9px 11px; border-radius: 7px; cursor: pointer; transition: background 0.2s; font-size: 13px; color: var(--muted); }
     .nav-item:hover { background: var(--surface2); color: var(--text); }
     .nav-item.active { background: var(--accent-dim); color: var(--accent); }
+    .perf-sel { background: var(--surface, #14141a); color: inherit; border: 1px solid #2a2a33; border-radius: 6px; padding: 6px 10px; }
+    .perf-h { margin-bottom: 10px; font-size: 15px; font-weight: 600; }
+    #view-perf .muted { color: var(--muted); }
     .sidebar-stat { font-size: 12px; color: var(--muted); line-height: 1.7; }
     .sidebar-stat strong { color: var(--text); }
 
@@ -336,6 +339,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
         <div class="nav-item" data-view="vehicles">🚗 Vehicles</div>
         <div class="nav-item" data-view="storage">📦 Storage</div>
         <div class="nav-item" data-view="map">🗺️ Map</div>
+        <div class="nav-item" data-view="perf" id="nav-perf" style="display:none">⚡ Performance</div>
       </div>
 
       <div>
@@ -530,6 +534,18 @@ window.SharedEventSource = window.SharedEventSource || (function () {
           <div id="storage-list"><div class="loading">Loading storage...</div></div>
         </div>
 
+        <!-- Client performance (admins only) -->
+        <div class="view" id="view-perf">
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px">
+            <select id="perf-player" class="perf-sel"></select>
+            <select id="perf-hours" class="perf-sel">
+              <option value="2">2 h</option><option value="6" selected>6 h</option><option value="24">24 h</option><option value="72">3 days</option><option value="336">14 days</option>
+            </select>
+            <span class="muted" style="font-size:12px">Each player's game reports every 30 s (mod 2.18+). Lua time per mod is measured on the player's PC.</span>
+          </div>
+          <div id="perf-body"><div class="loading">Loading...</div></div>
+        </div>
+
         <!-- Map -->
         <div class="view" id="view-map">
           <div id="map-inner">
@@ -588,6 +604,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     <div class="mobile-nav-item" data-view="vehicles"><span class="tab-icon">🚗</span><span>Vehicles</span></div>
     <div class="mobile-nav-item" data-view="storage"><span class="tab-icon">📦</span><span>Storage</span></div>
     <div class="mobile-nav-item" data-view="map"><span class="tab-icon">🗺️</span><span>Map</span></div>
+    <div class="mobile-nav-item" data-view="perf" id="mnav-perf" style="display:none"><span class="tab-icon">⚡</span><span>Perf</span></div>
   </nav>
 
   <script>
@@ -758,7 +775,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       document.querySelectorAll('.nav-item[data-view], .mobile-nav-item[data-view]').forEach(i => {
         i.classList.toggle('active', i.dataset.view === name);
       });
-      const titles = { overview:'Overview', players:'Players', stats:'Stats', vehicles:'Vehicles', storage:'Storage', map:'Map' };
+      const titles = { overview:'Overview', players:'Players', stats:'Stats', vehicles:'Vehicles', storage:'Storage', map:'Map', perf:'Client performance' };
       document.getElementById('page-title').textContent = titles[name] || name;
       document.querySelector('.content').classList.toggle('map-active', name === 'map');
       if (name === 'map') setTimeout(() => {
@@ -766,11 +783,94 @@ window.SharedEventSource = window.SharedEventSource || (function () {
         else if (_mapMode === 'topdown') { leafletMap.invalidateSize(); redrawPlayers(); }
       }, 50);
       if (name === 'storage') renderStorage();
+      if (name === 'perf') loadPerf();
     }
 
     document.querySelectorAll('.nav-item[data-view], .mobile-nav-item[data-view]').forEach(el => {
       el.addEventListener('click', () => setView(el.dataset.view));
     });
+
+    // ── Client performance (admins only, /api/pz/clientperf) ─────────────────
+    // FPS and zombies over time per player, plus which mods eat Lua time on their PC.
+    let perfData = null;
+    const PERF_COLORS = ['#ef4444', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7', '#ec4899', '#14b8a6', '#eab308', '#64748b', '#f97316'];
+    fetch(`${API_BASE}/api/pz/me`).then(r => r.ok ? r.json() : null).then(m => {
+      if (!m || !m.admin) return;
+      document.getElementById('nav-perf').style.display = '';
+      document.getElementById('mnav-perf').style.display = '';
+      if (new URL(location.href).searchParams.get('view') === 'perf') setView('perf', true);
+    }).catch(() => {});
+    async function loadPerf() {
+      const body = document.getElementById('perf-body');
+      const hours = document.getElementById('perf-hours').value;
+      try {
+        const r = await fetch(`${API_BASE}/api/pz/clientperf?hours=${hours}`);
+        if (!r.ok) { body.innerHTML = `<div class="loading">${r.status === 403 ? 'Zomboid admins only.' : 'Could not load (' + r.status + ').'}</div>`; return; }
+        perfData = await r.json();
+      } catch (e) { body.innerHTML = '<div class="loading">Could not load.</div>'; return; }
+      const sel = document.getElementById('perf-player'), cur = sel.value;
+      sel.innerHTML = perfData.players.map(p => `<option>${escHtml(p.username)}</option>`).join('');
+      if (cur && perfData.players.some(p => p.username === cur)) sel.value = cur;
+      renderPerf();
+    }
+    function perfChart(samples) {
+      const W = 900, H = 220, L = 40, R = 46, T = 10, B = 24;
+      const t0 = samples[0].at, t1 = Math.max(samples[samples.length - 1].at, t0 + 60);
+      const fMax = Math.max(60, ...samples.map(s => s.fps)), zMax = Math.max(10, ...samples.map(s => s.zombies_max || s.zombies));
+      const X = t => L + (t - t0) / (t1 - t0) * (W - L - R);
+      const Yf = v => T + (1 - v / fMax) * (H - T - B), Yz = v => T + (1 - v / zMax) * (H - T - B);
+      // Break the line where reports stop for over 2 minutes (player offline).
+      const path = (fy, key) => samples.map((s, i) => (i && s.at - samples[i - 1].at > 120 ? 'M' : (i ? 'L' : 'M')) + X(s.at).toFixed(1) + ',' + fy(s[key]).toFixed(1)).join('');
+      const time = t => new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const ticks = [0, 0.25, 0.5, 0.75, 1].map(f => t0 + f * (t1 - t0));
+      return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;background:var(--surface,#14141a);border-radius:8px">
+        ${[0, 0.5, 1].map(f => `<line x1="${L}" x2="${W - R}" y1="${Yf(fMax * f)}" y2="${Yf(fMax * f)}" stroke="#2a2a33"/>
+          <text x="${L - 6}" y="${Yf(fMax * f) + 4}" fill="#ef4444" font-size="11" text-anchor="end">${Math.round(fMax * f)}</text>
+          <text x="${W - R + 6}" y="${Yz(zMax * f) + 4}" fill="#8b8b99" font-size="11">${Math.round(zMax * f)}</text>`).join('')}
+        <line x1="${L}" x2="${W - R}" y1="${Yf(20)}" y2="${Yf(20)}" stroke="#ef4444" stroke-dasharray="4 4" opacity=".4"/>
+        ${ticks.map(t => `<text x="${X(t)}" y="${H - 6}" fill="#6b6b7a" font-size="11" text-anchor="middle">${time(t)}</text>`).join('')}
+        <path d="${path(Yz, 'zombies')}" fill="none" stroke="#8b8b99" stroke-width="1.5" opacity=".8"/>
+        <path d="${path(Yf, 'fps')}" fill="none" stroke="#ef4444" stroke-width="2"/>
+      </svg>
+      <div style="font-size:12px;margin:6px 0 18px;color:var(--muted)"><span style="color:#ef4444">━ FPS</span> (left, dashed line = 20) &nbsp; <span style="color:#8b8b99">━ zombies loaded</span> (right)</div>`;
+    }
+    function perfModTable(samples, title) {
+      const agg = new Map();
+      for (const s of samples) for (const t of s.top || []) {
+        const k = t.mod + '@' + t.ev, a = agg.get(k) || { mod: t.mod, ev: t.ev, ms: 0, calls: 0, max: 0, n: 0 };
+        a.ms += t.ms_per_s; a.calls += t.calls; a.max = Math.max(a.max, t.max); a.n++; agg.set(k, a);
+      }
+      const rows = [...agg.values()].map(a => ({ ...a, avg: a.ms / samples.length })).sort((a, b) => b.avg - a.avg).slice(0, 12);
+      if (!rows.length) return `<h3 class="perf-h">${title}</h3><div class="muted" style="font-size:13px;margin-bottom:18px">No per-mod data in these reports.</div>`;
+      const top = rows[0].avg || 1;
+      return `<h3 class="perf-h">${title}</h3><div class="table-container" style="margin-bottom:18px">
+        <div class="table-header" style="grid-template-columns:2fr 1fr 3fr 1fr 1fr"><div>Mod</div><div>Event</div><div>Lua ms per second</div><div>Worst call</div><div>Calls</div></div>
+        <div class="table-rows">${rows.map((r, i) => `<div class="table-row" style="grid-template-columns:2fr 1fr 3fr 1fr 1fr">
+          <div style="font-weight:600${r.mod === 'GamezNET' ? ';color:#22c55e' : ''}">${escHtml(r.mod)}</div><div class="muted">${escHtml(r.ev.replace(/^On/, ''))}</div>
+          <div style="display:flex;align-items:center;gap:8px"><div style="height:10px;border-radius:3px;background:${PERF_COLORS[i % 10]};width:${Math.max(2, r.avg / top * 100)}%"></div><span>${r.avg.toFixed(1)}</span></div>
+          <div>${Math.round(r.max)} ms</div><div>${r.calls.toLocaleString()}</div></div>`).join('')}</div></div>`;
+    }
+    function renderPerf() {
+      const body = document.getElementById('perf-body');
+      const p = perfData && perfData.players.find(x => x.username === document.getElementById('perf-player').value);
+      if (!p || !p.samples.length) { body.innerHTML = `<div class="loading">No reports in this window. Players need GamezNET mod 2.18 or newer.</div>`; return; }
+      const s = p.samples, last = s[s.length - 1];
+      const avgFps = s.reduce((a, x) => a + x.fps, 0) / s.length;
+      const worst = [...s].sort((a, b) => a.fps - b.fps).slice(0, Math.max(1, Math.ceil(s.length * 0.1)));
+      const card = (label, v, sub) => `<div class="stat-card"><div class="stat-label">${label}</div><div class="stat-value">${v}</div><div style="font-size:12px;color:var(--muted);margin-top:4px">${sub || ''}</div></div>`;
+      body.innerHTML = `<div class="stats-grid" style="margin-bottom:16px">
+          ${card('FPS now', last.fps.toFixed(0), new Date(last.at * 1000).toLocaleTimeString())}
+          ${card('Average FPS', avgFps.toFixed(0), s.length + ' reports')}
+          ${card('Worst FPS', worst[0].fps.toFixed(0), worst[0].zombies + ' zombies loaded')}
+          ${card('Frames over 100 ms', s.reduce((a, x) => a + x.slow100, 0).toLocaleString(), 'longest ' + Math.max(...s.map(x => x.max_frame_ms)) + ' ms')}
+        </div>
+        ${perfChart(s)}
+        ${perfModTable(worst, `During the slowest 10% (${worst.length} reports, FPS ${worst[worst.length - 1].fps.toFixed(0)} or lower)`)}
+        ${perfModTable(s, 'Whole window')}
+        <div class="muted" style="font-size:12px">Lua time only, measured around each mod's per-frame callbacks. Rendering or engine work a mod causes (blood decals, models) is not counted. Hooks seen on this client: ${last.wrapped}.</div>`;
+    }
+    document.getElementById('perf-player').addEventListener('change', renderPerf);
+    document.getElementById('perf-hours').addEventListener('change', loadPerf);
 
     // ── Helpers ──────────────────────────────────────────────────────────────
 
