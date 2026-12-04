@@ -2787,7 +2787,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
         sg.globalCompositeOperation = 'source-in'; sg.fillStyle = color; sg.fillRect(0, 0, F, F);
         c = document.createElement('canvas'); c.width = c.height = F;
         const g = c.getContext('2d');
-        const r = Math.max(2, Math.round(F / 48));
+        const r = Math.max(2, Math.round(VEH_3D.frame / 48));
         for (let a = 0; a < 16; a++) g.drawImage(sil, Math.round(Math.cos(a * Math.PI / 8) * r), Math.round(Math.sin(a * Math.PI / 8) * r));
         g.drawImage(sheet, idx * F, 0, F, F, 0, 0, F, F);
         _veh3dOutline.set(key, c);
@@ -2803,7 +2803,8 @@ window.SharedEventSource = window.SharedEventSource || (function () {
         const wx = { x: px.x - p0.x, y: px.y - p0.y }, wy = { x: py.x - p0.x, y: py.y - p0.y };
         const tile = Math.hypot(wx.x, wx.y);
         if (tile < 1.5) return false;
-        const F = VEH_3D.frame, idx = Math.round(vehHeading(v) / 45) % 8;   // sheet order N NE E ... NW
+        // frames are square; long vehicles get bigger frames at the same px per unit
+        const F = sheet.naturalHeight || VEH_3D.frame, idx = Math.round(vehHeading(v) / 45) % 8;   // sheet order N NE E ... NW
         // one game unit along the ground x axis is pxPerUnit * 0.7906 px in the render (2:1 dimetric)
         const s = tile * VEH_TILES_PER_UNIT / (VEH_3D.pxPerUnit * 0.7906);
         const wrecked = isVehicleDestroyed(v);
@@ -2815,7 +2816,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
         ctx.save();
         ctx.setTransform(wx.x, wx.y, wy.x, wy.y, p0.x, p0.y);
         ctx.filter = `blur(${Math.max(1, tile * 0.25)}px)`;
-        ctx.beginPath(); ctx.ellipse(0, 0, 0.95, 2.2, vehHeading(v) * Math.PI / 180, 0, Math.PI * 2);
+        ctx.beginPath(); ctx.ellipse(0, 0, 0.95, 2.2 * F / VEH_3D.frame, vehHeading(v) * Math.PI / 180, 0, Math.PI * 2);
         ctx.fillStyle = cond == null ? 'rgba(0,0,0,0.28)' : vehCondRgb(cond) + '66';
         ctx.fill();
         ctx.restore();
