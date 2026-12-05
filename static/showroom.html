@@ -169,7 +169,7 @@
       <div class="view active" id="view-photos"><div class="pad" id="photos-pad">
         <div class="ph-top">
           <label class="ph-upload"><input type="file" id="ph-input" accept="image/*,.dress,.glb" multiple>Upload</label>
-          <div class="small muted ph-hint"><b>Easiest:</b> install Dress Exporter from the Addons tab in the GamezNET app. It uploads every dress automatically. <b>Or by hand:</b> on the Dressmaker photo screen, click Export (dress file) and Save (picture), then drop both here. Drop a file on a card to add it to that dress.</div>
+          <div class="small muted ph-hint"><b>Easiest:</b> install Dress Exporter from the GamezNET app (Dressmaker tab, <a href="#" id="go-addons">Addons</a>). It uploads every dress automatically. <b>Or by hand:</b> on the Dressmaker photo screen, click Export (dress file) and Save (picture), then drop both here. Drop a file on a card to add it to that dress.</div>
         </div>
         <div id="ph-queue" class="ph-queue"></div>
         <div class="toolbar">
@@ -1340,6 +1340,8 @@
       };
     }
 
+
+    $('go-addons').onclick = e => { e.preventDefault(); try { if (parent !== window && parent.showroomSub) return parent.showroomSub('addons'); } catch {} toast('Open the GamezNET app: Dressmaker, then Addons'); };
 
     // ── Upload ──
     let upFile = null;
