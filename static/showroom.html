@@ -795,7 +795,7 @@
         const r = this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
         r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         r.outputColorSpace = THREE.SRGBColorSpace;
-        r.toneMapping = THREE.ACESFilmicToneMapping;
+        r.toneMapping = THREE.NeutralToneMapping;
         r.toneMappingExposure = 1;
         r.shadowMap.enabled = true;
         r.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -807,7 +807,7 @@
         const pmrem = new THREE.PMREMGenerator(r);
         scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
         pmrem.dispose();
-        scene.environmentIntensity = 0.85;
+        scene.environmentIntensity = 0.45;
 
         this.key = new THREE.DirectionalLight(0xffffff, 2.2);
         this.key.castShadow = true;
@@ -818,7 +818,7 @@
         scene.add(this.key, this.key.target);
         this.rim = new THREE.DirectionalLight(0xffd6ea, 0.9);
         scene.add(this.rim);
-        scene.add(new THREE.HemisphereLight(0xffffff, 0x222230, 0.35));
+        scene.add(new THREE.HemisphereLight(0xffffff, 0x222230, 0.15));
 
         this.ground = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.MeshStandardMaterial({ color: '#1f1f27', roughness: 0.95 }));
         this.ground.rotation.x = -Math.PI / 2;
@@ -942,6 +942,8 @@
             }
           } else out = m.clone();
           if (this.asCut && o.userData.cut && out.map) out.map = cutMap(out.map);
+          // Sheen in the fabric's own colour: a grey sheen over the whole dress read as a white haze.
+          if (out.isMeshPhysicalMaterial && out.map) out.sheenColorMap = out.map;
           out.side = THREE.DoubleSide;
           if (tint) out.color.multiply(new THREE.Color(tint));
           // Inside of sleeves and hems: the game darkens back faces (_BackFaceBrightness).
@@ -962,7 +964,7 @@
       }
       setSheen(on) { this.sheen = on; for (const o of this.panels || []) this.applyLook(o); }
       setMannequin(on) { for (const o of this.mannequin || []) o.visible = on; if (this.model) this.fit(); }
-      setLight(v) { this.light = v; this.key.intensity = 2.2 * v; this.rim.intensity = 0.9 * v; this.scene.environmentIntensity = 0.85 * v; }
+      setLight(v) { this.light = v; this.key.intensity = 2.2 * v; this.rim.intensity = 0.9 * v; this.scene.environmentIntensity = 0.45 * v; }
       highlight(o, on) { for (const m of [].concat(o.material)) if (m.emissive) m.emissive.set(on ? 0x5a1a3c : 0x000000); }
       select(list) { for (const o of this.selected) this.highlight(o, false); this.selected = list; for (const o of list) this.highlight(o, true); }
 
