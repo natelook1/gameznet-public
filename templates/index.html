@@ -7635,7 +7635,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
         <div class="ga-game-head">
           <img src="https://cdn.cloudflare.steamstatic.com/steam/apps/${encodeURIComponent(appid)}/capsule_184x69.jpg" alt="" onerror="this.style.display='none'">
           <div class="ga-game-meta"><div class="ga-game-name">${gaEsc(g.name)}</div>
-            <div class="ga-game-path">${g.found ? gaEsc(g.path) : 'Install it from Steam, then press Refresh.'}</div></div>
+            <div class="ga-game-path">${g.found ? gaEsc(g.path) : 'Not found automatically. Start the game, press Refresh here (GamezNET remembers the folder), then close the game to install.'}</div></div>
           ${gamePill}
         </div>`);
       for (const a of list) {
