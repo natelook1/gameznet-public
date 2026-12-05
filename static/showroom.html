@@ -32,9 +32,11 @@
     .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
     .btn.danger:hover { border-color: var(--red); color: #fca5a5; }
     .btn:disabled { opacity: .5; cursor: default; }
+    .btn.on { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
     .content { flex: 1; min-height: 0; overflow: auto; }
     .view { display: none; min-height: 100%; }
     .view.active { display: flex; flex-direction: column; }
+    #view-detail.active { height: 100%; }
     .pad { padding: 18px; display: flex; flex-direction: column; gap: 16px; }
     .section-title { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); font-weight: 600; }
     .muted { color: var(--muted); }
@@ -68,7 +70,7 @@
     .detail { flex: 1; display: flex; min-height: 0; height: 100%; }
     .stage { flex: 1; position: relative; min-width: 0; min-height: 320px; }
     .stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
-    .stage .overlay { position: absolute; left: 12px; top: 12px; display: flex; gap: 6px; flex-wrap: wrap; }
+    .stage .overlay { position: absolute; left: 12px; right: 96px; top: 12px; display: flex; gap: 6px; flex-wrap: wrap; }
     .stage .overlay .btn { background: rgba(26,26,33,.85); }
     .stage .msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; pointer-events: none; text-align: center; padding: 20px; }
     .side { width: 330px; flex-shrink: 0; background: var(--surface); border-left: 1px solid var(--border); overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
@@ -115,6 +117,20 @@
     .ph-hint { flex: 1; min-width: 220px; line-height: 1.5; }
     .ph-hint a { color: var(--accent); }
     .card.drop-on { outline: 2px dashed var(--accent); outline-offset: 2px; }
+    .sundial { position: absolute; right: 12px; top: 10px; width: 84px; height: 84px; touch-action: none; cursor: grab; outline: none; user-select: none; -webkit-user-select: none; border-radius: 50%; }
+    .sundial.drag { cursor: grabbing; }
+    .sundial svg { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+    .sundial .g-ball { fill: url(#sd-shade); stroke: var(--border); stroke-width: 1; }
+    .sundial:focus-visible .g-ball, .sundial.drag .g-ball { stroke: var(--accent); }
+    .sundial .g-eq { fill: none; stroke: rgba(226,226,232,.45); stroke-width: 1; }
+    .sundial .g-eq.back { stroke-dasharray: 2 3; stroke: rgba(226,226,232,.22); }
+    .sundial .g-ray { stroke: #ffd27a; stroke-width: 1.2; opacity: .7; }
+    .sundial .g-sun { fill: #ffd27a; stroke: #ffe9b8; stroke-width: 1; filter: drop-shadow(0 0 4px rgba(255,190,90,.8)); }
+    .sundial .g-drop { stroke: #ffd27a; stroke-width: 1; stroke-dasharray: 2 2; opacity: .75; }
+    .sundial .g-foot { fill: #ffd27a; opacity: .7; }
+    .sundial .g-dress { fill: rgba(226,226,232,.35); }
+    .sundial.far .g-sun, .sundial.far .g-ray, .sundial.far .g-drop, .sundial.far .g-foot { opacity: .35; filter: none; }
+    .sundial.low .g-sun { fill: rgba(255,210,122,.25); stroke-dasharray: 2 2; }
     .stage-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #15151b; z-index: 1; }
     .stage .overlay { z-index: 2; }
     .d-photos { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
@@ -202,6 +218,7 @@
               <button class="btn" id="v-detail" title="Zoom close to inspect stitching">Detail zoom</button>
               <button class="btn" id="v-spin">Turntable: on</button>
             </div>
+            <div class="sundial" id="v-sundial" tabindex="0" role="slider" aria-label="Light direction" title="Light direction: drag the globe to move the sun. Left/right goes around the dress, up/down goes higher or lower (below the floor lights from underneath). Arrow keys work too; double-click resets."><svg viewBox="0 0 84 84"><defs><radialGradient id="sd-shade" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#3a3a48" stop-opacity=".85"/><stop offset="1" stop-color="#121218" stop-opacity=".8"/></radialGradient></defs><circle class="g-ball" cx="42" cy="42" r="34"/><path class="g-eq back"/><rect class="g-dress" x="40" y="33" width="4" height="9" rx="1.5"/><path class="g-eq front"/><line class="g-ray" x1="42" y1="42"/><line class="g-drop"/><circle class="g-foot" r="1.6"/><circle class="g-sun" r="6"/></svg></div>
             <img id="stage-photo" class="stage-photo hidden" alt="">
             <div class="msg" id="stage-msg"></div>
           </div>
@@ -230,6 +247,10 @@
                 <select id="v-stand"><option value="form">Dress form</option><option value="podium">Podium</option><option value="runway">Runway</option><option value="none">None</option></select>
               </div>
               <div class="row"><label>Light</label><input type="range" id="v-light" min="0.3" max="2" step="0.05" value="1"></div>
+              <div class="row" title="Shift+drag on the dress, or Move light, does the same"><label>Light angle</label><input type="range" id="v-laz" min="-180" max="180" step="1" value="40"></div>
+              <div class="row"><label>Light height</label><input type="range" id="v-lel" min="-80" max="88" step="1" value="50"></div>
+              <div class="row"><label>Light follows camera</label><input type="checkbox" id="v-lfollow"></div>
+              <div class="row"><button class="btn" id="v-lreset">Reset light</button></div>
               <div class="row"><label>Cloth sheen</label><input type="checkbox" id="v-sheen" checked></div>
               <div class="row"><label>Breeze</label><input type="checkbox" id="v-breeze"></div>
               <div class="row"><label>Breeze strength</label><input type="range" id="v-breeze-k" min="0.1" max="2" step="0.05" value="1"></div>
@@ -469,6 +490,17 @@
       c.width = Math.max(1, Math.round(w0 * k)); c.height = Math.max(1, Math.round(h0 * k));
       const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height);
       return c;
+    }
+    // Shrink a mesh along its normals by `metres` (world units), so a form the dress lies flush on stays behind it.
+    function insetMesh(o, metres) {
+      const g = o.geometry, pos = g && g.attributes.position, nor = g && g.attributes.normal;
+      if (!pos || !nor) return;
+      const sc = new THREE.Vector3(); o.matrixWorld.decompose(new THREE.Vector3(), new THREE.Quaternion(), sc);
+      const d = metres / (Math.max(Math.abs(sc.x), Math.abs(sc.y), Math.abs(sc.z)) || 1);
+      o.geometry = g.clone();
+      const p = o.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) - nor.getX(i) * d, p.getY(i) - nor.getY(i) * d, p.getZ(i) - nor.getZ(i) * d);
+      p.needsUpdate = true; o.geometry.computeBoundingBox(); o.geometry.computeBoundingSphere();
     }
     const canvasBlob = (c, type, q) => new Promise((ok, bad) => c.toBlob(b => b ? ok(b) : bad(new Error('Could not encode image')), type, q));
     function hasAlpha(c) {
@@ -816,8 +848,12 @@
         this.key.shadow.bias = -0.0004;
         this.key.shadow.normalBias = 0.02;
         scene.add(this.key, this.key.target);
-        this.rim = new THREE.DirectionalLight(0xffd6ea, 0.9);
+        this.rim = new THREE.DirectionalLight(0xffd6ea, 1.2);
         scene.add(this.rim);
+        this.lightAz = 40; this.lightEl = 50; this.lightFollow = false;
+        this.sun = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffd27a }));
+        this.sun.visible = false;
+        scene.add(this.sun);
         scene.add(new THREE.HemisphereLight(0xffffff, 0x222230, 0.15));
 
         this.ground = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.MeshStandardMaterial({ color: '#1f1f27', roughness: 0.95 }));
@@ -855,7 +891,15 @@
         this.renderer.setSize(w, h, false);
         this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
       }
-      render() { this.tickBreeze(); this.renderer.render(this.scene, this.camera); }
+      // Near/far hug the dress at every distance; a tiny fixed near plane made the
+      // mannequin flicker through the bodice from far away (depth precision).
+      fitClip() {
+        if (!this.center) return;
+        const cam = this.camera, d = cam.position.distanceTo(this.center);
+        const near = Math.max(this.radius * 0.005, d * 0.05), far = Math.max(near * 2, this.scene.fog ? this.scene.fog.far * 1.05 : d + this.radius * 3);
+        if (Math.abs(cam.near - near) > near * 0.02 || cam.far !== far) { cam.near = near; cam.far = far; cam.updateProjectionMatrix(); }
+      }
+      render() { this.fitClip(); this.tickBreeze(); if (this.lightFollow) this.placeLight(); if (this.onFrame) this.onFrame(); this.renderer.render(this.scene, this.camera); }
       tickBreeze() {
         const now = performance.now(), dt = Math.min(0.05, (now - (this._bzT || now)) / 1000);
         this._bzT = now;
@@ -885,12 +929,13 @@
         const model = this.model = gltf.scene;
         const aniso = this.renderer.capabilities.getMaxAnisotropy();
         this.panels = []; this.mannequin = [];
+        model.updateMatrixWorld(true);
         model.traverse(o => {
           if (!o.isMesh) return;
           const ex = extrasOf(o);
           o.castShadow = true; o.receiveShadow = true;
           for (const m of [].concat(o.material)) for (const k of ['map', 'normalMap', 'roughnessMap', 'aoMap', 'alphaMap']) if (m[k]) { m[k].anisotropy = aniso; m[k].needsUpdate = true; }
-          if (ex.kind === 'mannequin' || (!ex.kind && /mannequin|stand|tripod|pole/i.test(o.name))) { this.mannequin.push(o); o.visible = false; return; }
+          if (ex.kind === 'mannequin' || (!ex.kind && /mannequin|stand|tripod|pole/i.test(o.name))) { this.mannequin.push(o); o.visible = false; insetMesh(o, 0.0025); return; }
           o.userData.base = o.material;          // the fabric as exported (or swapped in)
           o.userData.orig = o.material;          // for Reset
           o.userData.fabric = fabricName(ex.fabric);
@@ -964,7 +1009,28 @@
       }
       setSheen(on) { this.sheen = on; for (const o of this.panels || []) this.applyLook(o); }
       setMannequin(on) { for (const o of this.mannequin || []) o.visible = on; if (this.model) this.fit(); }
-      setLight(v) { this.light = v; this.key.intensity = 2.2 * v; this.rim.intensity = 0.9 * v; this.scene.environmentIntensity = 0.45 * v; }
+      setLight(v) { this.light = v; this.key.intensity = 2.2 * v; this.rim.intensity = 1.2 * v; this.scene.environmentIntensity = 0.45 * v; }
+      camAz() { const c = this.camera.position, t = this.controls.target; return THREE.MathUtils.radToDeg(Math.atan2(c.x - t.x, c.z - t.z)); }
+      // Key light on a sphere around the dress: azimuth from the front (+Z) towards +X, elevation above the floor.
+      // Fixed in the world unless it follows the camera; the rim light sits opposite it so dark fabric keeps an outline.
+      placeLight() {
+        if (!this.center) return;
+        const s = this._lightR || 3, D = THREE.MathUtils.degToRad;
+        const az = D(this.lightAz + (this.lightFollow ? this.camAz() : 0)), el = D(this.lightEl);
+        const c = this.center;
+        this.key.position.set(c.x + s * Math.cos(el) * Math.sin(az), c.y + s * Math.sin(el), c.z + s * Math.cos(el) * Math.cos(az));
+        this.key.target.position.copy(c);
+        const ra = az + Math.PI, re = D(30);
+        this.rim.position.set(c.x + s * Math.cos(re) * Math.sin(ra), c.y + s * Math.sin(re), c.z + s * Math.cos(re) * Math.cos(ra));
+        const g = this.radius * 1.15;
+        this.sun.position.set(Math.sin(az) * g, this.radius * 0.04, Math.cos(az) * g);
+        this.sun.scale.setScalar(this.radius * 0.035);
+      }
+      setLightDir(az, el, follow) {
+        this.lightAz = ((az + 540) % 360) - 180; this.lightEl = Math.min(88, Math.max(-80, el)); this.key.castShadow = this.lightEl > 0;
+        if (follow !== undefined) this.lightFollow = follow;
+        this.placeLight();
+      }
       highlight(o, on) { for (const m of [].concat(o.material)) if (m.emissive) m.emissive.set(on ? 0x5a1a3c : 0x000000); }
       select(list) { for (const o of this.selected) this.highlight(o, false); this.selected = list; for (const o of list) this.highlight(o, true); }
 
@@ -988,10 +1054,9 @@
         const s = Math.max(size.x, size.z, h) * 3;
         this.ground.scale.setScalar(s * 3);
         this.scene.fog.near = s * 1.2; this.scene.fog.far = s * 4;
-        this.key.position.set(s * 0.6, s * 1.1, s * 0.7);
-        this.key.target.position.copy(this.center);
+        this._lightR = s * 1.3;
+        this.placeLight();
         const sc = this.key.shadow.camera; sc.left = sc.bottom = -s * 0.6; sc.right = sc.top = s * 0.6; sc.near = 0.01; sc.far = s * 4; sc.updateProjectionMatrix();
-        this.rim.position.set(-s * 0.8, s * 0.6, -s * 0.9);
         this.camera.near = radius / 200; this.camera.far = s * 20; this.camera.updateProjectionMatrix();
         this.controls.minDistance = radius * 0.04;
         this.controls.maxDistance = radius * 8;
@@ -1066,7 +1131,7 @@
         const w0 = this.container.clientWidth || c.width, h0 = this.container.clientHeight || c.height;
         const pr = this.renderer.getPixelRatio();
         const bg = this.scene.background, fog = this.scene.fog;
-        this._paused = true;
+        this._paused = true; this.sun.visible = false;
         try {
           this.renderer.setPixelRatio(1);
           this.resize(width || w0 * scale, height || h0 * scale);
@@ -1085,7 +1150,7 @@
         const types = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
         const type = types.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
         if (!type) throw new Error('This browser cannot record WebM');
-        this._paused = true;
+        this._paused = true; this.sun.visible = false;
         this.renderer.setPixelRatio(1); this.resize(size, size); this.resetView();
         const stream = c.captureStream(30);
         const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 4e6 });
@@ -1229,7 +1294,7 @@
         + (d.has_model && ph.length ? '<button class="btn" id="d-show3d">3D</button>' : '')
         + (d.can_delete ? '<button class="btn" id="d-add">Add files</button>' : '');
       for (const el of $('d-photos').querySelectorAll('[data-pid]')) phSrc({ id: el.dataset.pid }, 'thumb').then(u => { if (u) el.src = u; });
-      for (const id of ['d-display', 'd-fabric', 'x-png', 'x-png-t', 'x-webm', 'x-glb', 'v-reset', 'v-detail', 'v-spin']) $(id).classList.toggle('hidden', !d.has_model);
+      for (const id of ['d-display', 'd-fabric', 'x-png', 'x-png-t', 'x-webm', 'x-glb', 'v-reset', 'v-detail', 'v-spin', 'v-sundial']) $(id).classList.toggle('hidden', !d.has_model);
       $('x-png').parentElement.parentElement.classList.toggle('hidden', !d.has_model);
     }
     async function openDress(id, push = true) {
@@ -1243,6 +1308,7 @@
       if (!viewer) {
         viewer = new Viewer($('stage'));
         viewer.renderer.domElement.addEventListener('pointerdown', e => { viewer._down = [e.clientX, e.clientY]; });
+        lightDrag(viewer);
         viewer.renderer.domElement.addEventListener('pointerup', e => {
           const dn = viewer._down; if (!dn || Math.hypot(e.clientX - dn[0], e.clientY - dn[1]) > 4) return;
           pickPanel(viewer.pick(e));
@@ -1292,10 +1358,113 @@
     };
     $('d-add-input').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (current && f.length) attachFiles(current, f); };
 
+    // ── Light: Shift+drag (or Move light mode) swings the key light around the dress ──
+    const LIGHT_DEF = { az: 40, el: 50, follow: false };
+    const lightPref = () => { try { return Object.assign({}, LIGHT_DEF, JSON.parse(localStorage.getItem('showroom.lightdir') || '{}')); } catch { return { ...LIGHT_DEF }; } };
+    const saveLight = () => { if (!viewer) return; try { localStorage.setItem('showroom.lightdir', JSON.stringify({ az: viewer.lightAz, el: viewer.lightEl, follow: viewer.lightFollow })); } catch {} };
+    const syncLightUi = () => { if (!viewer) return; $('v-laz').value = Math.round(viewer.lightAz); $('v-lel').value = Math.round(viewer.lightEl); $('v-lfollow').checked = viewer.lightFollow; };
+    let sunTimer = 0;
+    const flashSun = (ms = 900) => { if (!viewer) return; viewer.sun.visible = true; clearTimeout(sunTimer); if (ms) sunTimer = setTimeout(() => { if (viewer && !viewer._lightDrag) viewer.sun.visible = false; }, ms); };
+    function lightDrag(v) {
+      const el = v.renderer.domElement;
+      el.addEventListener('pointerdown', e => {
+        if (!e.shiftKey || e.button !== 0) return;
+        v._lightDrag = { x: e.clientX, y: e.clientY, az: v.lightAz, el: v.lightEl, auto: v.controls.autoRotate };
+        v.controls.enabled = false; v.controls.autoRotate = false;
+        el.setPointerCapture(e.pointerId); flashSun(0);
+      }, { capture: true });
+      el.addEventListener('pointermove', e => {
+        const d = v._lightDrag; if (!d) return;
+        v.setLightDir(d.az + (e.clientX - d.x) * 0.5, d.el - (e.clientY - d.y) * 0.3);
+        syncLightUi();
+      });
+      const end = () => {
+        const d = v._lightDrag; if (!d) return;
+        v._lightDrag = null; v.controls.enabled = true; v.controls.autoRotate = d.auto;
+        saveLight(); flashSun();
+      };
+      el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+      v.onFrame = drawDial;
+    }
+    // Light globe (top right of the 3D view): seen from where the camera is, so the sun on the near
+    // side means light from the viewer's side. Drag sideways to go around, up/down for height.
+    const dial = $('v-sundial'), G = sel => dial.querySelector(sel);
+    const gSun = G('.g-sun'), gRay = G('.g-ray'), gDrop = G('.g-drop'), gFoot = G('.g-foot'), gFront = G('.g-eq.front'), gBack = G('.g-eq.back');
+    const GC = 42, GR = 34;
+    let dialKey = '';
+    const relAz = () => viewer.lightAz - (viewer.lightFollow ? 0 : viewer.camAz());
+    function camTilt() {
+      const c = viewer.camera.position, t = viewer.controls.target;
+      return Math.min(60, Math.max(28, THREE.MathUtils.radToDeg(Math.atan2(c.y - t.y, Math.hypot(c.x - t.x, c.z - t.z)))));
+    }
+    function drawDial() {
+      if (!viewer) return;
+      const D = THREE.MathUtils.degToRad, a = D(relAz()), e = D(viewer.lightEl), t = D(camTilt());
+      const k = [relAz(), viewer.lightEl, camTilt()].map(v => v.toFixed(1)).join();
+      if (k === dialKey) return;
+      dialKey = k;
+      const ry = GR * Math.sin(t);
+      gFront.setAttribute('d', `M${GC - GR} ${GC}A${GR} ${ry} 0 0 0 ${GC + GR} ${GC}`);
+      gBack.setAttribute('d', `M${GC - GR} ${GC}A${GR} ${ry} 0 0 1 ${GC + GR} ${GC}`);
+      const x = Math.cos(e) * Math.sin(a), y = Math.sin(e), z = Math.cos(e) * Math.cos(a);
+      const sy = y * Math.cos(t) - z * Math.sin(t), depth = z * Math.cos(t) + y * Math.sin(t);
+      const px = GC + GR * x, py = GC - GR * sy;
+      gSun.setAttribute('cx', px.toFixed(1)); gSun.setAttribute('cy', py.toFixed(1));
+      // Its spot on the floor (from the middle, solid) and the drop from there up to the sun (dashed).
+      const fx = GC + GR * x, fy = GC + GR * z * Math.sin(t);
+      gRay.setAttribute('x2', fx.toFixed(1)); gRay.setAttribute('y2', fy.toFixed(1));
+      gFoot.setAttribute('cx', fx.toFixed(1)); gFoot.setAttribute('cy', fy.toFixed(1));
+      gDrop.setAttribute('x1', fx.toFixed(1)); gDrop.setAttribute('y1', fy.toFixed(1));
+      gDrop.setAttribute('x2', px.toFixed(1)); gDrop.setAttribute('y2', py.toFixed(1));
+      gSun.setAttribute('r', (6 + depth * 1.8).toFixed(1));
+      dial.classList.toggle('far', depth < 0); dial.classList.toggle('low', viewer.lightEl < 0);
+      // Drawn after the front ring when it's in front, before it when behind.
+      const svg = gSun.parentNode, at = depth < 0 ? gFront : null;
+      for (const el of [gRay, gFoot, gDrop, gSun]) svg.insertBefore(el, at);
+      const side = ['the front', 'front right', 'the right', 'back right', 'behind', 'back left', 'the left', 'front left'][Math.round((((relAz() % 360) + 360) % 360) / 45) % 8];
+      const h = Math.round(viewer.lightEl);
+      dial.setAttribute('aria-valuetext', `light from ${side}, ${h < 0 ? -h + ' degrees below the floor' : h + ' degrees high'}`);
+    }
+    let gDrag = null;
+    dial.addEventListener('pointerdown', e => {
+      if (!viewer || e.button !== 0) return;
+      e.preventDefault(); dial.focus({ preventScroll: true });
+      dial.setPointerCapture(e.pointerId); dial.classList.add('drag');
+      gDrag = { x: e.clientX, y: e.clientY, az: viewer.lightAz, el: viewer.lightEl };
+      viewer._lightDrag = { auto: viewer.controls.autoRotate }; viewer.controls.autoRotate = false;
+      flashSun(0);
+    });
+    dial.addEventListener('pointermove', e => {
+      if (!gDrag) return;
+      viewer.setLightDir(gDrag.az + (e.clientX - gDrag.x) * 2.2, gDrag.el - (e.clientY - gDrag.y) * 1.6);
+      syncLightUi(); drawDial();
+    });
+    const dialEnd = () => {
+      if (!gDrag) return;
+      gDrag = null; dial.classList.remove('drag');
+      if (viewer && viewer._lightDrag) { viewer.controls.autoRotate = viewer._lightDrag.auto; viewer._lightDrag = null; }
+      saveLight(); flashSun();
+    };
+    dial.addEventListener('pointerup', dialEnd); dial.addEventListener('pointercancel', dialEnd);
+    dial.addEventListener('dblclick', () => $('v-lreset').click());
+    dial.addEventListener('keydown', e => {
+      if (!viewer) return;
+      const step = e.shiftKey ? 15 : 5;
+      const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[e.key];
+      if (!d) return;
+      e.preventDefault();
+      viewer.setLightDir(viewer.lightAz + d[0], viewer.lightEl + d[1]);
+      syncLightUi(); drawDial(); saveLight(); flashSun();
+    });
+    $('v-laz').oninput = $('v-lel').oninput = () => { if (!viewer) return; viewer.setLightDir(+$('v-laz').value, +$('v-lel').value); saveLight(); flashSun(); };
+    $('v-lfollow').onchange = () => { if (!viewer) return; viewer.setLightDir(viewer.lightAz, viewer.lightEl, $('v-lfollow').checked); saveLight(); };
+    $('v-lreset').onclick = () => { if (!viewer) return; viewer.setLightDir(LIGHT_DEF.az, LIGHT_DEF.el, LIGHT_DEF.follow); $('v-light').value = 1; viewer.setLight(1); syncLightUi(); saveLight(); flashSun(); };
+
     function applyDisplayControls() {
       viewer.controls.autoRotateSpeed = +$('v-speed').value;
       setSpin(spinPref());
       viewer.setLight(+$('v-light').value);
+      { const L = lightPref(); viewer.setLightDir(L.az, L.el, !!L.follow); syncLightUi(); }
       viewer.setBreeze($('v-breeze').checked, +$('v-breeze-k').value);
       viewer.asCut = $('v-cut').checked;
     }
