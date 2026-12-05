@@ -249,7 +249,7 @@
               <div class="row"><label>Light</label><input type="range" id="v-light" min="0.3" max="2" step="0.05" value="1"></div>
               <div class="row" title="Shift+drag on the dress, or Move light, does the same"><label>Light angle</label><input type="range" id="v-laz" min="-180" max="180" step="1" value="40"></div>
               <div class="row"><label>Light height</label><input type="range" id="v-lel" min="-80" max="88" step="1" value="50"></div>
-              <div class="row"><label>Light follows camera</label><input type="checkbox" id="v-lfollow"></div>
+              <div class="row" title="Advanced: the light stays where you put it while you move round the dress, instead of moving with you like a lamp on the camera"><label>Advanced lighting</label><input type="checkbox" id="v-lfixed"></div>
               <div class="row"><button class="btn" id="v-lreset">Reset light</button></div>
               <div class="row"><label>Cloth sheen</label><input type="checkbox" id="v-sheen" checked></div>
               <div class="row"><label>Breeze</label><input type="checkbox" id="v-breeze"></div>
@@ -850,7 +850,7 @@
         scene.add(this.key, this.key.target);
         this.rim = new THREE.DirectionalLight(0xffd6ea, 1.2);
         scene.add(this.rim);
-        this.lightAz = 40; this.lightEl = 50; this.lightFollow = false;
+        this.lightAz = 40; this.lightEl = 50; this.lightFollow = true;
         this.sun = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffd27a }));
         this.sun.visible = false;
         scene.add(this.sun);
@@ -1359,10 +1359,16 @@
     $('d-add-input').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (current && f.length) attachFiles(current, f); };
 
     // ── Light: Shift+drag (or Move light mode) swings the key light around the dress ──
-    const LIGHT_DEF = { az: 40, el: 50, follow: false };
-    const lightPref = () => { try { return Object.assign({}, LIGHT_DEF, JSON.parse(localStorage.getItem('showroom.lightdir') || '{}')); } catch { return { ...LIGHT_DEF }; } };
-    const saveLight = () => { if (!viewer) return; try { localStorage.setItem('showroom.lightdir', JSON.stringify({ az: viewer.lightAz, el: viewer.lightEl, follow: viewer.lightFollow })); } catch {} };
-    const syncLightUi = () => { if (!viewer) return; $('v-laz').value = Math.round(viewer.lightAz); $('v-lel').value = Math.round(viewer.lightEl); $('v-lfollow').checked = viewer.lightFollow; };
+    const LIGHT_DEF = { az: 40, el: 50, follow: true };
+    // The light rides on the camera like a floodlight unless Advanced lighting fixes it in the room.
+    // New key: saves under the old one ('showroom.lightdir') defaulted to fixed and are ignored.
+    const LIGHT_KEY = 'showroom.light2';
+    const lightPref = () => { try { return Object.assign({}, LIGHT_DEF, JSON.parse(localStorage.getItem(LIGHT_KEY) || '{}')); } catch { return { ...LIGHT_DEF }; } };
+    const saveLight = () => { if (!viewer) return; try { localStorage.setItem(LIGHT_KEY, JSON.stringify({ az: viewer.lightAz, el: viewer.lightEl, follow: viewer.lightFollow })); } catch {} };
+    const syncLightUi = () => { if (!viewer) return; $('v-laz').value = Math.round(viewer.lightAz); $('v-lel').value = Math.round(viewer.lightEl); $('v-lfixed').checked = !viewer.lightFollow;
+      $('v-sundial').title = viewer.lightFollow
+        ? 'Light on the camera: drag the globe to aim it (sideways round, up/down for height); it moves with you. Arrow keys work too; double-click resets.'
+        : 'Advanced lighting: the light stays put in the room. Drag the globe to move it (sideways round, up/down for height, below the floor lights from underneath). Arrow keys work too; double-click resets.'; };
     let sunTimer = 0;
     const flashSun = (ms = 900) => { if (!viewer) return; viewer.sun.visible = true; clearTimeout(sunTimer); if (ms) sunTimer = setTimeout(() => { if (viewer && !viewer._lightDrag) viewer.sun.visible = false; }, ms); };
     function lightDrag(v) {
@@ -1457,7 +1463,13 @@
       syncLightUi(); drawDial(); saveLight(); flashSun();
     });
     $('v-laz').oninput = $('v-lel').oninput = () => { if (!viewer) return; viewer.setLightDir(+$('v-laz').value, +$('v-lel').value); saveLight(); flashSun(); };
-    $('v-lfollow').onchange = () => { if (!viewer) return; viewer.setLightDir(viewer.lightAz, viewer.lightEl, $('v-lfollow').checked); saveLight(); };
+    $('v-lfixed').onchange = () => {
+      if (!viewer) return;
+      // Keep the light where it is on screen at the moment of switching.
+      const fixed = $('v-lfixed').checked, cam = viewer.camAz();
+      viewer.setLightDir(viewer.lightAz + (fixed ? cam : -cam), viewer.lightEl, !fixed);
+      syncLightUi(); saveLight();
+    };
     $('v-lreset').onclick = () => { if (!viewer) return; viewer.setLightDir(LIGHT_DEF.az, LIGHT_DEF.el, LIGHT_DEF.follow); $('v-light').value = 1; viewer.setLight(1); syncLightUi(); saveLight(); flashSun(); };
 
     function applyDisplayControls() {
