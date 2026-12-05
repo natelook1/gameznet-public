@@ -8223,10 +8223,14 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     if (missing.length) out.push(amIco('⛓', 'Needs addon(s) that are not installed: ' + missing.join(', ') + '. Click to install them.', 'var(--red, #ef4444)', `amFixDeps(${idx})`));
     if (a.load_on_demand) out.push(amIco('◔', 'Load on demand: loads only when its parent addon asks for it'));
     if (!a.parent && st) {
-      const SRC = { wowi: 'WoWInterface', github: 'GitHub' };
+      const SRC = { wowi: 'WoWInterface', github: 'GitHub', curseforge: 'the CurseForge app' };
       if (amCanInstall(st)) {
         out.push(`<span title="Update ${amEsc(st.installed_version || '')} → ${amEsc(st.latest_version)} from ${st.cache ? 'the group copy (shared by ' + amEsc(st.cache.uploader) + ')' : SRC[st.source]}" onclick="event.stopPropagation();amUpdateIdx(${idx})"
           style="font-family:var(--mono);font-size:9px;padding:2px 6px;border-radius:3px;cursor:pointer;background:var(--accent);color:#000;">${am.op === 'i' + st.id ? '...' : '⬆ ' + amEsc(st.latest_version)}</span>`);
+      } else if (st.source === 'curseforge') {
+        out.push(st.update
+          ? amIco('⬆', `CurseForge has ${st.latest_version}: update it in the CurseForge app. Click for its page.`, 'var(--orange, #f59e0b)', `amUpdateIdx(${idx})`)
+          : amIco('🔥', `Managed by the CurseForge app, up to date (${st.latest_version})`));
       } else if (st.source === 'wowi' || st.source === 'github') {
         out.push(amIco(st.source === 'wowi' ? '🌐' : '🐙', `Up to date with ${SRC[st.source]} (${st.latest_version})`));
       } else if (st.shared) {
@@ -8248,6 +8252,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     let src = '';
     if (a.locked) src = 'Managed by the GamezNET app.';
     else if (st?.source === 'wowi' || st?.source === 'github') src = `${st.source === 'wowi' ? 'WoWInterface' : 'GitHub ' + amEsc(st.id)}: latest ${amEsc(st.latest_version)}${st.latest_date ? ' (' + new Date(st.latest_date * 1000).toISOString().slice(0, 10) + ')' : ''}${st.update ? ', update available' : ', up to date'}`;
+    else if (st?.source === 'curseforge') src = `CurseForge app on this PC: ${amEsc(st.latest_version || '?')}${st.update ? ', update available there' : ', up to date'}. Update it in CurseForge.`;
     else if (st?.cache) src = `Manual (CurseForge only). Group copy ${amEsc(st.latest_version)} on the GamezNET server, shared by ${amEsc(st.cache.uploader)} ${amAgo(st.cache.at)}.`;
     else if (st?.shared) src = `Manual, but ${amEsc(st.shared.player)} has ${amEsc(st.latest_version)} (seen ${amAgo(st.shared.at)}). Download it from the page and use Install from zip.`;
     else if (st) src = `Manual: not on a source we can read yet, and nobody in the group has a newer version. ${st.checked ? `Last checked ${amAgo(st.checked.at)} at ${amEsc(st.checked.version || '?')}.` : 'Never checked.'} Open the page, and if there is a newer version download the zip and use Install from zip.`;
@@ -8276,12 +8281,14 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     const ups = rows.filter(amCanInstall);
     const sharedUps = rows.filter(x => x.update && x.shared);
     const manual = rows.filter(x => x.source === 'manual');
+    const cf = rows.filter(x => x.source === 'curseforge'), cfUps = cf.filter(x => x.update);
     const unchecked = manual.filter(x => { const a = amCurrent().addons.find(y => y.folder === x.folder); return !x.checked || x.checked.version !== a?.version; });
     return `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-family:var(--mono);font-size:10px;color:var(--text-muted);margin-bottom:8px;">
       ${am.statusErr ? `<span style="color:var(--red, #ef4444);">${amEsc(am.statusErr)}</span>` : ''}
       <span>${ups.length ? `<span style="color:var(--accent);">${ups.length} update${ups.length === 1 ? '' : 's'} available</span>` : 'Up to date'}</span>
       ${sharedUps.length ? `<span>· <span style="color:var(--wow-gold);">${sharedUps.length} newer on a group member's PC</span></span>` : ''}
-      <span>· ${manual.length} manual${unchecked.length ? `, <span style="color:var(--wow-gold);">${unchecked.length} not checked</span>` : ''}</span>
+      ${cf.length ? `<span title="Installed and updated by the CurseForge app on this PC">· ${cf.length} via CurseForge${cfUps.length ? `, <span style="color:var(--orange, #f59e0b);">${cfUps.length} to update there</span>` : ''}</span>` : ''}
+      <span title="Manual: no source GamezNET can read (not on WoWInterface/GitHub, not in the CurseForge app, no group copy). Not checked: nobody has clicked Mark checked for the version installed now.">· ${manual.length} manual${unchecked.length ? `, <span style="color:var(--wow-gold);">${unchecked.length} not checked</span>` : ''}</span>
       ${ups.length ? `<button class="wow-btn btn-accent" onclick="amUpdateAll()" ${am.op ? 'disabled' : ''}>${am.op ? 'Working...' : 'Update all'}</button>` : ''}
       ${amAutoBits()}
     </div>`;
