@@ -290,7 +290,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.18.33"
+VERSION = "1.18.34"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -1672,7 +1672,37 @@ def api_wow_addons_install_cache():
     folder = str(data.get("folder") or "")
     if not re.match(r"^[\w!.\- ]{1,64}$", folder):
         return jsonify({"error": "bad folder"}), 400
-    return _addons_call(lambda: _install_from_cache(inst, folder))
+    return _addons_call(lambda: _with_deps(inst, _install_from_cache(inst, folder)))
+
+
+def _install_deps(inst, folder):
+    """Install the missing required deps of `folder` (None = every addon) for
+    this install's flavor, from the group cache or WoWInterface."""
+    cache = (_backend_json("GET", f"/api/wow/addon-cache?game={inst['flavor']}") or {}).get("cache") or {}
+    res = wow_addon_sources.install_deps(inst, folder, cache, lambda f: _install_from_cache(inst, f))
+    if res["installed"] or res["unresolved"]:
+        log.info("[ADDONS] deps of %s in %s: %s", folder or "*", inst["flavor"], res)
+    return res
+
+
+def _with_deps(inst, result):
+    """An install result plus the deps it pulled in. A dep failure never fails
+    the install itself; the UI shows what is still missing."""
+    try:
+        result["deps"] = _install_deps(inst, result.get("main"))
+    except Exception as e:
+        result["deps"] = {"installed": [], "unresolved": [{"folder": "?", "error": str(e)}]}
+    return result
+
+
+@app.route("/api/wow/addons/install-deps", methods=["POST"])
+def api_wow_addons_install_deps():
+    data = request.get_json(silent=True) or {}
+    inst = _addons_inst(data)
+    if not inst:
+        return jsonify({"error": "unknown WoW install"}), 404
+    folder = data.get("folder") or None
+    return _addons_call(lambda: _install_deps(inst, folder))
 
 
 def _install_from_cache(inst, folder):
@@ -1731,6 +1761,7 @@ def _addon_auto_run():
                     wow_addon_sources.install_github(inst, r["id"], r["folder"])
                 else:
                     continue  # only reported by another PC, nothing to download
+                _install_deps(inst, r["folder"])
                 run["updated"].append({"flavor": inst["flavor"], "folder": r["folder"], "title": r.get("title"),
                                        "from": r.get("installed_version"), "to": r.get("latest_version")})
             except Exception as e:
@@ -1775,7 +1806,7 @@ def api_wow_addons_install_github():
     if not inst:
         return jsonify({"error": "unknown WoW install"}), 404
     log.info("[ADDONS] install github %s into %s", data.get("repo"), inst["flavor"])
-    return _addons_call(lambda: wow_addon_sources.install_github(inst, data.get("repo") or "", data.get("main")))
+    return _addons_call(lambda: _with_deps(inst, wow_addon_sources.install_github(inst, data.get("repo") or "", data.get("main"))))
 
 
 @app.route("/api/wow/addons/install", methods=["POST"])
@@ -1785,7 +1816,7 @@ def api_wow_addons_install():
     if not inst:
         return jsonify({"error": "unknown WoW install"}), 404
     log.info("[ADDONS] install wowi %s into %s", data.get("id"), inst["flavor"])
-    return _addons_call(lambda: wow_addon_sources.install_wowi(inst, data.get("id")))
+    return _addons_call(lambda: _with_deps(inst, wow_addon_sources.install_wowi(inst, data.get("id"))))
 
 
 @app.route("/api/wow/addons/install-zip", methods=["POST"])
@@ -1801,7 +1832,7 @@ def api_wow_addons_install_zip():
     try:
         f.save(tmp)
         log.info("[ADDONS] install zip %s into %s", f.filename, inst["flavor"])
-        out = _addons_call(lambda: wow_addon_sources.install_zip_file(inst, tmp, os.path.basename(f.filename)))
+        out = _addons_call(lambda: _with_deps(inst, wow_addon_sources.install_zip_file(inst, tmp, os.path.basename(f.filename))))
         # Share the new copy with the group in the background.
         threading.Thread(target=lambda: _upload_manual_addons(inst), daemon=True).start()
         return out

@@ -7910,11 +7910,23 @@ window.SharedEventSource = window.SharedEventSource || (function () {
 
   async function amInstall(id, name) {
     const d = await amPost('/api/wow/addons/install', { id }, 'i' + id);
-    if (d) toast(`Installed ${name}. /reload or relog to load it.`);
+    if (d) { toast(`Installed ${name}. /reload or relog to load it.`); amDepsNote(d); }
     await amLoad();
   }
 
   const amCanInstall = st => st && st.update && (st.source === 'wowi' || st.source === 'github' || !!st.cache);
+  // Install/update routes return the deps they pulled in; say what still could not be found.
+  function amDepsNote(d) {
+    const dp = d && d.deps; if (!dp) return;
+    if (dp.unresolved.length) toast(`Still missing: ${dp.unresolved.map(u => u.folder + ' (' + u.error + ')').join('; ')}. Get it from its page and use Install from zip.`, 'error');
+    else if (dp.installed.length) toast(`Also installed required ${dp.installed.join(', ')}.`, 'success');
+  }
+  async function amFixDeps(idx) {
+    const a = amCurrent()?.addons[idx]; if (!a) return;
+    const d = await amPost('/api/wow/addons/install-deps', { folder: a.parent || a.folder }, 'd' + a.folder);
+    if (d) amDepsNote({ deps: d });
+    await amLoad();
+  }
   function amInstallCall(st, folder) {
     if (st.cache) return amPost('/api/wow/addons/install-cache', { folder }, 'i' + folder);
     return st.source === 'github'
@@ -7929,15 +7941,18 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       else if (st.page_url && !opened) toast(`Could not open ${st.page_url}`, 'error');
       return;
     }
-    if (await amInstallCall(st, a.folder)) toast(`Updated ${a.title} to ${st.latest_version}. /reload or relog to load it.`);
+    const d = await amInstallCall(st, a.folder);
+    if (d) { toast(`Updated ${a.title} to ${st.latest_version}. /reload or relog to load it.`); amDepsNote(d); }
     await amLoad();
   }
   async function amInstallCache(folder, name) {
-    if (await amPost('/api/wow/addons/install-cache', { folder }, 'i' + folder)) toast(`Installed ${name} from the group copy. /reload or relog to load it.`);
+    const d = await amPost('/api/wow/addons/install-cache', { folder }, 'i' + folder);
+    if (d) { toast(`Installed ${name} from the group copy. /reload or relog to load it.`); amDepsNote(d); }
     await amLoad();
   }
   async function amInstallGh(repo, folder, name) {
-    if (await amPost('/api/wow/addons/install-github', { repo, main: folder }, 'i' + repo)) toast(`Installed ${name}. /reload or relog to load it.`);
+    const d = await amPost('/api/wow/addons/install-github', { repo, main: folder }, 'i' + repo);
+    if (d) { toast(`Installed ${name}. /reload or relog to load it.`); amDepsNote(d); }
     await amLoad();
   }
 
@@ -7959,7 +7974,10 @@ window.SharedEventSource = window.SharedEventSource || (function () {
 
   async function amChecked(idx) {
     const a = amCurrent()?.addons[idx]; if (!a) return;
-    if (await amPost('/api/wow/addons/checked', { folder: a.folder, version: a.version }, 'c' + a.folder)) amLoadStatus();
+    if (await amPost('/api/wow/addons/checked', { folder: a.folder, version: a.version }, 'c' + a.folder)) {
+      toast(`Marked ${a.title} ${a.version} as checked.`, 'success');
+      amLoadStatus();
+    }
   }
 
   async function amSearch() {
@@ -7984,7 +8002,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       const r = await fetch('/api/wow/addons/install-zip', { method: 'POST', body: fd });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
-      toast(`Installed ${d.folders.join(', ')} from ${f.name}.`);
+      toast(`Installed ${d.folders.join(', ')} from ${f.name}.`); amDepsNote(d);
     } catch (e) { toast('Zip install failed: ' + e.message, 'error'); }
     am.op = null;
     await amLoad();
@@ -8180,6 +8198,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
 
   // Addon logo: its own ## IconTexture (converted by app.py), a built-in game
   // icon from Wowhead's CDN, or a colored initial when it has neither.
+  const amIconFail = window.amIconFail = new Set();
   function amIcon(a, px) {
     const inst = amCurrent();
     const box = `width:${px}px;height:${px}px;flex:none;border-radius:4px;`;
@@ -8188,9 +8207,9 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     let src = '';
     if (a.icon === 'file') src = `/api/wow/addons/icon?install=${encodeURIComponent(inst.id)}&folder=${encodeURIComponent(a.folder)}${px > 32 ? '&size=128' : ''}`;
     else if (a.icon && a.icon.startsWith('game:')) src = `https://wow.zamimg.com/images/wow/icons/${px > 36 ? 'large' : 'medium'}/${encodeURIComponent(a.icon.slice(5))}.jpg`;
-    if (!src) return letter;
-    // On a failed load the img swaps itself for the letter tile.
-    return `<img src="${src}" loading="lazy" alt="" style="${box}object-fit:contain;" onerror="this.outerHTML=this.dataset.fb" data-fb="${amEsc(letter)}">`;
+    if (!src || amIconFail.has(src)) return letter;
+    // On a failed load the img swaps itself for the letter tile, and later renders skip it.
+    return `<img src="${src}" loading="lazy" alt="" style="${box}object-fit:contain;" onerror="amIconFail.add(this.getAttribute('src'));this.outerHTML=this.dataset.fb" data-fb="${amEsc(letter)}">`;
   }
 
   // Icon strip per row: hover for what it means, click the row for the rest.
@@ -8201,7 +8220,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     const out = [];
     if (a.locked) return amIco('🔒', 'GamezNET keeps this addon installed and on', 'var(--wow-gold)');
     if (a.out_of_date) out.push(amIco('⚠', `Out of date: built for interface ${a.interface.join(', ')}, game is ${amCurrent()?.interface ?? '?'}. WoW only loads it with "Load out of date AddOns" ticked.`, 'var(--orange, #f59e0b)'));
-    if (missing.length) out.push(amIco('⛓', 'Needs addon(s) that are not installed: ' + missing.join(', '), 'var(--red, #ef4444)'));
+    if (missing.length) out.push(amIco('⛓', 'Needs addon(s) that are not installed: ' + missing.join(', ') + '. Click to install them.', 'var(--red, #ef4444)', `amFixDeps(${idx})`));
     if (a.load_on_demand) out.push(amIco('◔', 'Load on demand: loads only when its parent addon asks for it'));
     if (!a.parent && st) {
       const SRC = { wowi: 'WoWInterface', github: 'GitHub' };
@@ -8239,6 +8258,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       ${kv('Version', amEsc(a.version))}
       ${kv('Interface', a.interface.join(', ') + (a.out_of_date ? ' (out of date)' : ''))}
       ${kv('Requires', a.required_deps.map(d => missing.includes(d) ? `<span style="color:var(--red, #ef4444);">${amEsc(d)} (missing)</span>` : amEsc(d)).join(', '))}
+      ${missing.length ? `<div style="margin:2px 0;">${btn(am.op === 'd' + a.folder ? 'Installing...' : 'Install missing: ' + amEsc(missing.join(', ')), `amFixDeps(${idx})`, true)}</div>` : ''}
       ${kv('Optional', amEsc(a.optional_deps.join(', ')))}
       ${kv('Source', src)}
       ${a.parent || a.locked ? '' : `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
@@ -8310,6 +8330,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
   window.amUpdateIdx = amUpdateIdx;
   window.amInstallGh = amInstallGh;
   window.amInstallCache = amInstallCache;
+  window.amFixDeps = amFixDeps;
   window.amSetAuto = amSetAuto;
   window.amSetView = amSetView;
   // Called with the WoW tab's game ('retail' / 'forever'); switches only when it changes,
