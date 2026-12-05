@@ -52,6 +52,7 @@
     .card .thumb { aspect-ratio: 4 / 5; background: radial-gradient(circle at 50% 35%, #2a2a36, #15151b); display: flex; align-items: center; justify-content: center; }
     .card .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .card .thumb svg { width: 40%; opacity: .25; }
+    .card .thumb svg.ph-dress { width: 72%; opacity: 1; filter: drop-shadow(0 4px 10px rgba(0,0,0,.4)); }
     .card .meta { padding: 9px 11px; }
     .card .title { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .card .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
@@ -116,6 +117,13 @@
     .ph-upload { background: var(--accent); color: #fff; font-weight: 700; font-size: 16px; padding: 14px 26px; border-radius: 12px; cursor: pointer; }
     .ph-upload input { display: none; }
     .ph-hint { flex: 1; min-width: 220px; line-height: 1.5; }
+    .ph-hint a { color: var(--accent); }
+    .card.drop-on { outline: 2px dashed var(--accent); outline-offset: 2px; }
+    .stage-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #15151b; z-index: 1; }
+    .stage .overlay { z-index: 2; }
+    .d-photos { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .d-photos img { width: 56px; height: 56px; object-fit: cover; border-radius: 6px; cursor: pointer; border: 2px solid transparent; }
+    .d-photos img.on { border-color: var(--accent); }
     .ph-queue { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
     .ph-queue .q { display: flex; gap: 8px; align-items: center; }
     .ph-queue .q .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -150,7 +158,7 @@
     <div class="header">
       <div class="logo">Dress <span>Showroom</span></div>
       <div class="nav">
-        <button class="nav-item active" data-view="photos">Photos</button>
+        <button class="nav-item active" data-view="photos">Dresses</button>
         <button class="nav-item" data-view="gallery">3D</button>
         <button class="nav-item" data-view="detail" id="nav-detail" disabled>Viewer</button>
         <button class="nav-item" data-view="compare">Compare</button>
@@ -165,8 +173,8 @@
       <!-- Photos -->
       <div class="view active" id="view-photos"><div class="pad" id="photos-pad">
         <div class="ph-top">
-          <label class="ph-upload"><input type="file" id="ph-input" accept="image/*" multiple>Upload photos</label>
-          <div class="small muted ph-hint">In Dressmaker, the photo screen can save your photo as a picture file. Upload those here. You can also drop pictures anywhere on this page.</div>
+          <label class="ph-upload"><input type="file" id="ph-input" accept="image/*,.dress,.glb" multiple>Upload</label>
+          <div class="small muted ph-hint"><b>Easiest:</b> install the Dress Exporter mod (<a href="#" id="go-helpers">Helpers</a>). It uploads every dress automatically. <b>Or by hand:</b> on the Dressmaker photo screen, click Export (dress file) and Save (picture), then drop both here. Drop a file on a card to add it to that dress.</div>
         </div>
         <div id="ph-queue" class="ph-queue"></div>
         <div class="toolbar">
@@ -174,7 +182,7 @@
           <span class="muted small" id="ph-count"></span>
         </div>
         <div class="grid ph-grid" id="ph-grid"></div>
-        <div class="empty hidden" id="ph-empty">No photos yet. Tap Upload photos to add some.</div>
+        <div class="empty hidden" id="ph-empty">Nothing here yet. Tap Upload to add dress files and pictures.</div>
       </div></div>
 
       <!-- Gallery -->
@@ -199,6 +207,7 @@
               <button class="btn" id="v-detail" title="Zoom close to inspect stitching">Detail zoom</button>
               <button class="btn" id="v-spin">Turntable: on</button>
             </div>
+            <img id="stage-photo" class="stage-photo hidden" alt="">
             <div class="msg" id="stage-msg"></div>
           </div>
           <div class="side" id="side">
@@ -210,10 +219,13 @@
                 <button class="btn" id="d-fav">&#9734; Favorite</button>
                 <button class="btn" id="d-share">Copy link</button>
                 <button class="btn" id="d-spec">Attach .dress</button>
+                <button class="btn hidden" id="d-spec-dl">Download .dress</button>
                 <button class="btn danger" id="d-del">Delete</button>
               </div>
             </div>
 
+            <div id="d-photos" class="d-photos"></div>
+            <input type="file" id="d-add-input" accept="image/*,.dress,.glb" multiple hidden>
             <div id="d-spec-card"></div>
 
             <div id="d-display">
@@ -271,6 +283,7 @@
       <div class="view" id="view-helpers"><div class="pad" id="helpers">
         <div class="muted small" style="line-height:1.6;">Copy a script and run it with the command shown under it. None need admin rights.</div>
         <div id="plugin-box" class="hidden helper"><div class="hd"><div style="flex:1;"><h3>Exporter plugin</h3><p>Install it with the plugin script below, pointing it at the downloaded file.</p></div><button class="btn" id="dl-plugin">Download</button></div></div>
+        <div id="token-box" class="helper"></div>
         <div id="helper-list" style="display:flex;flex-direction:column;gap:14px;"></div>
       </div></div>
     </div>
@@ -367,31 +380,85 @@
     let PHOTOS = [], phFilter = 'all', lbIndex = -1;
     const phThumbs = new Map();
     const isMine = p => String(p.uploader).toLowerCase() === String(ME.name).toLowerCase();
-    const phVisible = () => PHOTOS.filter(p => phFilter !== 'mine' || isMine(p));
     function phSrc(p, what) {
       const key = p.id + ':' + what;
       if (!phThumbs.has(key)) phThumbs.set(key, api('/photos/' + p.id + '/' + what).then(r => r.blob()).then(b => URL.createObjectURL(b)).catch(() => null));
       return phThumbs.get(key);
     }
+    // ── Dresses wall: dress cards (a .dress, a .glb and pictures together) plus loose photos ──
+    let DRESSES = [];
+    const isMineD = d => String(d.uploader).toLowerCase() === String(ME.name).toLowerCase();
     async function loadPhotos() {
-      try { PHOTOS = await (await api('/photos')).json(); } catch (e) { toast(e.message); }
+      try { [PHOTOS, DRESSES] = await Promise.all([api('/photos').then(r => r.json()), api('').then(r => r.json())]); } catch (e) { toast(e.message); }
       renderPhotos();
     }
+    const phVisible = () => PHOTOS.filter(p => !p.dress_id && (phFilter !== 'mine' || isMine(p)));
+    function wallItems() {
+      const cards = DRESSES.filter(d => phFilter !== 'mine' || isMineD(d)).map(d => ({ t: d.created_at, d }));
+      const loose = phVisible().map((p, i) => ({ t: p.created_at, p, i }));
+      return cards.concat(loose).sort((a, b) => a.t < b.t ? 1 : a.t > b.t ? -1 : 0);
+    }
+    function coverSrc(d) {
+      if (d.photos && d.photos.length) return phSrc({ id: d.photos[0] }, 'thumb');
+      if (!d.has_thumb) return null;
+      const key = 'd3:' + d.id + ':' + (d._tv || 0);
+      if (!phThumbs.has(key)) phThumbs.set(key, api('/' + d.id + '/thumb').then(r => r.blob()).then(b => URL.createObjectURL(b)).catch(() => null));
+      return phThumbs.get(key);
+    }
     function renderPhotos() {
-      const list = phVisible();
-      $('ph-count').textContent = `${list.length} photo${list.length === 1 ? '' : 's'}`;
-      $('ph-empty').classList.toggle('hidden', list.length > 0);
-      $('ph-grid').innerHTML = list.map((p, i) => `
-        <div class="card" data-i="${i}">
-          <div class="thumb" data-ph="${p.id}">${DRESS_SVG}</div>
-          <div class="meta"><div class="title">${esc(p.title || 'Untitled')}</div><div class="sub">${esc(p.uploader)} &middot; ${fmtDate(p.created_at)}</div></div>
+      const items = wallItems();
+      const nd = items.filter(x => x.d).length, np = items.length - nd;
+      $('ph-count').textContent = `${nd} dress${nd === 1 ? '' : 'es'}${np ? ` · ${np} loose photo${np === 1 ? '' : 's'}` : ''}`;
+      $('ph-empty').classList.toggle('hidden', items.length > 0);
+      $('ph-grid').innerHTML = items.map(x => x.d ? `
+        <div class="card" data-card="${x.d.id}">
+          <div class="thumb" data-cover="${x.d.id}">${x.d.spec ? placeholderSvg(x.d.spec) : DRESS_SVG}</div>
+          <div class="meta"><div class="title">${esc(x.d.title)}</div><div class="sub">${esc(x.d.uploader)} &middot; ${fmtDate(x.d.created_at)}</div>
+            <div class="badges">${x.d.photos.length ? '<span class="badge">PHOTO</span>' : ''}${x.d.spec ? '<span class="badge">DRESS</span>' : ''}${x.d.has_model ? '<span class="badge b3d">3D</span>' : ''}</div></div>
+        </div>` : `
+        <div class="card" data-i="${x.i}">
+          <div class="thumb" data-ph="${x.p.id}">${DRESS_SVG}</div>
+          <div class="meta"><div class="title">${esc(x.p.title || 'Untitled')}</div><div class="sub">${esc(x.p.uploader)} &middot; ${fmtDate(x.p.created_at)}</div></div>
         </div>`).join('');
-      for (const el of $('ph-grid').querySelectorAll('[data-ph]')) {
-        const p = PHOTOS.find(x => x.id === el.dataset.ph);
-        phSrc(p, 'thumb').then(u => { if (u) el.innerHTML = `<img src="${u}" alt="" loading="lazy">`; });
+      for (const el of $('ph-grid').querySelectorAll('[data-ph]')) phSrc({ id: el.dataset.ph }, 'thumb').then(u => { if (u) el.innerHTML = `<img src="${u}" alt="" loading="lazy">`; });
+      for (const el of $('ph-grid').querySelectorAll('[data-cover]')) {
+        const src = coverSrc(DRESSES.find(x => x.id === el.dataset.cover));
+        if (src) src.then(u => { if (u) el.innerHTML = `<img src="${u}" alt="" loading="lazy">`; });
       }
     }
-    $('ph-grid').onclick = e => { const c = e.target.closest('.card'); if (c) openLightbox(+c.dataset.i); };
+    $('ph-grid').onclick = e => {
+      const c = e.target.closest('.card'); if (!c) return;
+      if (c.dataset.card) threeP.then(() => openDress(c.dataset.card)); else openLightbox(+c.dataset.i);
+    };
+
+    // A drawing for dresses with no picture: bodice, sleeves and skirt shape from the
+    // parts list, coloured from the fabric names.
+    const COLOR_WORDS = { red: '#c0392b', crimson: '#a61b29', scarlet: '#d0312d', cherry: '#b3243a', rose: '#e8879c', pink: '#f4a6c1', peony: '#e27396',
+      blush: '#f2c4c4', coral: '#f08080', orange: '#e67e22', peach: '#f6b38e', yellow: '#f4d03f', gold: '#d4ac0d', golden: '#d4ac0d', mustard: '#c9a227',
+      cream: '#f3e9d2', ivory: '#f8f4e3', white: '#f5f5f5', beige: '#d9c7a7', tan: '#c8a97e', brown: '#7b4a2e', chocolate: '#5a3825', green: '#3c8d5a',
+      viridian: '#2e8b6f', emerald: '#2ecc71', sage: '#9caf88', olive: '#7a7a3a', mint: '#a8e6cf', teal: '#1f8a8a', turquoise: '#40c9c6', blue: '#3d6fd1',
+      navy: '#22345e', sky: '#8ec5ff', cobalt: '#2547a8', indigo: '#4b3f9e', purple: '#7d4cb3', violet: '#8e5bd0', lavender: '#b9a5e3', lilac: '#c8a2c8',
+      plum: '#7b3f61', black: '#26262b', grey: '#8a8a8a', gray: '#8a8a8a', silver: '#c0c0c8', charcoal: '#3a3a40' };
+    function fabricColor(name, i) {
+      for (const w of String(name || '').toLowerCase().split(/\s+/).reverse()) if (COLOR_WORDS[w]) return COLOR_WORDS[w];
+      let h = 7; for (const c of String(name || i)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+      return `hsl(${h % 360} 45% 62%)`;
+    }
+    function placeholderSvg(spec) {
+      const f = spec.fabrics || [], top = fabricColor(f[0], 0), low = fabricColor(f[1] || f[0], 1);
+      const part = slot => ((spec.parts || []).find(p => String(p.slot).toLowerCase() === slot) || {}).name || '';
+      const skirt = part('skirt').toLowerCase(), sleeve = part('sleeve').toLowerCase();
+      const hw = /circle|ball|full|puff|tutu|tiered/.test(skirt) ? 42 : /pencil|straight|sheath|tube|mermaid/.test(skirt) ? 17 : 30;
+      const hem = /mini|short/.test(skirt) ? 88 : /midi|knee/.test(skirt) ? 104 : 116;
+      const long = /long|bishop|bell/.test(sleeve), sy = long ? 66 : 40;
+      const sleeves = sleeve && !/^no |sleeveless|strapless/.test(sleeve)
+        ? `<path d="M37 24 L24 ${sy} L31 ${sy + 3} L40 32Z M63 24 L76 ${sy} L69 ${sy + 3} L60 32Z" fill="${top}"/>` : '';
+      const collar = part('collar') ? '<path d="M41 18 Q50 27 59 18 L57 23 Q50 31 43 23Z" fill="#fff" opacity=".85"/>' : '';
+      return `<svg class="ph-dress" viewBox="0 0 100 125" style="width:72%;height:auto" aria-hidden="true">${sleeves}
+        <path d="M38 18 Q50 24 62 18 L64 30 L60 50 L40 50 L36 30Z" fill="${top}"/>
+        <path d="M40 50 L60 50 L${50 + hw} ${hem} Q50 ${hem + 6} ${50 - hw} ${hem}Z" fill="${low}"/>
+        <path d="M40 50 L60 50" stroke="rgba(0,0,0,.25)" stroke-width="1.5"/>${collar}</svg>`;
+    }
     $('ph-filter').onclick = e => { const b = e.target.closest('button'); if (!b) return; phFilter = b.dataset.f; $('ph-filter').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); renderPhotos(); };
 
     // Decode in the browser and re-encode through a canvas: this drops EXIF/GPS and
@@ -419,8 +486,8 @@
       for (let i = 3; i < d.length; i += 16) if (d[i] < 250) return true;
       return false;
     }
-    async function uploadPhoto(file, row) {
-      const set = (t, cls) => { row.querySelector('.s').textContent = t; row.className = 'q' + (cls ? ' ' + cls : ''); };
+    async function uploadPhoto(file, row, dressId) {
+      const set = (t, cls) => { if (!row) { if (cls === 'err') throw new Error(t); return; } row.querySelector('.s').textContent = t; row.className = 'q' + (cls ? ' ' + cls : ''); };
       if (file.size > PHOTO_MAX) return set(`too big (${fmtSize(file.size)}, max 15 MB)`, 'err');
       let img;
       try { img = await decodeImage(file); }
@@ -435,39 +502,133 @@
       const thumb = await canvasBlob(drawTo(img, 480), 'image/jpeg', 0.82);
       if (img.close) img.close();
       set('uploading...');
-      const r = await api('/photos?' + new URLSearchParams({ title: file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').slice(0, 80) }),
+      const r = await api('/photos?' + new URLSearchParams({ title: file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').slice(0, 80), ...(dressId ? { dress_id: dressId } : {}) }),
         { method: 'POST', headers: { 'Content-Type': full.type }, body: full });
       const p = await r.json();
       await api('/photos/' + p.id + '/thumb', { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: thumb }).catch(() => {});
       p.has_thumb = true;
       PHOTOS.unshift(p);
       set('done', 'ok');
+      return p;
     }
-    async function uploadPhotos(files) {
-      files = [...files].filter(f => f && (f.type.startsWith('image/') || /\.(png|jpe?g|webp|heic|heif)$/i.test(f.name)));
-      if (!files.length) return;
+    // One uploader for everything. Files picked together are grouped into dress cards:
+    // same base name, or a picture within 2 minutes of a .dress/.glb (Dressmaker names
+    // exports Dress_YYYYMMDD_HHMMSS). Pictures with no partner stay loose photos.
+    const GLB_T = 'model/gltf-binary', DRESS_T = 'application/x-dressmaker-dress', NEAR_MS = 120000;
+    const extOf = f => ((/\.([a-z0-9]+)$/i.exec(f.name) || [])[1] || '').toLowerCase();
+    const kindOf = f => extOf(f) === 'glb' ? 'glb' : extOf(f) === 'dress' ? 'dress'
+      : (/^image\//.test(f.type) || /^(png|jpe?g|webp|heic|heif)$/.test(extOf(f))) ? 'image' : null;
+    const baseOf = f => f.name.replace(/\.[^.]+$/, '').toLowerCase();
+    function timeOf(f) {
+      const m = /(\d{4})-?(\d{2})-?(\d{2})[_ T-]?(\d{2})[-.:]?(\d{2})[-.:]?(\d{2})/.exec(f.name);
+      if (m) { const t = new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime(); if (!isNaN(t)) return t; }
+      return f.lastModified || 0;
+    }
+    function groupFiles(files) {
+      const items = [...files].map(f => ({ f, k: kindOf(f), b: baseOf(f), t: timeOf(f) }));
+      const groups = [], loose = [], skipped = items.filter(x => !x.k).map(x => x.f);
+      const nearest = (x, ok) => {
+        let best = null, bd = Infinity;
+        for (const g of groups) if (ok(g) && Math.abs(g.t - x.t) < bd) { bd = Math.abs(g.t - x.t); best = g; }
+        return bd <= NEAR_MS ? best : null;
+      };
+      for (const x of items.filter(x => x.k === 'dress')) groups.push({ dress: x.f, glb: null, images: [], t: x.t, bases: new Set([x.b]) });
+      for (const x of items.filter(x => x.k === 'glb')) {
+        const g = groups.find(g => !g.glb && g.bases.has(x.b)) || nearest(x, g => !g.glb);
+        if (g) { g.glb = x.f; g.bases.add(x.b); } else groups.push({ dress: null, glb: x.f, images: [], t: x.t, bases: new Set([x.b]) });
+      }
+      for (const x of items.filter(x => x.k === 'image')) {
+        const g = groups.find(g => g.bases.has(x.b)) || nearest(x, () => true);
+        if (g) g.images.push(x.f); else loose.push(x.f);
+      }
+      return { groups, loose, skipped };
+    }
+    async function titleFor(g) {
+      if (g.dress) {
+        try {
+          const j = JSON.parse((await g.dress.text()).replace(/^﻿/, ''));
+          const names = Object.entries(j).filter(([k, v]) => /Definition$/.test(k) && typeof v === 'string' && v.includes(','))
+            .map(([, v]) => v.slice(v.indexOf(',') + 1).trim()).filter(n => n && !/^no /i.test(n));
+          if (names.length) return names.join(' · ').slice(0, 80);
+        } catch {}
+      }
+      const f = g.dress || g.glb;
+      return /\d{8}_?\d{6}/.test(f.name) ? 'Dress ' + new Date(timeOf(f)).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+        : f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').slice(0, 80) || 'Dress';
+    }
+    async function postFile(path, f, type) {
+      if (type === DRESS_T && f.size > (ME.spec_max_bytes || 2097152)) throw new Error(`${f.name} is over 2 MB`);
+      if (type === GLB_T && f.size > (ME.max_bytes || 52428800)) throw new Error(`${f.name} is over ${fmtSize(ME.max_bytes || 52428800)}`);
+      return (await api(path, { method: 'POST', headers: { 'Content-Type': type }, body: f })).json();
+    }
+    async function uploadGroup(g, row) {
+      const set = (t, cls) => { row.querySelector('.s').textContent = t; row.className = 'q' + (cls ? ' ' + cls : ''); };
+      set('uploading...');
+      const first = g.glb || g.dress;
+      let card = await postFile('?' + new URLSearchParams({ title: await titleFor(g), filename: first.name }), first, g.glb ? GLB_T : DRESS_T);
+      DRESSES.unshift(card);
+      if (g.glb && g.dress) Object.assign(card, await postFile(`/${card.id}/spec?filename=${encodeURIComponent(g.dress.name)}`, g.dress, DRESS_T));
+      for (const img of g.images) { set('uploading picture...'); const p = await uploadPhoto(img, null, card.id); card.photos.push(p.id); }
+      if (g.glb) { const buf = await g.glb.arrayBuffer(); threeP.then(() => { bufCache.set(card.id, Promise.resolve(buf)); uploadThumb(card.id, buf); }); }
+      set('done', 'ok');
+    }
+    async function uploadFiles(files) {
+      const { groups, loose, skipped } = groupFiles(files);
+      if (skipped.length) toast(`Skipped ${skipped.map(f => f.name).join(', ')}: only pictures, .dress and .glb files`);
+      if (!groups.length && !loose.length) return;
       const q = $('ph-queue'); q.innerHTML = '';
-      const rows = files.map(f => {
-        const d = document.createElement('div'); d.className = 'q';
-        d.innerHTML = `<span class="n">${esc(f.name)}</span><span class="s">waiting</span>`; q.appendChild(d); return d;
-      });
-      for (let i = 0; i < files.length; i++) {
-        try { await uploadPhoto(files[i], rows[i]); }
-        catch (e) { rows[i].className = 'q err'; rows[i].querySelector('.s').textContent = e.message; }
+      const addRow = label => { const d = document.createElement('div'); d.className = 'q'; d.innerHTML = `<span class="n">${esc(label)}</span><span class="s">waiting</span>`; q.appendChild(d); return d; };
+      const jobs = [
+        ...groups.map(g => [addRow([g.dress, g.glb, ...g.images].filter(Boolean).map(f => f.name).join(' + ')), row => uploadGroup(g, row)]),
+        ...loose.map(f => [addRow(f.name), row => uploadPhoto(f, row)]),
+      ];
+      for (const [row, run] of jobs) {
+        try { await run(row); } catch (e) { row.className = 'q err'; row.querySelector('.s').textContent = e.message; }
         renderPhotos();
       }
-      setTimeout(() => { for (const r of rows) if (r.classList.contains('ok')) r.remove(); }, 4000);
+      if (groups.length && threeReady) { renderGallery(); fillCompareSelects(); }
+      setTimeout(() => { for (const r of q.querySelectorAll('.q.ok')) r.remove(); }, 4000);
     }
-    $('ph-input').onchange = e => { uploadPhotos(e.target.files); e.target.value = ''; };
+    // Files dropped on a card (or added in its detail view) join that card.
+    async function attachFiles(card, files) {
+      if (!card.can_delete) { toast('You can only add files to your own dresses'); return; }
+      for (const f of files) {
+        const k = kindOf(f);
+        try {
+          if (k === 'glb') { Object.assign(card, await postFile(`/${card.id}/model?filename=${encodeURIComponent(f.name)}`, f, GLB_T)); card._tv = (card._tv || 0) + 1; }
+          else if (k === 'dress') Object.assign(card, await postFile(`/${card.id}/spec?filename=${encodeURIComponent(f.name)}`, f, DRESS_T));
+          else if (k === 'image') { const p = await uploadPhoto(f, null, card.id); card.photos.push(p.id); }
+          else { toast(`${f.name}: only pictures, .dress and .glb files`); continue; }
+          toast(`Added ${f.name} to "${card.title}"`);
+          if (k === 'glb' && threeReady) { bufCache.delete(card.id); const buf = await f.arrayBuffer(); bufCache.set(card.id, Promise.resolve(buf)); uploadThumb(card.id, buf); }
+        } catch (e) { toast(`${f.name}: ${e.message}`); }
+      }
+      renderPhotos();
+      if (threeReady) { renderGallery(); fillCompareSelects(); if (current === card) openDress(card.id, false); }
+    }
+    $('ph-input').onchange = e => { uploadFiles([...e.target.files]); e.target.value = ''; };
+    $('go-helpers').onclick = e => { e.preventDefault(); setView('helpers'); };
     let dragDepth = 0;
+    const dropCard = t => t && t.closest ? t.closest('[data-card], #grid [data-id]') : null;
     addEventListener('dragenter', e => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { dragDepth++; document.body.classList.add('dragging'); } });
-    addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('dragging'); } });
-    addEventListener('dragover', e => e.preventDefault());
+    addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('dragging'); document.querySelectorAll('.card.drop-on').forEach(x => x.classList.remove('drop-on')); } });
+    addEventListener('dragover', e => {
+      e.preventDefault();
+      const c = dropCard(e.target);
+      document.querySelectorAll('.card.drop-on').forEach(x => { if (x !== c) x.classList.remove('drop-on'); });
+      if (c) c.classList.add('drop-on');
+    });
     addEventListener('drop', e => {
       e.preventDefault(); dragDepth = 0; document.body.classList.remove('dragging');
+      document.querySelectorAll('.card.drop-on').forEach(x => x.classList.remove('drop-on'));
       if ($('dlg-upload').open) return;
-      const files = e.dataTransfer?.files;
-      if (files && files.length && [...files].some(f => f.type.startsWith('image/') || /\.hei[cf]$/i.test(f.name))) { setView('photos'); uploadPhotos(files); }
+      const files = [...(e.dataTransfer?.files || [])];
+      if (!files.length) return;
+      const c = dropCard(e.target);
+      const card = c ? DRESSES.find(d => d.id === (c.dataset.card || c.dataset.id)) : null;
+      const open = $('view-detail').classList.contains('active') ? current : null;
+      if (card || open) return attachFiles(card || open, files);
+      setView('photos'); uploadFiles(files);
     });
 
     // Lightbox
@@ -844,13 +1005,13 @@
     }
 
     // ── 3D state ──
-    let DRESSES = [];
     let filter = 'all', query = '';
     const thumbUrls = new Map();
 
     async function loadList() {
       DRESSES = await (await api('')).json();
       renderGallery();
+      renderPhotos();
       fillCompareSelects();
     }
     function visible() {
@@ -918,7 +1079,13 @@
       $('d-del').classList.toggle('hidden', !d.can_delete);
       $('d-spec').classList.toggle('hidden', !d.can_delete);
       $('d-spec').textContent = d.spec ? 'Replace .dress' : 'Attach .dress';
-      $('d-spec-card').innerHTML = specCard(d.spec);
+      $('d-spec-card').innerHTML = specCard(d.spec) + (d.spec ? '<div class="muted small" style="margin-top:6px;line-height:1.5;">To use it in game: download it, open the Photo screen in Dressmaker, click Import and choose the file.</div>' : '');
+      $('d-spec-dl').classList.toggle('hidden', !d.spec);
+      const ph = d.photos || [];
+      $('d-photos').innerHTML = ph.map(id => `<img data-pid="${id}" alt="">`).join('')
+        + (d.has_model && ph.length ? '<button class="btn" id="d-show3d">3D</button>' : '')
+        + (d.can_delete ? '<button class="btn" id="d-add">Add files</button>' : '');
+      for (const el of $('d-photos').querySelectorAll('[data-pid]')) phSrc({ id: el.dataset.pid }, 'thumb').then(u => { if (u) el.src = u; });
       for (const id of ['d-display', 'd-fabric', 'x-png', 'x-png-t', 'x-webm', 'x-glb', 'v-reset', 'v-detail', 'v-spin']) $(id).classList.toggle('hidden', !d.has_model);
       $('x-png').parentElement.parentElement.classList.toggle('hidden', !d.has_model);
     }
@@ -940,7 +1107,11 @@
         applyDisplayControls();
       }
       viewer.clear(); viewer.select([]); renderSel();
-      if (!d.has_model) { msg.textContent = 'No 3D model for this dress yet, only its Sketchbook spec.'; viewer.stand.clear(); return; }
+      showStagePhoto(d.has_model ? null : (d.photos || [])[0] || null);
+      if (!d.has_model) {
+        msg.innerHTML = (d.photos || []).length ? '' : `<div style="width:min(60%,300px)">${d.spec ? placeholderSvg(d.spec) : ''}<div>No 3D model yet. Drop a .glb here to add one.</div></div>`;
+        viewer.stand.clear(); return;
+      }
       msg.textContent = 'Loading...';
       try {
         const buf = await loadBuf(d.id);
@@ -954,6 +1125,21 @@
         if (!d.has_thumb && d.can_delete) uploadThumb(d.id, buf);
       } catch (e) { msg.textContent = 'Could not load this model: ' + e.message; }
     }
+
+    function showStagePhoto(pid) {
+      const el = $('stage-photo');
+      el.classList.toggle('hidden', !pid);
+      $('d-photos').querySelectorAll('[data-pid]').forEach(x => x.classList.toggle('on', x.dataset.pid === pid));
+      if (!pid) { el.removeAttribute('src'); return; }
+      phSrc({ id: pid }, 'full').then(u => { if (u && current) el.src = u; });
+    }
+    $('d-photos').onclick = e => {
+      const img = e.target.closest('[data-pid]');
+      if (img) return showStagePhoto(img.dataset.pid);
+      if (e.target.id === 'd-show3d') return showStagePhoto(null);
+      if (e.target.id === 'd-add') $('d-add-input').click();
+    };
+    $('d-add-input').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (current && f.length) attachFiles(current, f); };
 
     function applyDisplayControls() {
       viewer.controls.autoRotateSpeed = +$('v-speed').value;
@@ -975,10 +1161,11 @@
     };
     $('d-del').onclick = async () => {
       if (!confirm(`Delete "${current.title}"? This cannot be undone.`)) return;
-      try { await api('/' + current.id + '/delete', { method: 'POST' }); bufCache.delete(current.id); current = null; viewer && viewer.clear(); $('nav-detail').disabled = true; await loadList(); setView('gallery'); }
+      try { await api('/' + current.id + '/delete', { method: 'POST' }); bufCache.delete(current.id); current = null; viewer && viewer.clear(); $('nav-detail').disabled = true; await loadList(); setView('photos'); }
       catch (e) { toast(e.message); }
     };
     $('d-spec').onclick = () => $('spec-file').click();
+    $('d-spec-dl').onclick = () => busy($('d-spec-dl'), async () => saveBlob(await (await api('/' + current.id + '/spec')).blob(), current.spec_filename || 'dress.dress'));
     $('spec-file').onchange = async e => {
       const f = e.target.files[0]; e.target.value = '';
       if (!f) return;
@@ -1094,6 +1281,7 @@
     async function loadHelpers() {
       if (helpersLoaded) return; helpersLoaded = true;
       $('plugin-box').classList.toggle('hidden', !ME.plugin);
+      renderToken();
       try {
         const list = await (await api('/helpers')).json();
         $('helper-list').innerHTML = list.map((h, i) => `
@@ -1105,6 +1293,28 @@
           try { await navigator.clipboard.writeText(list[+b.dataset.copy].content); toast('Copied ' + list[+b.dataset.copy].name); } catch { toast('Copy failed; select the text instead'); }
         };
       } catch (e) { helpersLoaded = false; $('helper-list').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+    }
+    // Personal upload token for the exporter plugin. Shown once; only a hash is kept.
+    async function renderToken(made) {
+      const box = $('token-box');
+      let st;
+      try { st = made || await (await api('/token')).json(); } catch (e) { box.innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+      const cfg = made ? `[Showroom]
+Url = ${made.url}
+Token = ${made.token}
+` : '';
+      box.innerHTML = `<div class="hd"><div style="flex:1;"><h3>Upload token</h3>
+          <p>${made ? 'Copy this into <code>BepInEx\\config\\gameznet.dressexporter.cfg</code> in the game folder. It is shown only once; make a new one if you lose it.'
+            : st.has_token ? `You have a token (made ${esc(fmtDate(st.created_at))}). Making a new one stops the old one working.` : 'Lets the exporter plugin upload your dresses here and fetch shared .dress files.'}</p></div>
+          <div class="row">${made ? '<button class="btn" id="tok-copy">Copy</button>' : `<button class="btn" id="tok-new">${st.has_token ? 'New token' : 'Make token'}</button>`}
+          ${st.has_token || made ? '<button class="btn danger" id="tok-revoke">Revoke</button>' : ''}</div></div>
+        ${made ? `<pre>${esc(cfg)}</pre>` : ''}`;
+      if ($('tok-copy')) $('tok-copy').onclick = async () => { try { await navigator.clipboard.writeText(cfg); toast('Copied'); } catch { toast('Copy failed; select the text instead'); } };
+      if ($('tok-new')) $('tok-new').onclick = () => busy($('tok-new'), async () => renderToken(await (await api('/token', { method: 'POST' })).json()));
+      if ($('tok-revoke')) $('tok-revoke').onclick = () => {
+        if (!confirm('Revoke your upload token? The plugin will stop uploading until you make a new one.')) return;
+        busy($('tok-revoke'), async () => { await api('/token/revoke', { method: 'POST' }); renderToken(); });
+      };
     }
     $('dl-plugin').onclick = () => busy($('dl-plugin'), async () => { const r = await api('/plugin'); saveBlob(await r.blob(), (/filename="?([^";]+)/.exec(r.headers.get('content-disposition') || '') || [])[1] || 'exporter-plugin.dll'); });
 
@@ -1155,7 +1365,6 @@
 
     // ── Start (3D part) ──
     threeReady = true; resolveThree();
-    $('btn-upload').classList.remove('hidden');
     await loadList();
     const params = new URLSearchParams(location.search);
     const fromPath = /\/showroom\/d\/([a-f0-9]{32})$/.exec(location.pathname);
