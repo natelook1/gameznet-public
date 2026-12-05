@@ -57,7 +57,12 @@
     .card .thumb svg { width: 40%; opacity: .25; }
     .card .thumb svg.ph-dress { width: 72%; opacity: 1; filter: drop-shadow(0 4px 10px rgba(0,0,0,.4)); }
     .card .meta { padding: 9px 11px; }
-    .card .title { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .card .title { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 4px; min-width: 0; }
+    .card .title > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .pen { background: none; border: none; color: var(--muted); font-size: 14px; line-height: 1; padding: 4px 6px; margin: -4px 0; border-radius: 6px; flex-shrink: 0; }
+    .pen:hover, .pen:focus-visible { color: var(--accent); background: var(--surface2); }
+    .rename-in { flex: 1; min-width: 0; font: inherit; font-weight: 600; background: var(--bg); border: 1px solid var(--accent); border-radius: 6px; padding: 3px 6px; color: var(--text); }
+    #d-title { display: flex; align-items: center; gap: 4px; }
     .card .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
     .card .star { position: absolute; top: 6px; right: 6px; background: rgba(15,15,19,.75); border: none; border-radius: 50%; width: 28px; height: 28px; font-size: 15px; color: var(--muted); }
     .card .star.on { color: var(--gold); }
@@ -424,7 +429,7 @@
       $('ph-grid').innerHTML = items.map(x => x.d ? `
         <div class="card" data-card="${x.d.id}">
           <div class="thumb" data-cover="${x.d.id}">${x.d.spec ? placeholderSvg(x.d.spec) : DRESS_SVG}</div>
-          <div class="meta"><div class="title">${esc(x.d.title)}</div><div class="sub">${x.d.made_for ? 'For ' + esc(x.d.made_for) + ' &middot; ' : ''}${esc(x.d.uploader)} &middot; ${fmtDate(x.d.created_at)}</div>
+          <div class="meta"><div class="title"><span>${esc(x.d.title)}</span>${penFor(x.d)}</div><div class="sub">${x.d.made_for ? 'For ' + esc(x.d.made_for) + ' &middot; ' : ''}${esc(x.d.uploader)} &middot; ${fmtDate(x.d.created_at)}</div>
             <div class="badges">${x.d.photos.length ? '<span class="badge">PHOTO</span>' : ''}${x.d.spec ? '<span class="badge">DRESS</span>' : ''}${x.d.has_model ? '<span class="badge b3d">3D</span>' : ''}</div></div>
         </div>` : `
         <div class="card" data-i="${x.i}">
@@ -438,6 +443,7 @@
       }
     }
     $('ph-grid').onclick = e => {
+      if (e.target.closest('.pen, .rename-in')) return;
       const c = e.target.closest('.card'); if (!c) return;
       if (c.dataset.card) threeP.then(() => openDress(c.dataset.card)); else openLightbox(+c.dataset.i);
     };
@@ -1243,7 +1249,7 @@
           <div class="thumb" data-thumb="${d.has_thumb ? d.id : ''}">${DRESS_SVG}</div>
           <button class="star ${d.favorite ? 'on' : ''}" data-star="${d.id}" title="Favorite">${d.favorite ? '&#9733;' : '&#9734;'}</button>
           <div class="meta">
-            <div class="title">${esc(d.title)}</div>
+            <div class="title"><span>${esc(d.title)}</span>${penFor(d)}</div>
             <div class="sub">${d.made_for ? 'For ' + esc(d.made_for) + ' &middot; ' : ''}${esc(d.uploader)} &middot; ${fmtDate(d.created_at)}</div>
             <div class="badges">${d.has_model ? '<span class="badge b3d">3D</span>' : ''}${d.spec ? '<span class="badge">SPEC</span>' : ''}</div>
           </div>
@@ -1254,6 +1260,7 @@
       }
     }
     $('grid').onclick = e => {
+      if (e.target.closest('.rename-in')) return;
       const star = e.target.closest('[data-star]');
       if (star) { e.stopPropagation(); toggleFav(DRESSES.find(d => d.id === star.dataset.star)); return; }
       const card = e.target.closest('.card');
@@ -1261,6 +1268,44 @@
     };
     $('filter').onclick = e => { const b = e.target.closest('button'); if (!b) return; filter = b.dataset.f; $('filter').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); renderGallery(); };
     $('search').oninput = e => { query = e.target.value; renderGallery(); };
+
+    // ── Rename: pencil by the title (uploader or admin), inline field, Enter saves, Esc cancels ──
+    function penFor(d) { return d && d.can_delete ? `<button class="pen" data-rename="${d.id}" title="Rename" aria-label="Rename">&#9998;</button>` : ''; }
+    function startRename(btn) {
+      const d = DRESSES.find(x => x.id === btn.dataset.rename) || (current && current.id === btn.dataset.rename ? current : null);
+      const box = btn.parentElement; if (!d || !box || box.querySelector('.rename-in')) return;
+      const old = box.innerHTML;
+      box.innerHTML = '';
+      const inp = document.createElement('input');
+      inp.className = 'rename-in'; inp.maxLength = 80; inp.value = d.title; inp.setAttribute('aria-label', 'New name');
+      if (d.original_title && d.original_title !== d.title) inp.title = 'Name in the game: ' + d.original_title;
+      box.appendChild(inp); inp.focus(); inp.select();
+      let done = false;
+      const close = () => { if (!done) { done = true; box.innerHTML = old; } };
+      inp.addEventListener('click', e => e.stopPropagation());
+      inp.addEventListener('keydown', async e => {
+        e.stopPropagation();
+        if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        const t = inp.value.trim();
+        if (!t || t === d.title) { close(); return; }
+        if (/[<>]/.test(t)) { toast('Names cannot contain < or >'); return; }
+        inp.disabled = true;
+        try {
+          const r = await api('/' + d.id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: t }) });
+          const v = await r.json(); done = true;
+          for (const x of [DRESSES.find(y => y.id === d.id), current && current.id === d.id ? current : null]) if (x) Object.assign(x, { title: v.title, made_for: v.made_for, original_title: v.original_title });
+          renderGallery(); renderPhotos(); if (current && current.id === d.id) renderSide();
+          toast('Renamed');
+        } catch (err) { inp.disabled = false; inp.focus(); toast(err.message || 'Could not rename'); }
+      });
+      inp.addEventListener('blur', () => setTimeout(() => { if (!inp.disabled) close(); }, 150));
+    }
+    document.addEventListener('click', e => {
+      const b = e.target.closest('[data-rename]');
+      if (b) { e.preventDefault(); e.stopPropagation(); startRename(b); }
+    }, true);
 
     async function toggleFav(d) {
       if (!d) return;
@@ -1280,7 +1325,7 @@
     }
     function renderSide() {
       const d = current;
-      $('d-title').textContent = d.title;
+      $('d-title').innerHTML = `<span>${esc(d.title)}</span>${penFor(d)}`;
       $('d-sub').textContent = `${d.uploader} · ${fmtDate(d.created_at)}${d.model_size ? ' · ' + fmtSize(d.model_size) : ''}`;
       $('d-notes').textContent = d.notes || '';
       $('d-fav').innerHTML = d.favorite ? '&#9733; Favorited' : '&#9734; Favorite';
