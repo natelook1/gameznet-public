@@ -234,6 +234,7 @@
               <div class="row"><label>Breeze</label><input type="checkbox" id="v-breeze"></div>
               <div class="row"><label>Breeze strength</label><input type="range" id="v-breeze-k" min="0.1" max="2" step="0.05" value="1"></div>
               <div class="row" id="row-manq"><label>Game mannequin</label><input type="checkbox" id="v-manq"></div>
+              <div class="row hidden" id="row-cut" title="Place each piece's fabric where it was cut (gradients, stripes, upside-down cuts). Off: the pattern layout the game uses for every dress."><label>Fabric as cut</label><input type="checkbox" id="v-cut" checked></div>
             </div>
 
             <div id="d-fabric">
@@ -689,6 +690,47 @@
     const parseGlb = buf => new Promise((ok, bad) => loader.parse(buf.slice(0), '', ok, bad));
 
     // Exporter extras live on nodes; a multi-primitive node becomes a Group, so look up.
+    // ── Fabric as cut ──
+    // The meshes carry the garment's flat-pattern UVs, the same for every dress. The game
+    // samples the fabric where each piece was cut instead: cutPos/cutRotation in fabric
+    // metres, the fabric's texture scale per metre, v centred on the bolt's width. Checked
+    // against the game's own photo of a Sunset Gradient Silk dress cut upside down (2026-12-05).
+    function cutUvs(geo, cut) {
+      const uv = geo.attributes.uv, pos = geo.attributes.position, idx = geo.index;
+      if (!uv || !pos || !cut) return null;
+      const n = idx ? idx.count : pos.count, at = i => idx ? idx.getX(i) : i;
+      let l3 = 0, l2 = 0;
+      for (let t = 0; t + 2 < n; t += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) {
+        const i = at(t + a), j = at(t + b);
+        l3 += Math.hypot(pos.getX(i) - pos.getX(j), pos.getY(i) - pos.getY(j), pos.getZ(i) - pos.getZ(j));
+        l2 += Math.hypot(uv.getX(i) - uv.getX(j), uv.getY(i) - uv.getY(j));
+      }
+      if (!(l2 > 0)) return null;
+      const k = l3 / l2;   // metres per pattern-UV unit, from the sewn piece's edges
+      let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+      for (let i = 0; i < uv.count; i++) { const u = uv.getX(i), v = uv.getY(i); u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+      const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2;
+      const [, , qz, qw] = cut.cutRotation, th = 2 * Math.atan2(qz, qw), c = Math.cos(th), sn = Math.sin(th);
+      const out = new Float32Array(uv.count * 2);
+      for (let i = 0; i < uv.count; i++) {
+        const lx = (uv.getX(i) - cu) * k, ly = -(uv.getY(i) - cv) * k;   // glTF v runs down, the pattern's up
+        out[i * 2] = cut.cutPos[0] + c * lx - sn * ly;
+        out[i * 2 + 1] = -(cut.cutPos[1] + sn * lx + c * ly);
+      }
+      return new THREE.BufferAttribute(out, 2);
+    }
+    const cutMaps = new WeakMap();
+    function cutMap(t) {
+      if (!cutMaps.has(t)) {
+        const m = t.clone();
+        m.channel = 1; m.offset.set(0, 0.5); m.rotation = 0;
+        m.wrapS = THREE.RepeatWrapping; m.wrapT = THREE.ClampToEdgeWrapping;   // a cut never runs off the bolt
+        m.needsUpdate = true;
+        cutMaps.set(t, m);
+      }
+      return cutMaps.get(t);
+    }
+
     function extrasOf(o) { for (let p = o; p; p = p.parent) if (p.userData && p.userData.kind) return p.userData; return {}; }
     const fabricName = f => { const m = /^[^\s,]+,(.+)$/.exec(String(f || '')); return m ? m[1] : (f ? String(f) : ''); };
 
@@ -823,6 +865,19 @@
         if (this.breezeOn) b.bzTime.value += dt;
       }
       setBreeze(on, k = this.breezeK) { this.breezeOn = !!on; this.breezeK = k; }
+      // panels: the dress's cut placements, indexed like the exporter's panelIndex.
+      setCuts(panels) {
+        let n = 0;
+        for (const o of this.panels || []) {
+          const i = parseInt(extrasOf(o).panelIndex, 10);
+          const a = Number.isInteger(i) && panels[i] ? cutUvs(o.geometry, panels[i]) : null;
+          if (!a) continue;
+          o.geometry.setAttribute('uv1', a); o.userData.cut = true; n++;
+        }
+        for (const o of this.panels || []) if (o.userData.cut) this.applyLook(o);
+        return n;
+      }
+      setAsCut(on) { this.asCut = !!on; for (const o of this.panels || []) if (o.userData.cut) this.applyLook(o); }
 
       async load(buf) {
         const gltf = await parseGlb(buf);
@@ -835,7 +890,7 @@
           const ex = extrasOf(o);
           o.castShadow = true; o.receiveShadow = true;
           for (const m of [].concat(o.material)) for (const k of ['map', 'normalMap', 'roughnessMap', 'aoMap', 'alphaMap']) if (m[k]) { m[k].anisotropy = aniso; m[k].needsUpdate = true; }
-          if (ex.kind === 'mannequin') { this.mannequin.push(o); o.visible = false; return; }
+          if (ex.kind === 'mannequin' || (!ex.kind && /mannequin|stand|tripod|pole/i.test(o.name))) { this.mannequin.push(o); o.visible = false; return; }
           o.userData.base = o.material;          // the fabric as exported (or swapped in)
           o.userData.orig = o.material;          // for Reset
           o.userData.fabric = fabricName(ex.fabric);
@@ -886,15 +941,18 @@
               out.sheen = g.aniso ? 0.45 : 0.3;
             }
           } else out = m.clone();
+          if (this.asCut && o.userData.cut && out.map) out.map = cutMap(out.map);
           out.side = THREE.DoubleSide;
           if (tint) out.color.multiply(new THREE.Color(tint));
-          if (o.userData.sway) {
-            out.onBeforeCompile = sh => {
-              Object.assign(sh.uniforms, this.breeze);
-              sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + BREEZE_NOISE).replace('#include <begin_vertex>', BREEZE_VERTEX);
-            };
-            out.customProgramCacheKey = () => 'breeze1';
-          }
+          // Inside of sleeves and hems: the game darkens back faces (_BackFaceBrightness).
+          const sway = o.userData.sway;
+          out.onBeforeCompile = sh => {
+            sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nif (!gl_FrontFacing) diffuseColor.rgb *= 0.55;');
+            if (!sway) return;
+            Object.assign(sh.uniforms, this.breeze);
+            sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + BREEZE_NOISE).replace('#include <begin_vertex>', BREEZE_VERTEX);
+          };
+          out.customProgramCacheKey = () => sway ? 'breeze1-bf' : 'bf';
           return out;
         };
         const prev = o.material;
@@ -916,7 +974,9 @@
         this.model.traverse(o => { if (o.isMesh && o.visible) vis.expandByObject(o); });
         const box = vis.isEmpty() ? new THREE.Box3().setFromObject(this.model) : vis;
         const size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
-        const h = size.y || 1, base = this.standStyle === 'podium' ? h * 0.06 : this.standStyle === 'runway' ? h * 0.02 : this.standStyle === 'form' ? h * 0.22 : 0;
+        // The game mannequin brings its own stand: it stands on the floor and ours is not drawn.
+        this.ownStand = (this.mannequin || []).some(o => o.visible);
+        const h = size.y || 1, base = this.standStyle === 'podium' ? h * 0.06 : this.standStyle === 'runway' ? h * 0.02 : this.standStyle === 'form' && !this.ownStand ? h * 0.22 : 0;
         this.model.position.set(-c.x, base - box.min.y, -c.z);
         this.size = size; this.base = base;
         this.breeze.bzHem.value = base; this.breeze.bzWaist.value = base + h * 0.62; this.breeze.bzScale.value = Math.max(size.x, size.z, h);
@@ -975,7 +1035,7 @@
             const strip = add(new THREE.BoxGeometry(r * 0.03, base * 1.05, h * 6), new THREE.MeshBasicMaterial({ color: '#ec4899' }), base / 2, false);
             strip.position.set(sx * r * 1.5, base / 2, -h * 2);
           }
-        } else if (this.standStyle === 'form') {
+        } else if (this.standStyle === 'form' && !this.ownStand) {
           // Our own stylised dress form: tripod base, brass pole, and a neck cap. Generic geometry, not game art.
           add(new THREE.CylinderGeometry(r * 0.55, r * 0.6, h * 0.015, 48), wood, h * 0.0075);
           for (let i = 0; i < 3; i++) {
@@ -1203,6 +1263,13 @@
         if (viewer.mannequin.length) $('v-manq').checked = true;   // the real form beats our generic one
         viewer.setMannequin($('v-manq').checked);
         if (viewer.mannequin.length && $('v-manq').checked) viewer.fit();
+        $('row-cut').classList.add('hidden');
+        if (viewer.panels.some(o => extrasOf(o).panelIndex != null)) {
+          api('/' + d.id + '/cuts').then(r => r.json()).then(j => {
+            if (current !== d || !viewer.setCuts(j.panels || [])) return;
+            $('row-cut').classList.remove('hidden');
+          }).catch(() => {});
+        }
         renderLibrary();
         if (!d.has_thumb && d.can_delete) uploadThumb(d.id, buf);
       } catch (e) { msg.textContent = 'Could not load this model: ' + e.message; }
@@ -1228,12 +1295,19 @@
       setSpin(spinPref());
       viewer.setLight(+$('v-light').value);
       viewer.setBreeze($('v-breeze').checked, +$('v-breeze-k').value);
+      viewer.asCut = $('v-cut').checked;
     }
     $('v-speed').oninput = () => viewer && (viewer.controls.autoRotateSpeed = +$('v-speed').value);
     $('v-light').oninput = () => viewer && viewer.setLight(+$('v-light').value);
     $('v-stand').onchange = () => viewer && viewer.model && viewer.setStand($('v-stand').value);
     $('v-sheen').onchange = () => viewer && viewer.setSheen($('v-sheen').checked);
     $('v-breeze').onchange = $('v-breeze-k').oninput = () => viewer && viewer.setBreeze($('v-breeze').checked, +$('v-breeze-k').value);
+    const cutPref = () => { try { return localStorage.getItem('showroom.cut') !== '0'; } catch { return true; } };
+    $('v-cut').checked = cutPref();
+    $('v-cut').onchange = () => {
+      try { localStorage.setItem('showroom.cut', $('v-cut').checked ? '1' : '0'); } catch {}
+      if (viewer) viewer.setAsCut($('v-cut').checked);
+    };
     $('v-manq').onchange = () => { if (viewer) { viewer.setMannequin($('v-manq').checked); viewer.fit(); } };
     $('v-reset').onclick = () => viewer && viewer.resetView();
     $('v-detail').onclick = () => viewer && viewer.detailZoom();
