@@ -182,27 +182,9 @@ def _build_steam_library_cache() -> dict:
     import glob as _glob
 
     result: dict = {}
-    seen_roots: set = set()
-    steam_roots = []
-
-    def _add_root(p: str) -> None:
-        norm = os.path.normpath(p)
-        if norm not in seen_roots and os.path.isdir(norm):
-            seen_roots.add(norm)
-            steam_roots.append(norm)
-
-    for default in [r"C:\Program Files (x86)\Steam", r"C:\Program Files\Steam"]:
-        _add_root(default)
-        vdf = os.path.join(default, "steamapps", "libraryfolders.vdf")
-        if os.path.isfile(vdf):
-            try:
-                with open(vdf, "r", encoding="utf-8", errors="ignore") as f:
-                    for line in f:
-                        m = re.search(r'"path"\s+"([^"]+)"', line)
-                        if m:
-                            _add_root(m.group(1).replace("\\\\", "\\"))
-            except Exception:
-                pass
+    # Same lookup as the addon installer: registry SteamPath too, since Steam is
+    # often not under Program Files (Nora's is on D:).
+    steam_roots = game_addons.steam_roots()
 
     for root in steam_roots:
         apps_dir = os.path.join(root, "steamapps")
@@ -291,7 +273,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.18.44"
+VERSION = "1.18.45"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
