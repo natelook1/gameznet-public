@@ -877,6 +877,14 @@
               sheenColor: m.map ? new THREE.Color(0.12, 0.12, 0.12) : (m.color ? m.color.clone().multiplyScalar(1.5) : new THREE.Color(0.2, 0.2, 0.2)),
             });
             if (m.normalScale) out.normalScale.copy(m.normalScale);
+            // Exporter 0.6+ carries the game's cloth shader settings per material.
+            const g = m.userData || {};
+            if (Array.isArray(g.specColor)) {
+              if (typeof g.smoothness === 'number') out.roughness = Math.min(0.95, Math.max(0.45, 1 - g.smoothness * 0.7));
+              const k = 0.5 * (typeof g.specStrength === 'number' ? g.specStrength : 0.6) * (typeof g.specTint === 'number' ? 0.6 + 0.4 * g.specTint : 1);
+              out.sheenColor = new THREE.Color(g.specColor[0], g.specColor[1], g.specColor[2]).multiplyScalar(k);
+              out.sheen = g.aniso ? 0.45 : 0.3;
+            }
           } else out = m.clone();
           out.side = THREE.DoubleSide;
           if (tint) out.color.multiply(new THREE.Color(tint));
@@ -895,7 +903,7 @@
         if (this.selected.includes(o)) this.highlight(o, true);
       }
       setSheen(on) { this.sheen = on; for (const o of this.panels || []) this.applyLook(o); }
-      setMannequin(on) { for (const o of this.mannequin || []) o.visible = on; }
+      setMannequin(on) { for (const o of this.mannequin || []) o.visible = on; if (this.model) this.fit(); }
       setLight(v) { this.light = v; this.key.intensity = 2.2 * v; this.rim.intensity = 0.9 * v; this.scene.environmentIntensity = 0.85 * v; }
       highlight(o, on) { for (const m of [].concat(o.material)) if (m.emissive) m.emissive.set(on ? 0x5a1a3c : 0x000000); }
       select(list) { for (const o of this.selected) this.highlight(o, false); this.selected = list; for (const o of list) this.highlight(o, true); }
@@ -936,10 +944,16 @@
         this.controls.update();
       }
       detailZoom() {
+        // Zoom onto the dress surface in front of the camera (or the picked panel), never its
+        // centre: that put the camera inside the dress, on the stand's pole.
         const dir = this.camera.position.clone().sub(this.controls.target).normalize();
         const p = this.selected[0];
-        if (p) this.controls.target.copy(new THREE.Box3().setFromObject(p).getCenter(new THREE.Vector3()));
-        this.camera.position.copy(this.controls.target).addScaledVector(dir, this.radius * 0.12);
+        const aim = p ? new THREE.Box3().setFromObject(p).getCenter(new THREE.Vector3()) : this.controls.target.clone();
+        const ray = new THREE.Raycaster(this.camera.position.clone(), aim.clone().sub(this.camera.position).normalize());
+        const hit = ray.intersectObjects(p ? [p] : (this.panels || []), true)[0];
+        const surf = hit ? hit.point : aim;
+        this.controls.target.copy(surf);
+        this.camera.position.copy(surf).addScaledVector(dir, this.radius * 0.35);
         this.controls.autoRotate = false;
         this.controls.update();
       }
@@ -994,10 +1008,12 @@
           // Fit inside the bodice: the overall width includes the sleeves, and a too-wide
           // form showed through the back of slimmer dresses (Nora's, 2026-12-05).
           const fitR = this.bodiceRadius(top - h * 0.32, top - h * 0.04);
-          const k = fitR ? fitR * 0.86 / 0.48 : Math.min(w, d) * 0.9;
+          const k = fitR ? fitR * 0.78 / 0.48 : Math.min(w, d) * 0.9;
           const prof = [[0, 0], [0.42, 0.02], [0.48, 0.25], [0.40, 0.45], [0.46, 0.68], [0.40, 0.86], [0.16, 0.95], [0.12, 1.02], [0, 1.03]]
             .map(([px, py]) => new THREE.Vector2(px * k, py * h * 0.3));
-          const torso = add(new THREE.LatheGeometry(prof, 48), new THREE.MeshStandardMaterial({ color: '#d8cfc4', roughness: 0.8 }), top - h * 0.32);
+          // Dark, so a gap between panels reads as shadow rather than a white patch.
+          const torso = add(new THREE.LatheGeometry(prof, 48), new THREE.MeshStandardMaterial({ color: '#2c2a30', roughness: 0.9 }), top - h * 0.32);
+          torso.visible = !(this.mannequin || []).some(o => o.visible);
           if (!fitR) torso.scale.z = Math.max(0.5, Math.min(1.2, d / Math.max(w, 1e-6)));
           add(new THREE.SphereGeometry(h * 0.025, 24, 16), brass, top - h * 0.01);
         }
@@ -1213,6 +1229,7 @@
         await viewer.load(buf);
         msg.textContent = '';
         $('row-manq').classList.toggle('hidden', !viewer.mannequin.length);
+        if (viewer.mannequin.length) $('v-manq').checked = true;   // the real form beats our generic one
         viewer.setMannequin($('v-manq').checked);
         if (viewer.mannequin.length && $('v-manq').checked) viewer.fit();
         renderLibrary();
