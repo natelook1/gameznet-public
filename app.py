@@ -290,7 +290,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.18.30"
+VERSION = "1.18.31"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -2134,7 +2134,8 @@ def api_reinstall():
             import certifi
             ctx = ssl.create_default_context(cafile=certifi.where())
         except Exception:
-            ctx = ssl._create_unverified_context()
+            # certifi missing: use the system CA store, never an unverified context.
+            ctx = ssl.create_default_context()
 
     try:
         tmp = os.path.join(tempfile.gettempdir(), "GamezNET-Setup.exe")
@@ -3065,7 +3066,8 @@ def api_update():
             import certifi
             ctx = ssl.create_default_context(cafile=certifi.where())
         except Exception:
-            ctx = ssl._create_unverified_context()
+            # certifi missing: use the system CA store, never an unverified context.
+            ctx = ssl.create_default_context()
 
     # ── Path A: running as compiled exe ───────────────────────────────────────
     if getattr(sys, "frozen", False):

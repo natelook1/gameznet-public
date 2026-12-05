@@ -3998,6 +3998,8 @@ function WowAccount({ me, characters, onRefresh, privacy, onPrivacyChange, game 
     const popupUrl = `${PUBLIC_ORIGIN}/auth/battlenet?token=${encodeURIComponent(token || '')}`;
     const popup = window.open(popupUrl, 'bnetauth', 'width=600,height=700');
     const handler = (e) => {
+      // Only the Battle.net callback page on our own backend may close the popup.
+      if (e.origin !== new URL(PUBLIC_ORIGIN).origin) return;
       if (e.data === 'bnet_auth_success') {
         window.removeEventListener('message', handler);
         if (popup) popup.close();
