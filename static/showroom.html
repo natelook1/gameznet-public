@@ -866,7 +866,9 @@
             out = new THREE.MeshPhysicalMaterial({
               map: m.map || null, normalMap: m.normalMap || null, aoMap: m.aoMap || null, alphaMap: m.alphaMap || null,
               color: m.color ? m.color.clone() : new THREE.Color(1, 1, 1), transparent: !!m.transparent, opacity: m.opacity ?? 1,
-              alphaTest: m.alphaTest || 0, roughness: 0.9, metalness: 0, sheen: 0.6, sheenRoughness: 0.8, sheenColor: new THREE.Color(1, 1, 1),
+              alphaTest: m.alphaTest || 0, roughness: 0.9, metalness: 0, sheen: 0.25, sheenRoughness: 0.8,
+              // A white sheen washed real game fabrics out to pale (Nora's velvet, 2026-12-05).
+              sheenColor: m.map ? new THREE.Color(0.12, 0.12, 0.12) : (m.color ? m.color.clone().multiplyScalar(1.5) : new THREE.Color(0.2, 0.2, 0.2)),
             });
             if (m.normalScale) out.normalScale.copy(m.normalScale);
           } else out = m.clone();
