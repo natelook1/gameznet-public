@@ -944,6 +944,26 @@
         this.controls.update();
       }
       setStand(style) { this.standStyle = style; this.fit(); }
+      // Narrowest distance from the pole to the dress surface between y0 and y1 (stand space):
+      // the outermost vertex per 16 directions, then the smallest of those.
+      bodiceRadius(y0, y1) {
+        if (!this.model) return 0;
+        const out = new Array(16).fill(0), v = new THREE.Vector3(), inv = new THREE.Matrix4().copy(this.stand.matrixWorld).invert();
+        this.model.updateMatrixWorld(true);
+        this.model.traverse(o => {
+          if (!o.isMesh || !o.visible || (this.mannequin || []).includes(o)) return;
+          const pos = o.geometry.attributes.position; if (!pos) return;
+          const step = Math.max(1, Math.floor(pos.count / 4000));
+          for (let i = 0; i < pos.count; i += step) {
+            v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv);
+            if (v.y < y0 || v.y > y1) continue;
+            const r = Math.hypot(v.x, v.z), b = Math.floor(((Math.atan2(v.z, v.x) + Math.PI) / (2 * Math.PI)) * 16) % 16;
+            if (r > out[b]) out[b] = r;
+          }
+        });
+        const hit = out.filter(r => r > 0);
+        return hit.length >= 12 ? Math.min(...hit) : 0;
+      }
       buildStand() {
         const g = this.stand; g.clear();
         const { x: w, y: h, z: d } = this.size, base = this.base;
@@ -971,10 +991,14 @@
           }
           const top = base + h;
           add(new THREE.CylinderGeometry(h * 0.01, h * 0.01, base + h * 0.75, 16), brass, (base + h * 0.75) / 2);
+          // Fit inside the bodice: the overall width includes the sleeves, and a too-wide
+          // form showed through the back of slimmer dresses (Nora's, 2026-12-05).
+          const fitR = this.bodiceRadius(top - h * 0.32, top - h * 0.04);
+          const k = fitR ? fitR * 0.86 / 0.48 : Math.min(w, d) * 0.9;
           const prof = [[0, 0], [0.42, 0.02], [0.48, 0.25], [0.40, 0.45], [0.46, 0.68], [0.40, 0.86], [0.16, 0.95], [0.12, 1.02], [0, 1.03]]
-            .map(([px, py]) => new THREE.Vector2(px * Math.min(w, d) * 0.9, py * h * 0.3));
+            .map(([px, py]) => new THREE.Vector2(px * k, py * h * 0.3));
           const torso = add(new THREE.LatheGeometry(prof, 48), new THREE.MeshStandardMaterial({ color: '#d8cfc4', roughness: 0.8 }), top - h * 0.32);
-          torso.scale.z = Math.max(0.5, Math.min(1.2, d / Math.max(w, 1e-6)));
+          if (!fitR) torso.scale.z = Math.max(0.5, Math.min(1.2, d / Math.max(w, 1e-6)));
           add(new THREE.SphereGeometry(h * 0.025, 24, 16), brass, top - h * 0.01);
         }
       }
