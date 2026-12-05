@@ -37,7 +37,7 @@ import mimetypes
 mimetypes.add_type("text/javascript", ".mjs")
 from logging.handlers import RotatingFileHandler
 from io import BytesIO
-from flask import Flask, request, jsonify, render_template, send_from_directory
+from flask import Flask, request, jsonify, render_template, send_from_directory, Response
 
 import game_addons
 import wow_addon
@@ -291,7 +291,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.18.42"
+VERSION = "1.18.43"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -1512,39 +1512,115 @@ def api_game_addon_install(addon_id):
         return jsonify({"error": "Forbidden"}), 403
     want_config = bool((request.get_json(silent=True) or {}).get("config"))
     try:
-        addon, game, game_dir, loader = _ga_lookup(addon_id)
-        if not addon:
-            return jsonify({"error": "Not available"}), 404
-        if not game_dir:
-            return jsonify({"error": f"{game.get('name') or 'The game'} was not found in your Steam libraries"}), 409
-        if game_addons.game_running(game.get("exe", "")):
-            return jsonify({"error": f"Close {game.get('name') or 'the game'} first"}), 409
-        steps = []
-        if addon.get("requires"):
-            if not loader:
-                return jsonify({"error": "Loader missing from the catalog"}), 502
-            if not game_addons.loader_installed(game_dir):
-                game_addons.install_loader(game_dir, loader, _ga_fetch_github)
-                steps.append(f"Installed {loader['name']} {loader['version']}")
-        code, data = _ga_backend(addon["download"], timeout=120)
-        if code != 200:
-            return jsonify({"error": f"Download failed ({code})"}), 502
-        config_text = None
-        if want_config and addon.get("configTemplate"):
-            tpl = addon["configTemplate"]
-            token = _player_token()
-            if not token:
-                return jsonify({"error": "No GamezNET token on this install"}), 409
-            config_text = game_addons.render_config(tpl, tpl.get("url", ""), token)
-        game_addons.install_addon(game_dir, addon, data, config_text)
-        steps.append(f"Installed {addon['name']} {addon['version']}")
-        if config_text:
-            steps.append("Wrote its config with your GamezNET token")
-        log.info("[ADDONS] %s", "; ".join(steps))
-        return jsonify({"ok": True, "steps": steps})
+        body, code = _ga_install(addon_id, want_config)
+        return jsonify(body), code
     except Exception as e:
         log.error("[ADDONS] install %s failed: %s", addon_id, e, exc_info=True)
         return jsonify({"error": str(e)}), 500
+
+
+def _ga_install(addon_id, want_config):
+    addon, game, game_dir, loader = _ga_lookup(addon_id)
+    if not addon:
+        return {"error": "Not available"}, 404
+    if not game_dir:
+        return {"error": f"{game.get('name') or 'The game'} was not found in your Steam libraries"}, 409
+    if game_addons.game_running(game.get("exe", "")):
+        return {"error": f"Close {game.get('name') or 'the game'} first"}, 409
+    steps = []
+    if addon.get("requires"):
+        if not loader:
+            return {"error": "Loader missing from the catalog"}, 502
+        if not game_addons.loader_installed(game_dir):
+            game_addons.install_loader(game_dir, loader, _ga_fetch_github)
+            steps.append(f"Installed {loader['name']} {loader['version']}")
+    code, data = _ga_backend(addon["download"], timeout=120)
+    if code != 200:
+        return {"error": f"Download failed ({code})"}, 502
+    config_text = None
+    if want_config and addon.get("configTemplate"):
+        tpl = addon["configTemplate"]
+        token = _player_token()
+        if not token:
+            return {"error": "No GamezNET token on this install"}, 409
+        config_text = game_addons.render_config(tpl, tpl.get("url", ""), token)
+    game_addons.install_addon(game_dir, addon, data, config_text)
+    steps.append(f"Installed {addon['name']} {addon['version']}")
+    if config_text:
+        steps.append("Wrote its config with your GamezNET token")
+    log.info("[ADDONS] %s", "; ".join(steps))
+    return {"ok": True, "steps": steps}, 200
+
+
+# Updates installed game addons (never installs new ones, never touches a file the
+# player changed, keeps their config) ~2 min after start and every 2 h, skipping a
+# game while it is running. On unless the player turns it off.
+_ga_auto_last = {"at": None, "updated": [], "failed": []}
+
+
+def _ga_auto_enabled():
+    try:
+        with open(CONFIG_FILE, "r") as f:
+            return json.load(f).get("game_addon_auto_update", True) is not False
+    except Exception:
+        return True
+
+
+def _ga_auto_run():
+    global _ga_auto_last
+    run = {"at": int(time.time()), "updated": [], "failed": []}
+    cat = _ga_catalog()
+    for a in cat["addons"]:
+        game = cat["games"].get(str(a["game"])) or {}
+        d = game_addons.find_game(a["game"], game.get("exe", ""))
+        if not d:
+            continue
+        st = game_addons.addon_state(a, d)
+        if not st["installed"] or st["modified"] or game_addons.status(a, st) != "update":
+            continue
+        if game_addons.game_running(game.get("exe", "")):
+            continue
+        try:
+            body, code = _ga_install(a["id"], False)
+            if code == 200:
+                run["updated"].append({"id": a["id"], "name": a["name"], "from": st["installed"], "to": a["version"]})
+            else:
+                run["failed"].append({"id": a["id"], "error": body.get("error")})
+        except Exception as e:
+            run["failed"].append({"id": a["id"], "error": str(e)})
+    if run["updated"] or run["failed"]:
+        log.info("[ADDONS] game addon auto-update: %s", run)
+    _ga_auto_last = run
+    return run
+
+
+def _ga_auto_updater():
+    time.sleep(120)
+    while True:
+        try:
+            if _ga_auto_enabled():
+                _ga_auto_run()
+        except Exception as e:
+            log.warning("[ADDONS] game addon auto-update failed: %s", e)
+        time.sleep(2 * 3600)
+
+
+@app.route("/api/game-addons/auto", methods=["GET", "POST"])
+def api_game_addons_auto():
+    if not _require_local_secret():
+        return jsonify({"error": "Forbidden"}), 403
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        try:
+            with open(CONFIG_FILE, "r") as f:
+                cfg = json.load(f)
+        except Exception:
+            cfg = {}
+        cfg["game_addon_auto_update"] = bool(data.get("enabled"))
+        _write_config(cfg)
+        if cfg["game_addon_auto_update"]:
+            threading.Thread(target=_ga_auto_run, daemon=True).start()
+    return jsonify({"enabled": _ga_auto_enabled(), "last": _ga_auto_last})
 
 
 @app.route("/api/game-addons/<addon_id>/remove", methods=["POST"])
@@ -3406,9 +3482,37 @@ def satisfactory_page():
 @app.route("/showroom")
 @app.route("/showroom/d/<dress_id>")
 def showroom_page(dress_id=None):
-    resp = send_from_directory("static", "showroom.html")
+    # The live page from our CF Pages site, so viewer fixes ship without a desktop build;
+    # the bundled copy when it can't be reached. It runs in desktop mode either way (the
+    # page picks its API by hostname). Cached for a minute.
+    html = _showroom_live()
+    if html:
+        resp = Response(html, mimetype="text/html")
+        resp.headers["Cache-Control"] = "no-store"
+    else:
+        resp = send_from_directory("static", "showroom.html")
     resp.headers["X-Robots-Tag"] = "noindex, nofollow"
     return resp
+
+
+_showroom_cache = {"t": 0.0, "html": None}
+
+def _showroom_live():
+    now = time.time()
+    if now - _showroom_cache["t"] < 60:
+        return _showroom_cache["html"]
+    html = None
+    try:
+        import urllib.request as _ur
+        req = _ur.Request("https://m.gameznet.looknet.ca/showroom", headers={"User-Agent": "GamezNET"})
+        with _ur.urlopen(req, timeout=4) as r:
+            body = r.read(4 * 1024 * 1024).decode("utf-8", "replace")
+        if "<title>Showroom" in body and "const API =" in body:
+            html = body
+    except Exception as e:
+        log.info("[SHOWROOM] live page unavailable, using bundled copy: %s", e)
+    _showroom_cache.update(t=now, html=html)
+    return html
 
 @app.route("/static/map-tiles/<path:tile_path>")
 def map_tiles_proxy(tile_path):
@@ -4232,6 +4336,7 @@ if __name__ == "__main__":
     wow_addon.start_watcher(_backend_url, _player_token, log, _wow_path_override)
     threading.Thread(target=_addon_version_reporter, daemon=True).start()
     threading.Thread(target=_addon_auto_updater, daemon=True).start()
+    threading.Thread(target=_ga_auto_updater, daemon=True).start()
 
     # Live combat log tail. Opt-in: WoW only writes the file after /combatlog,
     # and the watcher no-ops when disabled or when no log exists.
