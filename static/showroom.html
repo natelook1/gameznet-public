@@ -225,7 +225,7 @@
 
             <div id="d-display">
               <div class="section-title" style="margin-bottom:8px;">Display</div>
-              <div class="row"><label>Turntable</label><input type="range" id="v-speed" min="0.2" max="6" step="0.1" value="1.5"></div>
+              <div class="row"><label>Turntable</label><input type="checkbox" id="v-spin-on" checked><input type="range" id="v-speed" min="0.2" max="6" step="0.1" value="1.5"></div>
               <div class="row"><label>Stand</label>
                 <select id="v-stand"><option value="form">Dress form</option><option value="podium">Podium</option><option value="runway">Runway</option><option value="none">None</option></select>
               </div>
@@ -402,7 +402,7 @@
       $('ph-grid').innerHTML = items.map(x => x.d ? `
         <div class="card" data-card="${x.d.id}">
           <div class="thumb" data-cover="${x.d.id}">${x.d.spec ? placeholderSvg(x.d.spec) : DRESS_SVG}</div>
-          <div class="meta"><div class="title">${esc(x.d.title)}</div><div class="sub">${esc(x.d.uploader)} &middot; ${fmtDate(x.d.created_at)}</div>
+          <div class="meta"><div class="title">${esc(x.d.title)}</div><div class="sub">${x.d.made_for ? 'For ' + esc(x.d.made_for) + ' &middot; ' : ''}${esc(x.d.uploader)} &middot; ${fmtDate(x.d.created_at)}</div>
             <div class="badges">${x.d.photos.length ? '<span class="badge">PHOTO</span>' : ''}${x.d.spec ? '<span class="badge">DRESS</span>' : ''}${x.d.has_model ? '<span class="badge b3d">3D</span>' : ''}</div></div>
         </div>` : `
         <div class="card" data-i="${x.i}">
@@ -731,12 +731,18 @@
         vec4 bw = modelMatrix * vec4(transformed, 1.0);
         float w = clamp((bzWaist - bw.y) / max(bzWaist - bzHem, 1e-4), 0.0, 1.0);
         w = w * w * (3.0 - 2.0 * w);
-        vec3 p = bw.xyz / bzScale * 2.2;
-        float t = bzTime * 0.55;
-        vec3 n = vec3(bz_snoise(p + vec3(t, 0.0, 0.0)), 0.35 * bz_snoise(p + vec3(0.0, t, 13.7)), bz_snoise(p + vec3(31.4, 0.0, t)));
+        // Game panels are low-poly: fine noise moves them in lumps. Mostly one smooth sway of
+        // the whole skirt (growing towards the hem), a slow broad ripple on top.
+        float t = bzTime;
+        vec2 sway = vec2(sin(t * 0.8) + 0.5 * sin(t * 1.9 + 1.1), sin(t * 0.63 + 2.0) + 0.5 * sin(t * 1.4 + 0.4)) * 0.5
+                  + 0.5 * vec2(bz_snoise(vec3(t * 0.12, 0.0, 0.0)), bz_snoise(vec3(0.0, t * 0.12, 7.0)));
+        vec3 p = bw.xyz / bzScale * 0.8;
+        float rip = bz_snoise(p + vec3(t * 0.25, -t * 0.1, 0.0));
         float rl = length(bw.xz);
         vec3 out_ = rl > 1e-5 ? vec3(bw.x / rl, 0.0, bw.z / rl) : vec3(0.0);
-        vec3 disp = (n * bzStrength * 0.045 * w + out_ * bzFlare * 0.07 * w * w) * bzScale;
+        float wh = pow(w, 1.6);
+        vec3 disp = (vec3(sway.x, 0.0, sway.y) * 0.035 * wh + out_ * rip * 0.012 * w) * bzStrength * bzScale
+                  + out_ * bzFlare * 0.06 * w * w * bzScale;
         transformed += inverse(mat3(modelMatrix)) * disp;
       }
     `;
@@ -1083,7 +1089,7 @@
       return DRESSES.filter(d =>
         (filter !== 'fav' || d.favorite) &&
         (filter !== 'mine' || d.uploader.toLowerCase() === String(ME.name).toLowerCase()) &&
-        (!q || [d.title, d.uploader, d.notes, ...(d.fabrics || []), ...((d.spec && d.spec.fabrics) || [])].join(' ').toLowerCase().includes(q)));
+        (!q || [d.title, d.uploader, d.notes, d.made_for, ...(d.fabrics || []), ...((d.spec && d.spec.fabrics) || [])].join(' ').toLowerCase().includes(q)));
     }
     async function thumbSrc(d) {
       const key = d.id + ':' + (d._tv || 0);
@@ -1100,7 +1106,7 @@
           <button class="star ${d.favorite ? 'on' : ''}" data-star="${d.id}" title="Favorite">${d.favorite ? '&#9733;' : '&#9734;'}</button>
           <div class="meta">
             <div class="title">${esc(d.title)}</div>
-            <div class="sub">${esc(d.uploader)} &middot; ${fmtDate(d.created_at)}</div>
+            <div class="sub">${d.made_for ? 'For ' + esc(d.made_for) + ' &middot; ' : ''}${esc(d.uploader)} &middot; ${fmtDate(d.created_at)}</div>
             <div class="badges">${d.has_model ? '<span class="badge b3d">3D</span>' : ''}${d.spec ? '<span class="badge">SPEC</span>' : ''}</div>
           </div>
         </div>`).join('');
@@ -1207,6 +1213,7 @@
 
     function applyDisplayControls() {
       viewer.controls.autoRotateSpeed = +$('v-speed').value;
+      setSpin(spinPref());
       viewer.setLight(+$('v-light').value);
       viewer.setBreeze($('v-breeze').checked, +$('v-breeze-k').value);
     }
@@ -1218,7 +1225,14 @@
     $('v-manq').onchange = () => { if (viewer) { viewer.setMannequin($('v-manq').checked); viewer.fit(); } };
     $('v-reset').onclick = () => viewer && viewer.resetView();
     $('v-detail').onclick = () => viewer && viewer.detailZoom();
-    $('v-spin').onclick = () => { if (!viewer) return; viewer.controls.autoRotate = !viewer.controls.autoRotate; $('v-spin').textContent = 'Turntable: ' + (viewer.controls.autoRotate ? 'on' : 'off'); };
+    const setSpin = on => {
+      try { localStorage.setItem('showroom.spin', on ? '1' : '0'); } catch {}
+      $('v-spin').textContent = 'Turntable: ' + (on ? 'on' : 'off'); $('v-spin-on').checked = on;
+      if (viewer) viewer.controls.autoRotate = on;
+    };
+    const spinPref = () => { try { return localStorage.getItem('showroom.spin') !== '0'; } catch { return true; } };
+    $('v-spin').onclick = () => setSpin(!(viewer ? viewer.controls.autoRotate : spinPref()));
+    $('v-spin-on').onchange = () => setSpin($('v-spin-on').checked);
     $('d-fav').onclick = () => toggleFav(current);
     $('d-share').onclick = async () => {
       const base = API ? location.origin + '/showroom?d=' : location.origin + '/showroom/d/';
