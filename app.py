@@ -3236,6 +3236,13 @@ def zomboid_iso():
 def satisfactory_page():
     return send_from_directory("static", "satisfactory.html")
 
+@app.route("/showroom")
+@app.route("/showroom/d/<dress_id>")
+def showroom_page(dress_id=None):
+    resp = send_from_directory("static", "showroom.html")
+    resp.headers["X-Robots-Tag"] = "noindex, nofollow"
+    return resp
+
 @app.route("/static/map-tiles/<path:tile_path>")
 def map_tiles_proxy(tile_path):
     import urllib.request as _ur
@@ -3451,14 +3458,14 @@ def api_proxy(subpath):
         req = _ur.Request(url, data=body, headers=fwd_headers, method=request.method)
         # Slow backend routes: Satisfactory map layers (~8 s cold), the save
         # parser (map-data), backup downloads and the game API player query.
-        timeout = 120 if subpath == "satisfactory/map-data" or subpath.startswith("files/") else 60 if subpath.startswith("satisfactory/") else 10
+        timeout = 120 if subpath == "satisfactory/map-data" or subpath.startswith(("files/", "dresses")) else 60 if subpath.startswith("satisfactory/") else 10
         with _ur.urlopen(req, timeout=timeout) as resp:
             out_headers = {"Content-Type": resp.headers.get("Content-Type", "application/json")}
             if resp.headers.get("Content-Disposition"):   # backup downloads keep their file name
                 out_headers["Content-Disposition"] = resp.headers["Content-Disposition"]
             if resp.headers.get("Content-Encoding"):      # gzip body passed through as-is
                 out_headers["Content-Encoding"] = resp.headers["Content-Encoding"]
-            for h in ("ETag", "Cache-Control", "Vary"):
+            for h in ("ETag", "Cache-Control", "Vary", "X-Robots-Tag", "X-Content-Type-Options"):
                 if resp.headers.get(h):
                     out_headers[h] = resp.headers[h]
             return resp.read(), resp.status, out_headers

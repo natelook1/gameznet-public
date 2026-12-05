@@ -1,0 +1,1167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Showroom</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0f0f13; --surface: #1a1a21; --surface2: #22222c; --border: #2e2e3a;
+      --accent: #ec4899; --accent-dim: #3b1229; --gold: #eab308;
+      --green: #22c55e; --red: #ef4444; --text: #e2e2e8; --muted: #6b6b7a;
+    }
+    html, body { height: 100%; height: 100dvh; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden; }
+    body { display: flex; flex-direction: column; }
+    button, select, input, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    .hidden { display: none !important; }
+
+    .header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 10px 18px; display: flex; align-items: center; gap: 14px; flex-shrink: 0; flex-wrap: wrap; }
+    .logo { font-size: 17px; font-weight: 700; letter-spacing: -0.4px; }
+    .logo span { color: var(--accent); }
+    .nav { display: flex; gap: 4px; }
+    .nav-item { padding: 7px 12px; border-radius: 7px; font-size: 13px; color: var(--muted); background: none; border: none; }
+    .nav-item:hover { background: var(--surface2); color: var(--text); }
+    .nav-item.active { background: var(--accent-dim); color: var(--accent); }
+    .spacer { flex: 1; }
+    .btn { background: var(--surface2); border: 1px solid var(--border); border-radius: 7px; padding: 6px 12px; font-size: 12px; }
+    .btn:hover { border-color: var(--accent); }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    .btn.danger:hover { border-color: var(--red); color: #fca5a5; }
+    .btn:disabled { opacity: .5; cursor: default; }
+    .content { flex: 1; min-height: 0; overflow: auto; }
+    .view { display: none; min-height: 100%; }
+    .view.active { display: flex; flex-direction: column; }
+    .pad { padding: 18px; display: flex; flex-direction: column; gap: 16px; }
+    .section-title { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); font-weight: 600; }
+    .muted { color: var(--muted); }
+    .small { font-size: 12px; }
+
+    .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .seg { display: flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+    .seg button { background: none; border: none; padding: 6px 11px; font-size: 12px; color: var(--muted); }
+    .seg button.on { background: var(--accent-dim); color: var(--accent); }
+    input[type=search], input[type=text], textarea, select { background: var(--surface2); border: 1px solid var(--border); border-radius: 7px; padding: 6px 10px; font-size: 13px; }
+    input[type=search] { min-width: 200px; }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; cursor: pointer; position: relative; transition: border-color .15s, transform .15s; }
+    .card:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .card .thumb { aspect-ratio: 4 / 5; background: radial-gradient(circle at 50% 35%, #2a2a36, #15151b); display: flex; align-items: center; justify-content: center; }
+    .card .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .card .thumb svg { width: 40%; opacity: .25; }
+    .card .meta { padding: 9px 11px; }
+    .card .title { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .card .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .card .star { position: absolute; top: 6px; right: 6px; background: rgba(15,15,19,.75); border: none; border-radius: 50%; width: 28px; height: 28px; font-size: 15px; color: var(--muted); }
+    .card .star.on { color: var(--gold); }
+    .badges { display: flex; gap: 4px; margin-top: 5px; }
+    .badge { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: var(--surface2); color: var(--muted); }
+    .badge.b3d { background: var(--accent-dim); color: var(--accent); }
+    .empty { padding: 40px; text-align: center; color: var(--muted); font-size: 13px; }
+
+    /* Detail */
+    .detail { flex: 1; display: flex; min-height: 0; height: 100%; }
+    .stage { flex: 1; position: relative; min-width: 0; min-height: 320px; }
+    .stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    .stage .overlay { position: absolute; left: 12px; top: 12px; display: flex; gap: 6px; flex-wrap: wrap; }
+    .stage .overlay .btn { background: rgba(26,26,33,.85); }
+    .stage .msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; pointer-events: none; text-align: center; padding: 20px; }
+    .side { width: 330px; flex-shrink: 0; background: var(--surface); border-left: 1px solid var(--border); overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+    .side h2 { font-size: 17px; }
+    .row { display: flex; align-items: center; gap: 8px; font-size: 12px; flex-wrap: wrap; }
+    .row label { color: var(--muted); min-width: 78px; }
+    .row input[type=range] { flex: 1; accent-color: var(--accent); }
+    .row input[type=checkbox] { accent-color: var(--accent); }
+    .spec { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-size: 12px; display: flex; flex-direction: column; gap: 6px; }
+    .spec dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; }
+    .spec dt { color: var(--muted); }
+    .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+    .chip { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); }
+    button.chip:hover { border-color: var(--accent); }
+    button.chip.on { border-color: var(--accent); color: var(--accent); }
+    .sel-box { background: var(--accent-dim); border: 1px solid var(--accent); border-radius: 8px; padding: 8px 10px; font-size: 12px; }
+
+    /* Compare */
+    .compare { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--border); min-height: 0; height: 100%; }
+    .compare > div { background: var(--bg); display: flex; flex-direction: column; min-height: 0; }
+    .compare .bar { padding: 8px 10px; background: var(--surface); display: flex; gap: 8px; align-items: center; }
+    .compare .bar select { flex: 1; min-width: 0; }
+
+    /* Helpers */
+    .helper { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+    .helper .hd { padding: 12px 14px; display: flex; gap: 10px; align-items: flex-start; }
+    .helper .hd h3 { font-size: 14px; }
+    .helper .hd p { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.5; }
+    .helper code.run { display: block; margin-top: 6px; font-size: 11px; color: #f9a8d4; }
+    pre { background: #0b0b0f; border-top: 1px solid var(--border); padding: 12px 14px; font: 12px/1.45 Consolas, 'Cascadia Mono', monospace; overflow: auto; max-height: 340px; white-space: pre; }
+
+    /* Upload dialog */
+    dialog { margin: auto; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 12px; padding: 18px; width: min(440px, 92vw); }
+    dialog::backdrop { background: rgba(0,0,0,.6); }
+    dialog form { display: flex; flex-direction: column; gap: 10px; }
+    dialog h3 { font-size: 15px; }
+    .drop { border: 1px dashed var(--border); border-radius: 9px; padding: 18px; text-align: center; font-size: 12px; color: var(--muted); }
+    .drop.over { border-color: var(--accent); color: var(--accent); }
+    progress { width: 100%; accent-color: var(--accent); }
+    .err { color: #fca5a5; font-size: 12px; min-height: 1em; }
+
+    .toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--surface); border: 1px solid var(--accent); padding: 8px 14px; border-radius: 999px; font-size: 12px; z-index: 50; }
+    .notfound { margin: auto; color: var(--muted); font-size: 14px; }
+
+    /* Photos */
+    .ph-top { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+    .ph-upload { background: var(--accent); color: #fff; font-weight: 700; font-size: 16px; padding: 14px 26px; border-radius: 12px; cursor: pointer; }
+    .ph-upload input { display: none; }
+    .ph-hint { flex: 1; min-width: 220px; line-height: 1.5; }
+    .ph-queue { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+    .ph-queue .q { display: flex; gap: 8px; align-items: center; }
+    .ph-queue .q .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ph-queue .q.err { color: #fca5a5; }
+    .ph-queue .q.ok { color: var(--green); }
+    .ph-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+    .ph-grid .card .thumb { aspect-ratio: 1; }
+    #lb-edit:not(.hidden) { display: flex; }
+    body.dragging #photos-pad { outline: 2px dashed var(--accent); outline-offset: -6px; }
+    .lb { position: fixed; inset: 0; z-index: 40; background: rgba(8,8,11,.94); display: flex; flex-direction: column; }
+    .lb-img { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 12px; }
+    .lb-img img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; }
+    .lb-info { background: var(--surface); border-top: 1px solid var(--border); padding: 12px 16px; max-height: 40vh; overflow: auto; }
+    .lb-title { font-size: 15px; font-weight: 600; }
+    .lb-x { position: absolute; top: 8px; right: 12px; z-index: 2; background: none; border: none; color: #fff; font-size: 34px; line-height: 1; }
+    .lb-nav { position: absolute; top: 40%; z-index: 2; background: rgba(26,26,33,.7); border: none; color: #fff; font-size: 34px; width: 44px; height: 64px; border-radius: 8px; }
+    .lb-prev { left: 8px; } .lb-next { right: 8px; }
+    @media (max-width: 600px) { .header { padding: 8px 10px; gap: 8px; } .nav { overflow-x: auto; max-width: 100%; } .pad { padding: 12px; } .ph-upload { width: 100%; text-align: center; } }
+
+    @media (max-width: 820px) {
+      .detail { flex-direction: column; overflow-y: auto; height: auto; }
+      .stage { height: 62vh; flex: none; }
+      .side { width: auto; border-left: none; border-top: 1px solid var(--border); }
+      .compare { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; height: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div id="gate" class="notfound">Loading...</div>
+
+  <div id="app" class="hidden" style="display:flex;flex-direction:column;height:100%;">
+    <div class="header">
+      <div class="logo">Dress <span>Showroom</span></div>
+      <div class="nav">
+        <button class="nav-item active" data-view="photos">Photos</button>
+        <button class="nav-item" data-view="gallery">3D</button>
+        <button class="nav-item" data-view="detail" id="nav-detail" disabled>Viewer</button>
+        <button class="nav-item" data-view="compare">Compare</button>
+        <button class="nav-item" data-view="fabrics">Fabrics</button>
+        <button class="nav-item" data-view="helpers">Helpers</button>
+      </div>
+      <div class="spacer"></div>
+      <button class="btn primary hidden" id="btn-upload">Upload 3D / .dress</button>
+    </div>
+
+    <div class="content">
+      <!-- Photos -->
+      <div class="view active" id="view-photos"><div class="pad" id="photos-pad">
+        <div class="ph-top">
+          <label class="ph-upload"><input type="file" id="ph-input" accept="image/*" multiple>Upload photos</label>
+          <div class="small muted ph-hint">In Dressmaker, the photo screen can save your photo as a picture file. Upload those here. You can also drop pictures anywhere on this page.</div>
+        </div>
+        <div id="ph-queue" class="ph-queue"></div>
+        <div class="toolbar">
+          <div class="seg" id="ph-filter"><button data-f="all" class="on">Everyone</button><button data-f="mine">Mine</button></div>
+          <span class="muted small" id="ph-count"></span>
+        </div>
+        <div class="grid ph-grid" id="ph-grid"></div>
+        <div class="empty hidden" id="ph-empty">No photos yet. Tap Upload photos to add some.</div>
+      </div></div>
+
+      <!-- Gallery -->
+      <div class="view" id="view-gallery"><div class="pad">
+        <div class="toolbar">
+          <div class="seg" id="filter">
+            <button data-f="all" class="on">All</button><button data-f="fav">Favorites</button><button data-f="mine">Mine</button>
+          </div>
+          <input type="search" id="search" placeholder="Search title, uploader, fabric">
+          <span class="muted small" id="count"></span>
+        </div>
+        <div class="grid" id="grid"></div>
+        <div class="empty hidden" id="grid-empty">No dresses yet. Upload a .glb from the exporter or a .dress from the Sketchbook.</div>
+      </div></div>
+
+      <!-- Detail -->
+      <div class="view" id="view-detail">
+        <div class="detail">
+          <div class="stage" id="stage">
+            <div class="overlay">
+              <button class="btn" id="v-reset" title="Frame the dress">Reset view</button>
+              <button class="btn" id="v-detail" title="Zoom close to inspect stitching">Detail zoom</button>
+              <button class="btn" id="v-spin">Turntable: on</button>
+            </div>
+            <div class="msg" id="stage-msg"></div>
+          </div>
+          <div class="side" id="side">
+            <div>
+              <h2 id="d-title"></h2>
+              <div class="muted small" id="d-sub"></div>
+              <div class="small" id="d-notes" style="margin-top:6px;line-height:1.5;"></div>
+              <div class="row" style="margin-top:10px;">
+                <button class="btn" id="d-fav">&#9734; Favorite</button>
+                <button class="btn" id="d-share">Copy link</button>
+                <button class="btn" id="d-spec">Attach .dress</button>
+                <button class="btn danger" id="d-del">Delete</button>
+              </div>
+            </div>
+
+            <div id="d-spec-card"></div>
+
+            <div id="d-display">
+              <div class="section-title" style="margin-bottom:8px;">Display</div>
+              <div class="row"><label>Turntable</label><input type="range" id="v-speed" min="0.2" max="6" step="0.1" value="1.5"></div>
+              <div class="row"><label>Stand</label>
+                <select id="v-stand"><option value="form">Dress form</option><option value="podium">Podium</option><option value="runway">Runway</option><option value="none">None</option></select>
+              </div>
+              <div class="row"><label>Light</label><input type="range" id="v-light" min="0.3" max="2" step="0.05" value="1"></div>
+              <div class="row"><label>Cloth sheen</label><input type="checkbox" id="v-sheen" checked></div>
+              <div class="row" id="row-manq"><label>Game mannequin</label><input type="checkbox" id="v-manq"></div>
+            </div>
+
+            <div id="d-fabric">
+              <div class="section-title" style="margin-bottom:8px;">Fabric</div>
+              <div class="sel-box" id="sel-box">Click a panel on the dress to pick it.</div>
+              <div class="row" style="margin-top:8px;"><label>Apply to</label>
+                <div class="seg" id="apply-scope"><button data-s="one" class="on">This panel</button><button data-s="same">Same fabric</button><button data-s="all">All panels</button></div>
+              </div>
+              <div class="row" style="margin-top:6px;"><label>Tint</label><input type="color" id="tint" value="#ffffff"><button class="btn" id="tint-clear">Clear</button></div>
+              <div class="small muted" style="margin:8px 0 4px;">Fabric library</div>
+              <div class="chips" id="fab-lib"></div>
+              <div class="row" style="margin-top:8px;"><button class="btn" id="fab-reset">Reset all fabrics</button></div>
+              <!-- TODO: part swaps (sleeve/collar variants) between parts present in uploaded GLBs. -->
+            </div>
+
+            <div>
+              <div class="section-title" style="margin-bottom:8px;">Export</div>
+              <div class="row">
+                <button class="btn" id="x-png">PNG (studio)</button>
+                <button class="btn" id="x-png-t">PNG (transparent)</button>
+                <button class="btn" id="x-webm">Turntable WebM</button>
+                <button class="btn" id="x-glb">Download .glb</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Compare -->
+      <div class="view" id="view-compare">
+        <div class="compare">
+          <div><div class="bar"><select id="cmp-a"></select></div><div class="stage" id="cmp-stage-a"><div class="msg">Pick a dress</div></div></div>
+          <div><div class="bar"><select id="cmp-b"></select><label class="small muted"><input type="checkbox" id="cmp-sync" checked> Sync camera</label></div><div class="stage" id="cmp-stage-b"><div class="msg">Pick a dress</div></div></div>
+        </div>
+      </div>
+
+      <!-- Fabrics -->
+      <div class="view" id="view-fabrics"><div class="pad">
+        <div class="muted small">Fabrics found in uploaded 3D dresses. Open a dress and pick a panel to swap one in.</div>
+        <div id="fabric-list" class="chips"></div>
+      </div></div>
+
+      <!-- Helpers -->
+      <div class="view" id="view-helpers"><div class="pad" id="helpers">
+        <div class="muted small" style="line-height:1.6;">Copy a script and run it with the command shown under it. None need admin rights.</div>
+        <div id="plugin-box" class="hidden helper"><div class="hd"><div style="flex:1;"><h3>Exporter plugin</h3><p>Install it with the plugin script below, pointing it at the downloaded file.</p></div><button class="btn" id="dl-plugin">Download</button></div></div>
+        <div id="helper-list" style="display:flex;flex-direction:column;gap:14px;"></div>
+      </div></div>
+    </div>
+  </div>
+
+  <div class="lb hidden" id="lb">
+    <button class="lb-x" id="lb-close" aria-label="Close">&times;</button>
+    <button class="lb-nav lb-prev" id="lb-prev" aria-label="Previous">&#8249;</button>
+    <button class="lb-nav lb-next" id="lb-next" aria-label="Next">&#8250;</button>
+    <div class="lb-img"><img id="lb-img" alt=""></div>
+    <div class="lb-info">
+      <div id="lb-view"><div class="lb-title" id="lb-title"></div><div class="small muted" id="lb-sub"></div><div class="small" id="lb-notes" style="margin-top:4px;white-space:pre-wrap;"></div></div>
+      <div id="lb-edit" class="hidden" style="flex-direction:column;gap:6px;">
+        <input type="text" id="lb-e-title" maxlength="80" placeholder="Title">
+        <textarea id="lb-e-notes" maxlength="500" rows="2" placeholder="Note"></textarea>
+      </div>
+      <div class="row" style="margin-top:8px;" id="lb-actions">
+        <button class="btn" id="lb-edit-btn">Edit</button>
+        <button class="btn primary hidden" id="lb-save">Save</button>
+        <button class="btn hidden" id="lb-cancel">Cancel</button>
+        <button class="btn danger" id="lb-del">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <dialog id="dlg-upload">
+    <form method="dialog" id="up-form">
+      <h3 id="up-heading">Upload a dress</h3>
+      <div class="drop" id="up-drop">Drop a <b>.glb</b> (3D export) or <b>.dress</b> (Sketchbook file) here<br>or <input type="file" id="up-file" accept=".glb,.dress"></div>
+      <input type="text" id="up-title" maxlength="80" placeholder="Title" required>
+      <textarea id="up-notes" maxlength="500" rows="2" placeholder="Notes (optional)"></textarea>
+      <progress id="up-prog" class="hidden" max="1" value="0"></progress>
+      <div class="err" id="up-err"></div>
+      <div class="row" style="justify-content:flex-end;">
+        <button class="btn" value="cancel" formnovalidate>Cancel</button>
+        <button class="btn primary" id="up-go" value="default">Upload</button>
+      </div>
+    </form>
+  </dialog>
+  <input type="file" id="spec-file" accept=".dress" class="hidden">
+
+  <script type="module">
+    // ── API: token from localStorage on mobile, added by the app's proxy on desktop ──
+    const GZN_TOKEN = (() => { try { return localStorage.getItem('gzn_token') || ''; } catch { return ''; } })();
+    const API = /(^|\.)gameznet\.looknet\.ca$|\.pages\.dev$/.test(location.hostname) ? 'https://api-gamez.looknet.ca' : '';
+    const VENDOR = API ? '/vendor/three/' : '/static/vendor/three/';
+    const hdrs = (extra = {}) => GZN_TOKEN ? { ...extra, 'X-Token': GZN_TOKEN } : extra;
+    async function api(path, opts = {}) {
+      const r = await fetch(API + '/api/dresses' + path, { ...opts, headers: hdrs(opts.headers) });
+      if (!r.ok) { let e = r.statusText; try { e = (await r.json()).error || e; } catch {} throw Object.assign(new Error(e), { status: r.status }); }
+      return r;
+    }
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const fmtSize = b => b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+    const fmtDate = s => new Date(s).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+    function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
+    function saveBlob(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+    const slug = s => String(s).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'dress';
+    const DRESS_SVG = '<svg viewBox="0 0 40 60" fill="#fff"><path d="M14 2h12l-2 8 8 14-4 2 8 32H2l8-32-4-2 8-14z"/></svg>';
+
+    // ── Gate: anyone not on the showroom list sees only "Not found" ──
+    let ME = null;
+    try { ME = await (await api('/access')).json(); }
+    catch { $('gate').textContent = 'Not found'; throw new Error('no access'); }
+    $('gate').remove();
+    $('app').classList.remove('hidden');
+
+    // ── Views. Photos need no three.js; the 3D views wait until it has loaded. ──
+    let current = null, viewer = null;
+    const cmp = { a: null, b: null };
+    let threeReady = false, resolveThree;
+    const threeP = new Promise(r => { resolveThree = r; });
+    async function setView(name, push = true) {
+      document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === name));
+      document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
+      if (push) {
+        const q = name === 'detail' && current ? '?d=' + current.id : name === 'photos' ? '' : '?view=' + name;
+        history.replaceState(null, '', location.pathname.replace(/\/showroom\/d\/[^/]+$/, '/showroom') + q);
+        try { parent !== window && parent.gznGameRoute && parent.gznGameRoute('showroom', name === 'detail' && current ? 'd:' + current.id : name === 'photos' ? '' : name); } catch {}
+      }
+      if (name === 'photos') return;
+      if (!threeReady) await threeP;
+      if (viewer) viewer._paused = name !== 'detail';
+      if (cmp.a) cmp.a._paused = cmp.b._paused = name !== 'compare';
+      if (name === 'compare') initCompare();
+      if (name === 'helpers') loadHelpers();
+      if (name === 'fabrics') renderFabrics();
+    }
+    document.querySelectorAll('.nav-item').forEach(b => b.onclick = () => setView(b.dataset.view));
+
+    // ── Photos ──
+    const PHOTO_MAX = 15 * 1024 * 1024;
+    let PHOTOS = [], phFilter = 'all', lbIndex = -1;
+    const phThumbs = new Map();
+    const isMine = p => String(p.uploader).toLowerCase() === String(ME.name).toLowerCase();
+    const phVisible = () => PHOTOS.filter(p => phFilter !== 'mine' || isMine(p));
+    function phSrc(p, what) {
+      const key = p.id + ':' + what;
+      if (!phThumbs.has(key)) phThumbs.set(key, api('/photos/' + p.id + '/' + what).then(r => r.blob()).then(b => URL.createObjectURL(b)).catch(() => null));
+      return phThumbs.get(key);
+    }
+    async function loadPhotos() {
+      try { PHOTOS = await (await api('/photos')).json(); } catch (e) { toast(e.message); }
+      renderPhotos();
+    }
+    function renderPhotos() {
+      const list = phVisible();
+      $('ph-count').textContent = `${list.length} photo${list.length === 1 ? '' : 's'}`;
+      $('ph-empty').classList.toggle('hidden', list.length > 0);
+      $('ph-grid').innerHTML = list.map((p, i) => `
+        <div class="card" data-i="${i}">
+          <div class="thumb" data-ph="${p.id}">${DRESS_SVG}</div>
+          <div class="meta"><div class="title">${esc(p.title || 'Untitled')}</div><div class="sub">${esc(p.uploader)} &middot; ${fmtDate(p.created_at)}</div></div>
+        </div>`).join('');
+      for (const el of $('ph-grid').querySelectorAll('[data-ph]')) {
+        const p = PHOTOS.find(x => x.id === el.dataset.ph);
+        phSrc(p, 'thumb').then(u => { if (u) el.innerHTML = `<img src="${u}" alt="" loading="lazy">`; });
+      }
+    }
+    $('ph-grid').onclick = e => { const c = e.target.closest('.card'); if (c) openLightbox(+c.dataset.i); };
+    $('ph-filter').onclick = e => { const b = e.target.closest('button'); if (!b) return; phFilter = b.dataset.f; $('ph-filter').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); renderPhotos(); };
+
+    // Decode in the browser and re-encode through a canvas: this drops EXIF/GPS and
+    // turns whatever the phone gave us into a plain JPEG (PNG kept when it has alpha).
+    async function decodeImage(file) {
+      if (window.createImageBitmap) {
+        try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch {}
+      }
+      const url = URL.createObjectURL(file);
+      try {
+        const img = new Image(); img.src = url; await img.decode(); return img;
+      } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+    }
+    function drawTo(img, maxEdge) {
+      const w0 = img.width || img.naturalWidth, h0 = img.height || img.naturalHeight;
+      const k = Math.min(1, maxEdge / Math.max(w0, h0));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(w0 * k)); c.height = Math.max(1, Math.round(h0 * k));
+      const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height);
+      return c;
+    }
+    const canvasBlob = (c, type, q) => new Promise((ok, bad) => c.toBlob(b => b ? ok(b) : bad(new Error('Could not encode image')), type, q));
+    function hasAlpha(c) {
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      for (let i = 3; i < d.length; i += 16) if (d[i] < 250) return true;
+      return false;
+    }
+    async function uploadPhoto(file, row) {
+      const set = (t, cls) => { row.querySelector('.s').textContent = t; row.className = 'q' + (cls ? ' ' + cls : ''); };
+      if (file.size > PHOTO_MAX) return set(`too big (${fmtSize(file.size)}, max 15 MB)`, 'err');
+      let img;
+      try { img = await decodeImage(file); }
+      catch {
+        const heic = /\.(heic|heif)$/i.test(file.name) || /hei[cf]/i.test(file.type);
+        return set(heic ? 'HEIC photos cannot be read here. On iPhone pick it from Photos (it converts to JPEG) or set Camera > Formats > Most Compatible.' : 'not a picture this browser can read', 'err');
+      }
+      set('preparing...');
+      const big = drawTo(img, 3200);
+      const png = /png/i.test(file.type) && hasAlpha(big);
+      const full = await canvasBlob(big, png ? 'image/png' : 'image/jpeg', 0.9);
+      const thumb = await canvasBlob(drawTo(img, 480), 'image/jpeg', 0.82);
+      if (img.close) img.close();
+      set('uploading...');
+      const r = await api('/photos?' + new URLSearchParams({ title: file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').slice(0, 80) }),
+        { method: 'POST', headers: { 'Content-Type': full.type }, body: full });
+      const p = await r.json();
+      await api('/photos/' + p.id + '/thumb', { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: thumb }).catch(() => {});
+      p.has_thumb = true;
+      PHOTOS.unshift(p);
+      set('done', 'ok');
+    }
+    async function uploadPhotos(files) {
+      files = [...files].filter(f => f && (f.type.startsWith('image/') || /\.(png|jpe?g|webp|heic|heif)$/i.test(f.name)));
+      if (!files.length) return;
+      const q = $('ph-queue'); q.innerHTML = '';
+      const rows = files.map(f => {
+        const d = document.createElement('div'); d.className = 'q';
+        d.innerHTML = `<span class="n">${esc(f.name)}</span><span class="s">waiting</span>`; q.appendChild(d); return d;
+      });
+      for (let i = 0; i < files.length; i++) {
+        try { await uploadPhoto(files[i], rows[i]); }
+        catch (e) { rows[i].className = 'q err'; rows[i].querySelector('.s').textContent = e.message; }
+        renderPhotos();
+      }
+      setTimeout(() => { for (const r of rows) if (r.classList.contains('ok')) r.remove(); }, 4000);
+    }
+    $('ph-input').onchange = e => { uploadPhotos(e.target.files); e.target.value = ''; };
+    let dragDepth = 0;
+    addEventListener('dragenter', e => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { dragDepth++; document.body.classList.add('dragging'); } });
+    addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('dragging'); } });
+    addEventListener('dragover', e => e.preventDefault());
+    addEventListener('drop', e => {
+      e.preventDefault(); dragDepth = 0; document.body.classList.remove('dragging');
+      if ($('dlg-upload').open) return;
+      const files = e.dataTransfer?.files;
+      if (files && files.length && [...files].some(f => f.type.startsWith('image/') || /\.hei[cf]$/i.test(f.name))) { setView('photos'); uploadPhotos(files); }
+    });
+
+    // Lightbox
+    function openLightbox(i) {
+      const list = phVisible(); if (!list[i]) return;
+      lbIndex = i; const p = list[i];
+      $('lb').classList.remove('hidden');
+      $('lb-img').removeAttribute('src');
+      phSrc(p, 'thumb').then(u => { if (lbIndex === i && u && !$('lb-img').src) $('lb-img').src = u; });
+      phSrc(p, 'full').then(u => { if (lbIndex === i && u) $('lb-img').src = u; });
+      $('lb-title').textContent = p.title || 'Untitled';
+      $('lb-sub').textContent = `${p.uploader} · ${fmtDate(p.created_at)}`;
+      $('lb-notes').textContent = p.notes || '';
+      lbEditing(false);
+      $('lb-actions').classList.toggle('hidden', !p.can_edit);
+      $('lb-prev').classList.toggle('hidden', i === 0);
+      $('lb-next').classList.toggle('hidden', i >= list.length - 1);
+    }
+    function lbEditing(on) {
+      $('lb-view').classList.toggle('hidden', on); $('lb-edit').classList.toggle('hidden', !on);
+      for (const id of ['lb-save', 'lb-cancel']) $(id).classList.toggle('hidden', !on);
+      for (const id of ['lb-edit-btn', 'lb-del']) $(id).classList.toggle('hidden', on);
+    }
+    const closeLb = () => { $('lb').classList.add('hidden'); lbIndex = -1; };
+    $('lb-close').onclick = closeLb;
+    $('lb-prev').onclick = () => openLightbox(lbIndex - 1);
+    $('lb-next').onclick = () => openLightbox(lbIndex + 1);
+    $('lb').addEventListener('click', e => { if (e.target.classList.contains('lb-img')) closeLb(); });
+    addEventListener('keydown', e => {
+      if (lbIndex < 0 || !$('lb-edit').classList.contains('hidden')) return;
+      if (e.key === 'Escape') closeLb();
+      else if (e.key === 'ArrowLeft' && lbIndex > 0) openLightbox(lbIndex - 1);
+      else if (e.key === 'ArrowRight') openLightbox(lbIndex + 1);
+    });
+    let touchX = null;
+    $('lb').addEventListener('touchstart', e => { touchX = e.touches[0].clientX; }, { passive: true });
+    $('lb').addEventListener('touchend', e => {
+      if (touchX == null) return; const dx = e.changedTouches[0].clientX - touchX; touchX = null;
+      if (Math.abs(dx) > 60) openLightbox(lbIndex + (dx < 0 ? 1 : -1));
+    });
+    $('lb-edit-btn').onclick = () => { const p = phVisible()[lbIndex]; $('lb-e-title').value = p.title || ''; $('lb-e-notes').value = p.notes || ''; lbEditing(true); };
+    $('lb-cancel').onclick = () => lbEditing(false);
+    $('lb-save').onclick = async () => {
+      const p = phVisible()[lbIndex];
+      try {
+        const r = await api('/photos/' + p.id + '/edit?' + new URLSearchParams({ title: $('lb-e-title').value, notes: $('lb-e-notes').value }), { method: 'POST' });
+        Object.assign(p, await r.json()); renderPhotos(); openLightbox(lbIndex);
+      } catch (e) { toast(e.message); }
+    };
+    $('lb-del').onclick = async () => {
+      const p = phVisible()[lbIndex];
+      if (!confirm('Delete this photo? This cannot be undone.')) return;
+      try { await api('/photos/' + p.id + '/delete', { method: 'POST' }); PHOTOS = PHOTOS.filter(x => x !== p); closeLb(); renderPhotos(); }
+      catch (e) { toast(e.message); }
+    };
+    loadPhotos();
+
+    const THREE = await import(VENDOR + 'three.module.js');
+    const { GLTFLoader } = await import(VENDOR + 'addons/loaders/GLTFLoader.js');
+    const { OrbitControls } = await import(VENDOR + 'addons/controls/OrbitControls.js');
+    const { RoomEnvironment } = await import(VENDOR + 'addons/environments/RoomEnvironment.js');
+
+    // ── Model cache (ArrayBuffers per dress id) ──
+    const bufCache = new Map();
+    function loadBuf(id) {
+      if (!bufCache.has(id)) bufCache.set(id, api('/' + id + '/file').then(r => r.arrayBuffer()).catch(e => { bufCache.delete(id); throw e; }));
+      return bufCache.get(id);
+    }
+    const loader = new GLTFLoader();
+    const parseGlb = buf => new Promise((ok, bad) => loader.parse(buf.slice(0), '', ok, bad));
+
+    // Exporter extras live on nodes; a multi-primitive node becomes a Group, so look up.
+    function extrasOf(o) { for (let p = o; p; p = p.parent) if (p.userData && p.userData.kind) return p.userData; return {}; }
+    const fabricName = f => { const m = /^[^\s,]+,(.+)$/.exec(String(f || '')); return m ? m[1] : (f ? String(f) : ''); };
+
+    // ── Viewer ──
+    const STUDIO_BG = new THREE.Color('#1b1b22');
+    class Viewer {
+      constructor(container, { thumb = false } = {}) {
+        this.container = container;
+        const r = this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+        r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        r.outputColorSpace = THREE.SRGBColorSpace;
+        r.toneMapping = THREE.ACESFilmicToneMapping;
+        r.toneMappingExposure = 1;
+        r.shadowMap.enabled = true;
+        r.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.prepend(r.domElement);
+
+        const scene = this.scene = new THREE.Scene();
+        scene.background = STUDIO_BG.clone();
+        scene.fog = new THREE.Fog(STUDIO_BG, 10, 40);
+        const pmrem = new THREE.PMREMGenerator(r);
+        scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+        pmrem.dispose();
+        scene.environmentIntensity = 0.85;
+
+        this.key = new THREE.DirectionalLight(0xffffff, 2.2);
+        this.key.castShadow = true;
+        this.key.shadow.mapSize.set(2048, 2048);
+        this.key.shadow.radius = 6;
+        this.key.shadow.bias = -0.0004;
+        this.key.shadow.normalBias = 0.02;
+        scene.add(this.key, this.key.target);
+        this.rim = new THREE.DirectionalLight(0xffd6ea, 0.9);
+        scene.add(this.rim);
+        scene.add(new THREE.HemisphereLight(0xffffff, 0x222230, 0.35));
+
+        this.ground = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.MeshStandardMaterial({ color: '#1f1f27', roughness: 0.95 }));
+        this.ground.rotation.x = -Math.PI / 2;
+        this.ground.receiveShadow = true;
+        scene.add(this.ground);
+        this.stand = new THREE.Group();
+        scene.add(this.stand);
+        this.pivot = new THREE.Group();   // turntable recordings spin this
+        scene.add(this.pivot);
+
+        this.camera = new THREE.PerspectiveCamera(32, 1, 0.01, 200);
+        this.controls = new OrbitControls(this.camera, r.domElement);
+        this.controls.enableDamping = true;
+        this.controls.autoRotate = !thumb;
+        this.controls.autoRotateSpeed = 1.5;
+        this.controls.enabled = !thumb;
+        this.radius = 1; this.standStyle = 'form'; this.sheen = true; this.light = 1;
+        this.selected = [];
+        this.onChange = null;
+        this.controls.addEventListener('change', () => { if (this.onChange && !this._syncing) this.onChange(this); });
+
+        this.resize();
+        if (!thumb) {
+          this._ro = new ResizeObserver(() => this.resize());
+          this._ro.observe(container);
+          const loop = () => { this._raf = requestAnimationFrame(loop); if (this._paused) return; this.controls.update(); this.render(); };
+          loop();
+        }
+      }
+      resize(w, h) {
+        w = w || this.container.clientWidth || 300; h = h || this.container.clientHeight || 300;
+        this.renderer.setSize(w, h, false);
+        this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+      }
+      render() { this.renderer.render(this.scene, this.camera); }
+
+      async load(buf) {
+        const gltf = await parseGlb(buf);
+        this.clear();
+        const model = this.model = gltf.scene;
+        const aniso = this.renderer.capabilities.getMaxAnisotropy();
+        this.panels = []; this.mannequin = [];
+        model.traverse(o => {
+          if (!o.isMesh) return;
+          const ex = extrasOf(o);
+          o.castShadow = true; o.receiveShadow = true;
+          for (const m of [].concat(o.material)) for (const k of ['map', 'normalMap', 'roughnessMap', 'aoMap', 'alphaMap']) if (m[k]) { m[k].anisotropy = aniso; m[k].needsUpdate = true; }
+          if (ex.kind === 'mannequin') { this.mannequin.push(o); o.visible = false; return; }
+          o.userData.base = o.material;          // the fabric as exported (or swapped in)
+          o.userData.orig = o.material;          // for Reset
+          o.userData.fabric = fabricName(ex.fabric);
+          o.userData.panel = ex.panel ?? ex.component ?? ex.accessory ?? o.name;
+          o.userData.kind = ex.kind || 'panel';
+          this.panels.push(o);
+          this.applyLook(o);
+        });
+        this.pivot.add(model);
+        this.fit();
+        return this;
+      }
+      clear() {
+        if (!this.model) return;
+        this.pivot.remove(this.model);
+        this.model.traverse(o => { if (o.isMesh) { o.geometry.dispose(); } });
+        this.model = null; this.selected = [];
+      }
+      // Cloth look: a physical material with sheen, double-sided, from the base fabric.
+      applyLook(o) {
+        const src = o.userData.base;
+        const tint = o.userData.tint;
+        const mk = m => {
+          let out;
+          if (this.sheen) {
+            out = new THREE.MeshPhysicalMaterial({
+              map: m.map || null, normalMap: m.normalMap || null, aoMap: m.aoMap || null, alphaMap: m.alphaMap || null,
+              color: m.color ? m.color.clone() : new THREE.Color(1, 1, 1), transparent: !!m.transparent, opacity: m.opacity ?? 1,
+              alphaTest: m.alphaTest || 0, roughness: 0.9, metalness: 0, sheen: 0.6, sheenRoughness: 0.8, sheenColor: new THREE.Color(1, 1, 1),
+            });
+            if (m.normalScale) out.normalScale.copy(m.normalScale);
+          } else out = m.clone();
+          out.side = THREE.DoubleSide;
+          if (tint) out.color.multiply(new THREE.Color(tint));
+          return out;
+        };
+        const prev = o.material;
+        o.material = Array.isArray(src) ? src.map(mk) : mk(src);
+        for (const m of [].concat(prev)) if (m !== src && ![].concat(src).includes(m)) m.dispose();
+        if (this.selected.includes(o)) this.highlight(o, true);
+      }
+      setSheen(on) { this.sheen = on; for (const o of this.panels || []) this.applyLook(o); }
+      setMannequin(on) { for (const o of this.mannequin || []) o.visible = on; }
+      setLight(v) { this.light = v; this.key.intensity = 2.2 * v; this.rim.intensity = 0.9 * v; this.scene.environmentIntensity = 0.85 * v; }
+      highlight(o, on) { for (const m of [].concat(o.material)) if (m.emissive) m.emissive.set(on ? 0x5a1a3c : 0x000000); }
+      select(list) { for (const o of this.selected) this.highlight(o, false); this.selected = list; for (const o of list) this.highlight(o, true); }
+
+      // Put the dress on the stand: centred on X/Z, hem resting at the stand height.
+      fit() {
+        if (!this.model) return;
+        this.model.position.set(0, 0, 0); this.model.updateMatrixWorld(true);
+        const vis = new THREE.Box3();
+        this.model.traverse(o => { if (o.isMesh && o.visible) vis.expandByObject(o); });
+        const box = vis.isEmpty() ? new THREE.Box3().setFromObject(this.model) : vis;
+        const size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+        const h = size.y || 1, base = this.standStyle === 'podium' ? h * 0.06 : this.standStyle === 'runway' ? h * 0.02 : this.standStyle === 'form' ? h * 0.22 : 0;
+        this.model.position.set(-c.x, base - box.min.y, -c.z);
+        this.size = size; this.base = base;
+        this.buildStand();
+        const radius = this.radius = Math.max(size.x, size.y, size.z) * 0.5 + base * 0.4;
+        this.center = new THREE.Vector3(0, base + h * 0.5, 0);
+        const s = Math.max(size.x, size.z, h) * 3;
+        this.ground.scale.setScalar(s * 3);
+        this.scene.fog.near = s * 1.2; this.scene.fog.far = s * 4;
+        this.key.position.set(s * 0.6, s * 1.1, s * 0.7);
+        this.key.target.position.copy(this.center);
+        const sc = this.key.shadow.camera; sc.left = sc.bottom = -s * 0.6; sc.right = sc.top = s * 0.6; sc.near = 0.01; sc.far = s * 4; sc.updateProjectionMatrix();
+        this.rim.position.set(-s * 0.8, s * 0.6, -s * 0.9);
+        this.camera.near = radius / 200; this.camera.far = s * 20; this.camera.updateProjectionMatrix();
+        this.controls.minDistance = radius * 0.04;
+        this.controls.maxDistance = radius * 8;
+        this.resetView();
+      }
+      resetView() {
+        const fov = THREE.MathUtils.degToRad(this.camera.fov);
+        const fitH = this.radius / Math.sin(fov / 2), fitW = fitH / Math.min(1, this.camera.aspect);
+        const d = Math.max(fitH, fitW) * 1.3;
+        this.controls.target.copy(this.center);
+        this.camera.position.copy(this.center).add(new THREE.Vector3(0, this.radius * 0.18, d));
+        this.controls.update();
+      }
+      detailZoom() {
+        const dir = this.camera.position.clone().sub(this.controls.target).normalize();
+        const p = this.selected[0];
+        if (p) this.controls.target.copy(new THREE.Box3().setFromObject(p).getCenter(new THREE.Vector3()));
+        this.camera.position.copy(this.controls.target).addScaledVector(dir, this.radius * 0.12);
+        this.controls.autoRotate = false;
+        this.controls.update();
+      }
+      setStand(style) { this.standStyle = style; this.fit(); }
+      buildStand() {
+        const g = this.stand; g.clear();
+        const { x: w, y: h, z: d } = this.size, base = this.base;
+        const wood = new THREE.MeshStandardMaterial({ color: '#2b2b35', roughness: 0.45, metalness: 0.1 });
+        const brass = new THREE.MeshStandardMaterial({ color: '#c9a24a', roughness: 0.3, metalness: 1 });
+        const add = (geo, mat, y, sh = true) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; m.castShadow = sh; m.receiveShadow = true; g.add(m); return m; };
+        const r = Math.max(w, d) * 0.5;
+        if (this.standStyle === 'podium') {
+          add(new THREE.CylinderGeometry(r * 1.25, r * 1.32, base, 72), wood, base / 2);
+          add(new THREE.TorusGeometry(r * 1.27, base * 0.06, 8, 96), brass, base * 0.98).rotation.x = Math.PI / 2;
+        } else if (this.standStyle === 'runway') {
+          const rw = new THREE.MeshStandardMaterial({ color: '#16161c', roughness: 0.25, metalness: 0.2 });
+          add(new THREE.BoxGeometry(r * 3, Math.max(base, 0.001), h * 6), rw, base / 2).position.z = -h * 2;
+          for (const sx of [-1, 1]) {
+            const strip = add(new THREE.BoxGeometry(r * 0.03, base * 1.05, h * 6), new THREE.MeshBasicMaterial({ color: '#ec4899' }), base / 2, false);
+            strip.position.set(sx * r * 1.5, base / 2, -h * 2);
+          }
+        } else if (this.standStyle === 'form') {
+          // Our own stylised dress form: tripod base, brass pole, a torso shell inside
+          // the bodice and a neck cap above it. Generic geometry, not game art.
+          add(new THREE.CylinderGeometry(r * 0.55, r * 0.6, h * 0.015, 48), wood, h * 0.0075);
+          for (let i = 0; i < 3; i++) {
+            const leg = add(new THREE.CylinderGeometry(h * 0.008, h * 0.008, r * 0.9, 12), brass, h * 0.02);
+            leg.rotation.z = Math.PI / 2; leg.rotation.y = i * Math.PI * 2 / 3; leg.position.y = h * 0.02;
+          }
+          const top = base + h;
+          add(new THREE.CylinderGeometry(h * 0.01, h * 0.01, base + h * 0.75, 16), brass, (base + h * 0.75) / 2);
+          const prof = [[0, 0], [0.42, 0.02], [0.48, 0.25], [0.40, 0.45], [0.46, 0.68], [0.40, 0.86], [0.16, 0.95], [0.12, 1.02], [0, 1.03]]
+            .map(([px, py]) => new THREE.Vector2(px * Math.min(w, d) * 0.9, py * h * 0.3));
+          const torso = add(new THREE.LatheGeometry(prof, 48), new THREE.MeshStandardMaterial({ color: '#d8cfc4', roughness: 0.8 }), top - h * 0.32);
+          torso.scale.z = Math.max(0.5, Math.min(1.2, d / Math.max(w, 1e-6)));
+          add(new THREE.SphereGeometry(h * 0.025, 24, 16), brass, top - h * 0.01);
+        }
+      }
+
+      pick(ev) {
+        const rect = this.renderer.domElement.getBoundingClientRect();
+        const p = new THREE.Vector2(((ev.clientX - rect.left) / rect.width) * 2 - 1, -((ev.clientY - rect.top) / rect.height) * 2 + 1);
+        const rc = new THREE.Raycaster(); rc.setFromCamera(p, this.camera);
+        const hit = rc.intersectObjects(this.panels || [], false)[0];
+        return hit ? hit.object : null;
+      }
+
+      // PNG at 2x the current size; transparent hides background, floor and stand.
+      async snapshot({ scale = 2, transparent = false, width, height } = {}) {
+        const c = this.renderer.domElement;
+        const w0 = this.container.clientWidth || c.width, h0 = this.container.clientHeight || c.height;
+        const pr = this.renderer.getPixelRatio();
+        const bg = this.scene.background, fog = this.scene.fog;
+        this._paused = true;
+        try {
+          this.renderer.setPixelRatio(1);
+          this.resize(width || w0 * scale, height || h0 * scale);
+          if (transparent) { this.scene.background = null; this.scene.fog = null; this.ground.visible = false; this.stand.visible = false; this.renderer.setClearColor(0x000000, 0); }
+          this.render();
+          return await new Promise(ok => c.toBlob(ok, 'image/png'));
+        } finally {
+          this.scene.background = bg; this.scene.fog = fog; this.ground.visible = true; this.stand.visible = true;
+          this.renderer.setPixelRatio(pr); this.resize(); this._paused = false;
+        }
+      }
+      // ~4 s, 480 px square, one full turn of the dress, as WebM (Discord plays it inline).
+      async recordTurntable(seconds = 4, size = 480) {
+        const c = this.renderer.domElement;
+        const pr = this.renderer.getPixelRatio();
+        const types = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+        const type = types.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
+        if (!type) throw new Error('This browser cannot record WebM');
+        this._paused = true;
+        this.renderer.setPixelRatio(1); this.resize(size, size); this.resetView();
+        const stream = c.captureStream(30);
+        const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 4e6 });
+        const chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+        const done = new Promise(ok => rec.onstop = ok);
+        rec.start();
+        const t0 = performance.now();
+        await new Promise(ok => {
+          const step = () => {
+            const t = (performance.now() - t0) / (seconds * 1000);
+            this.pivot.rotation.y = Math.min(t, 1) * Math.PI * 2;
+            this.render();
+            if (t < 1) requestAnimationFrame(step); else ok();
+          };
+          step();
+        });
+        rec.stop(); await done;
+        stream.getTracks().forEach(t => t.stop());
+        this.pivot.rotation.y = 0;
+        this.renderer.setPixelRatio(pr); this.resize(); this.resetView(); this._paused = false;
+        return new Blob(chunks, { type: 'video/webm' });
+      }
+      // Match another viewer's view direction, scaled to this dress.
+      syncFrom(o) {
+        if (!this.center || !o.center) return;
+        this._syncing = true;
+        const off = o.camera.position.clone().sub(o.controls.target).multiplyScalar(this.radius / o.radius);
+        this.controls.target.copy(this.center).add(o.controls.target.clone().sub(o.center).multiplyScalar(this.radius / o.radius));
+        this.camera.position.copy(this.controls.target).add(off);
+        this.controls.update();
+        this._syncing = false;
+      }
+      dispose() {
+        cancelAnimationFrame(this._raf); this._ro && this._ro.disconnect();
+        this.clear(); this.controls.dispose(); this.renderer.dispose(); this.renderer.domElement.remove();
+      }
+    }
+
+    // ── Thumbnails: rendered here after upload (and for own dresses still missing one) ──
+    async function makeThumb(buf) {
+      const box = document.createElement('div');
+      box.style.cssText = 'position:fixed;left:-10000px;top:0;width:320px;height:400px;';
+      document.body.appendChild(box);
+      const v = new Viewer(box, { thumb: true });
+      try {
+        await v.load(buf); v.resize(320, 400); v.resetView();
+        const t = v.controls.target, p = v.camera.position;
+        p.sub(t).applyAxisAngle(new THREE.Vector3(0, 1, 0), -0.45).add(t); v.controls.update();
+        v.render();
+        return await new Promise(ok => v.renderer.domElement.toBlob(ok, 'image/png'));
+      } finally { v.dispose(); box.remove(); }
+    }
+    async function uploadThumb(id, buf) {
+      try {
+        const png = await makeThumb(buf);
+        await api('/' + id + '/thumb', { method: 'POST', headers: { 'Content-Type': 'image/png' }, body: png });
+        const d = DRESSES.find(x => x.id === id); if (d) { d.has_thumb = true; d._tv = Date.now(); }
+        renderGallery();
+      } catch (e) { console.warn('thumbnail failed', e); }
+    }
+
+    // ── 3D state ──
+    let DRESSES = [];
+    let filter = 'all', query = '';
+    const thumbUrls = new Map();
+
+    async function loadList() {
+      DRESSES = await (await api('')).json();
+      renderGallery();
+      fillCompareSelects();
+    }
+    function visible() {
+      const q = query.toLowerCase();
+      return DRESSES.filter(d =>
+        (filter !== 'fav' || d.favorite) &&
+        (filter !== 'mine' || d.uploader.toLowerCase() === String(ME.name).toLowerCase()) &&
+        (!q || [d.title, d.uploader, d.notes, ...(d.fabrics || []), ...((d.spec && d.spec.fabrics) || [])].join(' ').toLowerCase().includes(q)));
+    }
+    async function thumbSrc(d) {
+      const key = d.id + ':' + (d._tv || 0);
+      if (!thumbUrls.has(key)) thumbUrls.set(key, api('/' + d.id + '/thumb').then(r => r.blob()).then(b => URL.createObjectURL(b)).catch(() => null));
+      return thumbUrls.get(key);
+    }
+    function renderGallery() {
+      const list = visible();
+      $('count').textContent = `${list.length} of ${DRESSES.length}`;
+      $('grid-empty').classList.toggle('hidden', DRESSES.length > 0);
+      $('grid').innerHTML = list.map(d => `
+        <div class="card" data-id="${d.id}">
+          <div class="thumb" data-thumb="${d.has_thumb ? d.id : ''}">${DRESS_SVG}</div>
+          <button class="star ${d.favorite ? 'on' : ''}" data-star="${d.id}" title="Favorite">${d.favorite ? '&#9733;' : '&#9734;'}</button>
+          <div class="meta">
+            <div class="title">${esc(d.title)}</div>
+            <div class="sub">${esc(d.uploader)} &middot; ${fmtDate(d.created_at)}</div>
+            <div class="badges">${d.has_model ? '<span class="badge b3d">3D</span>' : ''}${d.spec ? '<span class="badge">SPEC</span>' : ''}</div>
+          </div>
+        </div>`).join('');
+      for (const el of $('grid').querySelectorAll('[data-thumb]')) {
+        const d = DRESSES.find(x => x.id === el.dataset.thumb);
+        if (d) thumbSrc(d).then(u => { if (u) el.innerHTML = `<img src="${u}" alt="">`; });
+      }
+    }
+    $('grid').onclick = e => {
+      const star = e.target.closest('[data-star]');
+      if (star) { e.stopPropagation(); toggleFav(DRESSES.find(d => d.id === star.dataset.star)); return; }
+      const card = e.target.closest('.card');
+      if (card) openDress(card.dataset.id);
+    };
+    $('filter').onclick = e => { const b = e.target.closest('button'); if (!b) return; filter = b.dataset.f; $('filter').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); renderGallery(); };
+    $('search').oninput = e => { query = e.target.value; renderGallery(); };
+
+    async function toggleFav(d) {
+      if (!d) return;
+      const on = !d.favorite;
+      try { await api('/' + d.id + '/favorite?on=' + (on ? 1 : 0), { method: 'POST' }); d.favorite = on; renderGallery(); if (current === d) renderSide(); }
+      catch (e) { toast(e.message); }
+    }
+
+    // ── Detail ──
+    function specCard(spec) {
+      if (!spec) return '';
+      const parts = spec.parts.length ? `<dl>${spec.parts.map(p => `<dt>${esc(p.slot)}</dt><dd>${esc(p.name)}</dd>`).join('')}</dl>` : '';
+      const chips = arr => `<div class="chips">${arr.map(f => `<span class="chip">${esc(f)}</span>`).join('')}</div>`;
+      return `<div class="spec"><div class="section-title">Sketchbook spec</div>${spec.summary ? `<div>${esc(spec.summary)}</div>` : ''}${parts}
+        ${spec.fabrics.length ? `<div class="muted">Fabrics</div>${chips(spec.fabrics)}` : ''}
+        ${spec.accessories.length ? `<div class="muted">Accessories</div>${chips(spec.accessories)}` : ''}</div>`;
+    }
+    function renderSide() {
+      const d = current;
+      $('d-title').textContent = d.title;
+      $('d-sub').textContent = `${d.uploader} · ${fmtDate(d.created_at)}${d.model_size ? ' · ' + fmtSize(d.model_size) : ''}`;
+      $('d-notes').textContent = d.notes || '';
+      $('d-fav').innerHTML = d.favorite ? '&#9733; Favorited' : '&#9734; Favorite';
+      $('d-del').classList.toggle('hidden', !d.can_delete);
+      $('d-spec').classList.toggle('hidden', !d.can_delete);
+      $('d-spec').textContent = d.spec ? 'Replace .dress' : 'Attach .dress';
+      $('d-spec-card').innerHTML = specCard(d.spec);
+      for (const id of ['d-display', 'd-fabric', 'x-png', 'x-png-t', 'x-webm', 'x-glb', 'v-reset', 'v-detail', 'v-spin']) $(id).classList.toggle('hidden', !d.has_model);
+      $('x-png').parentElement.parentElement.classList.toggle('hidden', !d.has_model);
+    }
+    async function openDress(id, push = true) {
+      const d = DRESSES.find(x => x.id === id);
+      if (!d) { toast('Dress not found'); return; }
+      current = d;
+      $('nav-detail').disabled = false;
+      renderSide();
+      setView('detail', push);
+      const msg = $('stage-msg');
+      if (!viewer) {
+        viewer = new Viewer($('stage'));
+        viewer.renderer.domElement.addEventListener('pointerdown', e => { viewer._down = [e.clientX, e.clientY]; });
+        viewer.renderer.domElement.addEventListener('pointerup', e => {
+          const dn = viewer._down; if (!dn || Math.hypot(e.clientX - dn[0], e.clientY - dn[1]) > 4) return;
+          pickPanel(viewer.pick(e));
+        });
+        applyDisplayControls();
+      }
+      viewer.clear(); viewer.select([]); renderSel();
+      if (!d.has_model) { msg.textContent = 'No 3D model for this dress yet, only its Sketchbook spec.'; viewer.stand.clear(); return; }
+      msg.textContent = 'Loading...';
+      try {
+        const buf = await loadBuf(d.id);
+        if (current !== d) return;
+        await viewer.load(buf);
+        msg.textContent = '';
+        $('row-manq').classList.toggle('hidden', !viewer.mannequin.length);
+        viewer.setMannequin($('v-manq').checked);
+        if (viewer.mannequin.length && $('v-manq').checked) viewer.fit();
+        renderLibrary();
+        if (!d.has_thumb && d.can_delete) uploadThumb(d.id, buf);
+      } catch (e) { msg.textContent = 'Could not load this model: ' + e.message; }
+    }
+
+    function applyDisplayControls() {
+      viewer.controls.autoRotateSpeed = +$('v-speed').value;
+      viewer.setLight(+$('v-light').value);
+    }
+    $('v-speed').oninput = () => viewer && (viewer.controls.autoRotateSpeed = +$('v-speed').value);
+    $('v-light').oninput = () => viewer && viewer.setLight(+$('v-light').value);
+    $('v-stand').onchange = () => viewer && viewer.model && viewer.setStand($('v-stand').value);
+    $('v-sheen').onchange = () => viewer && viewer.setSheen($('v-sheen').checked);
+    $('v-manq').onchange = () => { if (viewer) { viewer.setMannequin($('v-manq').checked); viewer.fit(); } };
+    $('v-reset').onclick = () => viewer && viewer.resetView();
+    $('v-detail').onclick = () => viewer && viewer.detailZoom();
+    $('v-spin').onclick = () => { if (!viewer) return; viewer.controls.autoRotate = !viewer.controls.autoRotate; $('v-spin').textContent = 'Turntable: ' + (viewer.controls.autoRotate ? 'on' : 'off'); };
+    $('d-fav').onclick = () => toggleFav(current);
+    $('d-share').onclick = async () => {
+      const base = API ? location.origin + '/showroom?d=' : location.origin + '/showroom/d/';
+      const url = base + current.id;
+      try { await navigator.clipboard.writeText(url); toast('Link copied. It opens for showroom members only.'); } catch { prompt('Copy this link', url); }
+    };
+    $('d-del').onclick = async () => {
+      if (!confirm(`Delete "${current.title}"? This cannot be undone.`)) return;
+      try { await api('/' + current.id + '/delete', { method: 'POST' }); bufCache.delete(current.id); current = null; viewer && viewer.clear(); $('nav-detail').disabled = true; await loadList(); setView('gallery'); }
+      catch (e) { toast(e.message); }
+    };
+    $('d-spec').onclick = () => $('spec-file').click();
+    $('spec-file').onchange = async e => {
+      const f = e.target.files[0]; e.target.value = '';
+      if (!f) return;
+      try {
+        const r = await api('/' + current.id + '/spec?filename=' + encodeURIComponent(f.name), { method: 'POST', headers: { 'Content-Type': 'application/x-dressmaker-dress' }, body: await f.arrayBuffer() });
+        Object.assign(current, await r.json()); renderSide(); renderGallery(); toast('Spec attached');
+      } catch (err) { toast(err.message); }
+    };
+
+    // ── Fabric picking and swaps ──
+    let scope = 'one';
+    $('apply-scope').onclick = e => { const b = e.target.closest('button'); if (!b) return; scope = b.dataset.s; $('apply-scope').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); pickPanel(viewer && viewer.selected[0]); };
+    function targets(o) {
+      if (!viewer || !o) return [];
+      if (scope === 'all') return viewer.panels.filter(p => p.userData.kind !== 'accessory');
+      if (scope === 'same' && o.userData.fabric) return viewer.panels.filter(p => p.userData.fabric === o.userData.fabric);
+      return [o];
+    }
+    function pickPanel(o) {
+      if (!viewer) return;
+      viewer.select(o ? targets(o) : []);
+      renderSel();
+    }
+    function renderSel() {
+      const s = viewer && viewer.selected;
+      if (!s || !s.length) { $('sel-box').textContent = 'Click a panel on the dress to pick it.'; return; }
+      const o = s[0];
+      $('sel-box').innerHTML = `<b>${esc(o.userData.panel || 'Panel')}</b>${o.userData.fabric ? ' &middot; ' + esc(o.userData.fabric) : ''}${s.length > 1 ? ` <span class="muted">(+${s.length - 1} more)</span>` : ''}`;
+      $('tint').value = o.userData.tint || '#ffffff';
+    }
+    $('tint').oninput = () => { if (!viewer) return; for (const o of viewer.selected) { o.userData.tint = $('tint').value; viewer.applyLook(o); } };
+    $('tint-clear').onclick = () => { if (!viewer) return; for (const o of viewer.selected) { delete o.userData.tint; viewer.applyLook(o); } $('tint').value = '#ffffff'; };
+    $('fab-reset').onclick = () => { if (!viewer) return; for (const o of viewer.panels) { o.userData.base = o.userData.orig; delete o.userData.tint; o.userData.fabric = o.userData.origFabric ?? o.userData.fabric; viewer.applyLook(o); } renderSel(); };
+
+    // Library: fabric name -> dress ids carrying it (from the server's index of node extras).
+    function fabricIndex() {
+      const idx = new Map();
+      for (const d of DRESSES) for (const f of d.fabrics || []) { if (!idx.has(f)) idx.set(f, []); idx.get(f).push(d.id); }
+      return idx;
+    }
+    function renderLibrary() {
+      const idx = fabricIndex();
+      $('fab-lib').innerHTML = idx.size ? [...idx.keys()].sort().map(f => `<button class="chip" data-fab="${esc(f)}">${esc(f)}</button>`).join('')
+        : '<span class="muted small">No fabric names in the uploaded models yet (the exporter adds them as node extras).</span>';
+    }
+    const fabricMats = new Map();
+    async function fabricMaterial(name) {
+      if (fabricMats.has(name)) return fabricMats.get(name);
+      const p = (async () => {
+        for (const id of fabricIndex().get(name) || []) {
+          const g = await parseGlb(await loadBuf(id));
+          let found = null;
+          g.scene.traverse(o => { if (!found && o.isMesh && extrasOf(o).kind !== 'mannequin' && fabricName(extrasOf(o).fabric) === name) found = o.material; });
+          if (found) return found;
+        }
+        throw new Error('Fabric not found in any model');
+      })();
+      fabricMats.set(name, p); p.catch(() => fabricMats.delete(name));
+      return p;
+    }
+    $('fab-lib').onclick = async e => {
+      const b = e.target.closest('[data-fab]'); if (!b || !viewer) return;
+      if (!viewer.selected.length) { toast('Pick a panel first'); return; }
+      b.disabled = true;
+      try {
+        const mat = await fabricMaterial(b.dataset.fab);
+        const aniso = viewer.renderer.capabilities.getMaxAnisotropy();
+        for (const m of [].concat(mat)) if (m.map) m.map.anisotropy = aniso;
+        for (const o of viewer.selected) {
+          if (o.userData.origFabric === undefined) o.userData.origFabric = o.userData.fabric;
+          o.userData.base = mat; o.userData.fabric = b.dataset.fab; viewer.applyLook(o);
+        }
+        renderSel();
+      } catch (err) { toast(err.message); }
+      b.disabled = false;
+    };
+    function renderFabrics() {
+      const idx = fabricIndex();
+      $('fabric-list').innerHTML = idx.size ? [...idx.entries()].sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([f, ids]) => `<span class="chip">${esc(f)} <span class="muted">&times;${ids.length}</span></span>`).join('')
+        : '<span class="muted small">None yet.</span>';
+    }
+
+    // ── Export ──
+    const busy = async (btn, fn) => { btn.disabled = true; try { await fn(); } catch (e) { toast(e.message); } btn.disabled = false; };
+    $('x-png').onclick = () => busy($('x-png'), async () => saveBlob(await viewer.snapshot({ scale: 2 }), slug(current.title) + '.png'));
+    $('x-png-t').onclick = () => busy($('x-png-t'), async () => saveBlob(await viewer.snapshot({ scale: 2, transparent: true }), slug(current.title) + '-transparent.png'));
+    $('x-webm').onclick = () => busy($('x-webm'), async () => { toast('Recording 4 s turntable...'); saveBlob(await viewer.recordTurntable(4, 480), slug(current.title) + '-turntable.webm'); });
+    $('x-glb').onclick = () => busy($('x-glb'), async () => saveBlob(new Blob([await loadBuf(current.id)], { type: 'model/gltf-binary' }), current.model_filename || slug(current.title) + '.glb'));
+
+    // ── Compare ──
+    function fillCompareSelects() {
+      const opts = '<option value="">Pick a dress</option>' + DRESSES.filter(d => d.has_model).map(d => `<option value="${d.id}">${esc(d.title)} (${esc(d.uploader)})</option>`).join('');
+      for (const k of ['a', 'b']) { const s = $('cmp-' + k), v = s.value; s.innerHTML = opts; s.value = v; }
+    }
+    function initCompare() {
+      if (cmp.a) return;
+      cmp.a = new Viewer($('cmp-stage-a')); cmp.b = new Viewer($('cmp-stage-b'));
+      cmp.b.controls.autoRotate = false;
+      cmp.a.onChange = v => $('cmp-sync').checked && cmp.b.syncFrom(v);
+      cmp.b.onChange = v => { if ($('cmp-sync').checked) { cmp.a.controls.autoRotate = false; cmp.a.syncFrom(v); } };
+      for (const k of ['a', 'b']) $('cmp-' + k).onchange = async () => {
+        const id = $('cmp-' + k).value, v = cmp[k], msg = $('cmp-stage-' + k).querySelector('.msg');
+        v.clear(); if (!id) { msg.textContent = 'Pick a dress'; return; }
+        msg.textContent = 'Loading...';
+        try { await v.load(await loadBuf(id)); msg.textContent = ''; if ($('cmp-sync').checked) (k === 'b' ? cmp.b.syncFrom(cmp.a) : cmp.b.syncFrom(cmp.a)); }
+        catch (e) { msg.textContent = e.message; }
+      };
+    }
+
+    // ── Helpers (shown as text; nothing to download but the plugin, once built) ──
+    let helpersLoaded = false;
+    async function loadHelpers() {
+      if (helpersLoaded) return; helpersLoaded = true;
+      $('plugin-box').classList.toggle('hidden', !ME.plugin);
+      try {
+        const list = await (await api('/helpers')).json();
+        $('helper-list').innerHTML = list.map((h, i) => `
+          <div class="helper"><div class="hd"><div style="flex:1;"><h3>${esc(h.title)} <span class="muted small">${esc(h.name)}</span></h3>
+            <p>${esc(h.usage)}</p><code class="run">${esc(h.run)}</code></div>
+            <button class="btn" data-copy="${i}">Copy script</button></div><pre>${esc(h.content)}</pre></div>`).join('');
+        $('helper-list').onclick = async e => {
+          const b = e.target.closest('[data-copy]'); if (!b) return;
+          try { await navigator.clipboard.writeText(list[+b.dataset.copy].content); toast('Copied ' + list[+b.dataset.copy].name); } catch { toast('Copy failed; select the text instead'); }
+        };
+      } catch (e) { helpersLoaded = false; $('helper-list').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+    }
+    $('dl-plugin').onclick = () => busy($('dl-plugin'), async () => { const r = await api('/plugin'); saveBlob(await r.blob(), (/filename="?([^";]+)/.exec(r.headers.get('content-disposition') || '') || [])[1] || 'exporter-plugin.dll'); });
+
+    // ── Upload ──
+    let upFile = null;
+    const dlg = $('dlg-upload');
+    $('btn-upload').onclick = () => { upFile = null; $('up-file').value = ''; $('up-title').value = ''; $('up-notes').value = ''; $('up-err').textContent = ''; $('up-prog').classList.add('hidden'); $('up-go').disabled = false; dlg.showModal(); };
+    const pickFile = f => {
+      if (!f) return;
+      const ok = /\.(glb|dress)$/i.test(f.name);
+      const max = /\.dress$/i.test(f.name) ? ME.spec_max_bytes : ME.max_bytes;
+      $('up-err').textContent = !ok ? 'Pick a .glb or .dress file' : f.size > max ? `Too big (max ${fmtSize(max)})` : '';
+      upFile = ok && f.size <= max ? f : null;
+      if (upFile && !$('up-title').value) $('up-title').value = f.name.replace(/\.(glb|dress)$/i, '').replace(/[_-]+/g, ' ');
+    };
+    $('up-file').onchange = e => pickFile(e.target.files[0]);
+    const drop = $('up-drop');
+    drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+    drop.ondragleave = () => drop.classList.remove('over');
+    drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); pickFile(e.dataTransfer.files[0]); };
+    $('up-form').onsubmit = e => {
+      if (e.submitter && e.submitter.value === 'cancel') return;
+      e.preventDefault();
+      if (!upFile) { $('up-err').textContent = 'Pick a file first'; return; }
+      const title = $('up-title').value.trim();
+      if (!title) { $('up-err').textContent = 'Give it a title'; return; }
+      const isSpec = /\.dress$/i.test(upFile.name);
+      const qs = new URLSearchParams({ title, notes: $('up-notes').value.trim(), filename: upFile.name });
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', API + '/api/dresses?' + qs);
+      xhr.setRequestHeader('Content-Type', isSpec ? 'application/x-dressmaker-dress' : 'model/gltf-binary');
+      if (GZN_TOKEN) xhr.setRequestHeader('X-Token', GZN_TOKEN);
+      const prog = $('up-prog'); prog.classList.remove('hidden'); prog.value = 0;
+      xhr.upload.onprogress = ev => { if (ev.lengthComputable) prog.value = ev.loaded / ev.total; };
+      $('up-go').disabled = true;
+      xhr.onload = async () => {
+        let body = {}; try { body = JSON.parse(xhr.responseText); } catch {}
+        if (xhr.status !== 201) { $('up-err').textContent = body.error || 'Upload failed (' + xhr.status + ')'; $('up-go').disabled = false; return; }
+        dlg.close();
+        await loadList();
+        toast('Uploaded');
+        if (!isSpec) { const buf = await upFile.arrayBuffer(); bufCache.set(body.id, Promise.resolve(buf)); uploadThumb(body.id, buf); }
+        openDress(body.id);
+      };
+      xhr.onerror = () => { $('up-err').textContent = 'Network error'; $('up-go').disabled = false; };
+      xhr.send(upFile);
+    };
+
+    // ── Start (3D part) ──
+    threeReady = true; resolveThree();
+    $('btn-upload').classList.remove('hidden');
+    await loadList();
+    const params = new URLSearchParams(location.search);
+    const fromPath = /\/showroom\/d\/([a-f0-9]{32})$/.exec(location.pathname);
+    const startId = (fromPath && fromPath[1]) || params.get('d') || (/^d:([a-f0-9]{32})$/.exec(params.get('view') || '') || [])[1];
+    if (startId) openDress(startId, false);
+    else if (['gallery', 'compare', 'fabrics', 'helpers'].includes(params.get('view'))) setView(params.get('view'), false);
+  </script>
+</body>
+</html>

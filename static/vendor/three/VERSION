@@ -1,0 +1,1 @@
+three r187 (npm three@0.187.0). Addons' bare 'three' import rewritten to ../../three.module.js so no import map is needed.
