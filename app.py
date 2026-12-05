@@ -39,6 +39,7 @@ from logging.handlers import RotatingFileHandler
 from io import BytesIO
 from flask import Flask, request, jsonify, render_template, send_from_directory
 
+import game_addons
 import wow_addon
 import wow_addon_manager
 import wow_addon_sources
@@ -290,7 +291,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.18.35"
+VERSION = "1.18.36"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -1418,6 +1419,172 @@ def _wow_path_override():
             return json.load(f).get("wow_path") or None
     except Exception:
         return None
+
+
+# ── Game addons (Addons tab) ────────────────────────────────────────────────
+# The backend catalog (/api/addons) says which BepInEx plugins this player may have;
+# game_addons.py does everything in the game folder. Every route needs X-Local-Secret.
+
+def _https_ctx():
+    import ssl
+    try:
+        ctx = ssl.create_default_context()
+        ctx.load_default_certs()
+        return ctx
+    except Exception:
+        try:
+            import certifi
+            return ssl.create_default_context(cafile=certifi.where())
+        except Exception:
+            return ssl.create_default_context()
+
+
+def _ga_backend(path, method="GET", timeout=30):
+    """Backend call with our player token. Returns (status, bytes)."""
+    req = urllib.request.Request(_backend_url() + path, method=method, data=b"" if method == "POST" else None,
+                                 headers={"X-Token": _player_token(), "User-Agent": "GamezNET"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout, context=_https_ctx()) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, b""
+
+
+def _ga_fetch_github(url):
+    if not url.startswith("https://github.com/"):
+        raise ValueError("loader URL is not a GitHub release")
+    req = urllib.request.Request(url, headers={"User-Agent": "GamezNET"})
+    with urllib.request.urlopen(req, timeout=120, context=_https_ctx()) as r:
+        return r.read(64 * 1024 * 1024 + 1)
+
+
+def _ga_catalog():
+    code, body = _ga_backend("/api/addons")
+    if code == 404:
+        return {"addons": [], "games": {}, "loaders": {}}
+    if code != 200:
+        raise RuntimeError(f"catalog unavailable ({code})")
+    return json.loads(body)
+
+
+def _ga_lookup(addon_id):
+    cat = _ga_catalog()
+    addon = next((a for a in cat["addons"] if a["id"] == addon_id), None)
+    if not addon:
+        return None, None, None, None
+    game = cat["games"].get(str(addon["game"])) or {}
+    game_dir = game_addons.find_game(addon["game"], game.get("exe", ""))
+    loader = cat["loaders"].get(addon.get("requires") or "")
+    return addon, game, game_dir, loader
+
+
+@app.route("/api/game-addons", methods=["GET"])
+def api_game_addons():
+    if not _require_local_secret():
+        return jsonify({"error": "Forbidden"}), 403
+    try:
+        cat = _ga_catalog()
+    except Exception as e:
+        return jsonify({"error": str(e)}), 502
+    games = {}
+    for appid, g in cat["games"].items():
+        d = game_addons.find_game(appid, g.get("exe", ""))
+        games[appid] = {
+            "name": g.get("name"), "found": bool(d), "path": d,
+            "running": bool(d) and game_addons.game_running(g.get("exe", "")),
+            "loader": bool(d) and game_addons.loader_installed(d),
+        }
+    out = []
+    for a in cat["addons"]:
+        g = games.get(str(a["game"])) or {}
+        st = game_addons.addon_state(a, g["path"]) if g.get("path") else {"installed": None, "modified": False, "config": False}
+        out.append({**a, **st, "status": game_addons.status(a, st)})
+    for appid, g in games.items():
+        if g["path"]:
+            ours = [os.path.join(g["path"], *a["installAs"].split("/")) for a in out if str(a["game"]) == appid and a["installed"]]
+            g["other_plugins"] = game_addons.other_plugins(g["path"], ours)
+    return jsonify({"addons": out, "games": games, "loaders": cat["loaders"]})
+
+
+@app.route("/api/game-addons/<addon_id>/install", methods=["POST"])
+def api_game_addon_install(addon_id):
+    if not _require_local_secret():
+        return jsonify({"error": "Forbidden"}), 403
+    want_config = bool((request.get_json(silent=True) or {}).get("config"))
+    try:
+        addon, game, game_dir, loader = _ga_lookup(addon_id)
+        if not addon:
+            return jsonify({"error": "Not available"}), 404
+        if not game_dir:
+            return jsonify({"error": f"{game.get('name') or 'The game'} was not found in your Steam libraries"}), 409
+        if game_addons.game_running(game.get("exe", "")):
+            return jsonify({"error": f"Close {game.get('name') or 'the game'} first"}), 409
+        steps = []
+        if addon.get("requires"):
+            if not loader:
+                return jsonify({"error": "Loader missing from the catalog"}), 502
+            if not game_addons.loader_installed(game_dir):
+                game_addons.install_loader(game_dir, loader, _ga_fetch_github)
+                steps.append(f"Installed {loader['name']} {loader['version']}")
+        code, data = _ga_backend(addon["download"], timeout=120)
+        if code != 200:
+            return jsonify({"error": f"Download failed ({code})"}), 502
+        config_text = None
+        if want_config and addon.get("configTemplate"):
+            tpl = addon["configTemplate"]
+            token = _player_token()
+            if not token:
+                return jsonify({"error": "No GamezNET token on this install"}), 409
+            config_text = game_addons.render_config(tpl, tpl.get("url", ""), token)
+        game_addons.install_addon(game_dir, addon, data, config_text)
+        steps.append(f"Installed {addon['name']} {addon['version']}")
+        if config_text:
+            steps.append("Wrote its config with your GamezNET token")
+        log.info("[ADDONS] %s", "; ".join(steps))
+        return jsonify({"ok": True, "steps": steps})
+    except Exception as e:
+        log.error("[ADDONS] install %s failed: %s", addon_id, e, exc_info=True)
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/game-addons/<addon_id>/remove", methods=["POST"])
+def api_game_addon_remove(addon_id):
+    if not _require_local_secret():
+        return jsonify({"error": "Forbidden"}), 403
+    try:
+        addon, game, game_dir, _loader = _ga_lookup(addon_id)
+        if not addon or not game_dir:
+            return jsonify({"error": "Not installed"}), 404
+        if game_addons.game_running(game.get("exe", "")):
+            return jsonify({"error": f"Close {game.get('name') or 'the game'} first"}), 409
+        removed = game_addons.remove_addon(game_dir, addon_id)
+        log.info("[ADDONS] removed %s: %s", addon_id, removed)
+        return jsonify({"ok": True, "removed": removed})
+    except Exception as e:
+        log.error("[ADDONS] remove %s failed: %s", addon_id, e, exc_info=True)
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/game-addons/loader/<appid>/remove", methods=["POST"])
+def api_game_addon_loader_remove(appid):
+    if not _require_local_secret():
+        return jsonify({"error": "Forbidden"}), 403
+    try:
+        cat = _ga_catalog()
+        game = cat["games"].get(appid)
+        loader = next((cat["loaders"].get(a.get("requires")) for a in cat["addons"]
+                       if str(a["game"]) == appid and a.get("requires")), None)
+        game_dir = game and game_addons.find_game(appid, game.get("exe", ""))
+        if not game_dir or not loader:
+            return jsonify({"error": "Not found"}), 404
+        if game_addons.game_running(game.get("exe", "")):
+            return jsonify({"error": f"Close {game.get('name')} first"}), 409
+        removed = game_addons.remove_loader(game_dir, loader)
+        log.info("[ADDONS] removed BepInEx from %s: %s", game_dir, removed)
+        return jsonify({"ok": True, "removed": removed})
+    except Exception as e:
+        log.error("[ADDONS] loader remove failed: %s", e, exc_info=True)
+        return jsonify({"error": str(e)}), 500
 
 
 @app.route("/api/wow/addon/install", methods=["POST"])

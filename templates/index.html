@@ -2071,6 +2071,40 @@
       letter-spacing: 1px;
     }
 
+    /* ── Addons tab (game mods from the backend catalog) ── */
+    #addons-section { display: none; flex: 1; flex-direction: column; overflow-y: auto; gap: 14px; padding-bottom: 20px; }
+    #addons-section.addons-active { display: flex; }
+    .ga-head { display: flex; align-items: center; gap: 10px; }
+    .ga-head h2 { font-size: 15px; letter-spacing: 2px; color: var(--text); font-weight: 700; }
+    .ga-head .ga-sub { color: var(--text-dim); font-size: 12px; flex: 1; }
+    .ga-btn { font-size: 11px; letter-spacing: 1px; padding: 6px 12px; border-radius: 4px; cursor: pointer; border: 1px solid var(--border2); background: var(--surface); color: var(--text); transition: all .15s; white-space: nowrap; }
+    .ga-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+    .ga-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 700; }
+    .ga-btn.primary:hover:not(:disabled) { background: var(--accent-d); color: var(--bg); }
+    .ga-btn.danger:hover:not(:disabled) { border-color: var(--danger); color: var(--danger); }
+    .ga-btn:disabled { opacity: .45; cursor: default; }
+    .ga-game { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+    .ga-game-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--surface); }
+    .ga-game-head img { width: 92px; height: 43px; border-radius: 3px; object-fit: cover; }
+    .ga-game-name { font-weight: 700; color: var(--text); font-size: 14px; }
+    .ga-game-path { color: var(--text-dim); font-size: 11px; font-family: monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ga-game-meta { flex: 1; min-width: 0; }
+    .ga-pill { font-size: 10px; letter-spacing: 1px; padding: 2px 8px; border-radius: 10px; border: 1px solid currentColor; white-space: nowrap; }
+    .ga-pill.ok { color: var(--success); } .ga-pill.warn { color: var(--warn); } .ga-pill.off { color: var(--text-dim); } .ga-pill.bad { color: var(--danger); }
+    .ga-row { display: grid; grid-template-columns: 56px 1fr auto; gap: 14px; padding: 14px; align-items: center; border-top: 1px solid var(--border); }
+    .ga-row:first-of-type { border-top: 0; }
+    .ga-icon { width: 56px; height: 56px; border-radius: 10px; background: var(--surface); object-fit: cover; }
+    .ga-name { font-weight: 700; color: var(--text); font-size: 14px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .ga-ver { color: var(--text-dim); font-size: 11px; font-weight: 400; }
+    .ga-sum { color: var(--text-dim); font-size: 12px; margin-top: 3px; line-height: 1.4; }
+    .ga-actions { display: flex; gap: 6px; align-items: center; }
+    .ga-log { margin-top: 6px; font-size: 11px; color: var(--text-dim); }
+    .ga-log summary { cursor: pointer; }
+    .ga-log li { margin: 3px 0 0 16px; }
+    .ga-foot { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--border); color: var(--text-dim); font-size: 11px; }
+    .ga-foot span { flex: 1; }
+    .ga-empty { color: var(--text-dim); padding: 30px; text-align: center; }
+
     /* ── WoW Tab Scoped Styles ── */
     #wow-section {
       --bg:          #0d0f14;
@@ -2290,6 +2324,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     <button class="tab-btn wow-tab" onclick="switchTab('wow', this)">
       <img src="/static/WoW_icon.svg" class="wow-tab-logo" alt="WoW"> WOW
     </button>
+    <button class="tab-btn addons-tab" id="addons-tab-btn" style="display:none" onclick="switchTab('addons', this)">ADDONS</button>
     <div class="net-pill" id="net-pill" onclick="toggleNetDropdown()">
       <div class="net-pill-dot"></div>
       <span>CONNECTED</span>
@@ -2895,6 +2930,16 @@ window.SharedEventSource = window.SharedEventSource || (function () {
 
     <div id="wow-fullscreen-backdrop" onclick="if(event.target===this)toggleWowFullscreen()"></div>
 
+    <!-- ── ADDONS TAB ── -->
+    <div id="addons-section">
+      <div class="ga-head">
+        <h2>ADDONS</h2>
+        <span class="ga-sub">Game mods from GamezNET. Installs, updates and removal happen here.</span>
+        <button class="ga-btn" onclick="addonsLoad()">REFRESH</button>
+      </div>
+      <div id="ga-list"><div class="ga-empty">Loading...</div></div>
+    </div>
+
     <!-- ── WOW TAB ── -->
     <div id="wow-section">
       <!-- Fullscreen is desktop-only; the shared component has no equivalent, so
@@ -3143,6 +3188,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     document.getElementById('footer-status-setter').style.display = 'flex';
     setStatus('disconnected');
     _applyRoute();
+    addonsProbe();
     refreshMobileStatus();
     setInterval(refreshMobileStatus, 30000);
   }
@@ -5446,7 +5492,9 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     const conan = document.getElementById('conan-section');
     const zomboid = document.getElementById('zomboid-section');
     const wow  = document.getElementById('wow-section');
+    const addons = document.getElementById('addons-section');
     dash.style.display = 'none';
+    addons.classList.remove('addons-active');
     dc.classList.remove('dc-active');
     factory.classList.remove('factory-active');
     if (name !== 'factory' && _factoryPollTimer) { clearInterval(_factoryPollTimer); _factoryPollTimer = null; clearInterval(_factoryVersionTimer); _factoryVersionTimer = null; }
@@ -5471,6 +5519,9 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       zomboid.classList.add('zomboid-active');
       const iframe = document.getElementById('zomboid-iframe');
       if (!iframe.src || iframe.src === window.location.href + '/') iframe.src = '/zomboid' + gznGameViewQuery('zomboid');
+    } else if (name === 'addons') {
+      addons.classList.add('addons-active');
+      addonsLoad();
     } else if (name === 'wow') {
       wow.style.display = 'flex';
       if (window.wowEnsureMounted) window.wowEnsureMounted();
@@ -7515,11 +7566,128 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     });
   }
 
+  // ── Addons tab ─────────────────────────────────────────────────────────
+  // The backend catalog decides which addons this player sees; the tab stays hidden
+  // when there are none. app.py does the work in the game folder (game_addons.py).
+  let _ga = null, _gaBusy = false;
+  const gaEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const gaFetch = (url, opts = {}) => fetch(url, { ...opts, headers: { 'Content-Type': 'application/json', 'X-Local-Secret': state.localSecret, ...(opts.headers || {}) } });
+
+  async function addonsProbe() {
+    try {
+      const r = await gaFetch('/api/game-addons');
+      if (!r.ok) return;
+      _ga = await r.json();
+      document.getElementById('addons-tab-btn').style.display = _ga.addons.length ? '' : 'none';
+    } catch {}
+  }
+
+  async function addonsLoad() {
+    const el = document.getElementById('ga-list');
+    try {
+      const r = await gaFetch('/api/game-addons');
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || r.status);
+      _ga = d;
+      document.getElementById('addons-tab-btn').style.display = d.addons.length ? '' : 'none';
+      addonsRender();
+    } catch (e) {
+      el.innerHTML = `<div class="ga-empty">Could not load addons: ${gaEsc(e.message)}</div>`;
+    }
+  }
+
+  function addonsRender() {
+    const el = document.getElementById('ga-list');
+    const d = _ga;
+    if (!d || !d.addons.length) { el.innerHTML = '<div class="ga-empty">No addons for you yet.</div>'; return; }
+    const html = [];
+    for (const [appid, g] of Object.entries(d.games)) {
+      const list = d.addons.filter(a => String(a.game) === appid);
+      const loaderKey = list.map(a => a.requires).find(Boolean);
+      const loader = loaderKey ? d.loaders[loaderKey] : null;
+      const gamePill = !g.found ? '<span class="ga-pill bad">NOT FOUND</span>'
+        : g.running ? '<span class="ga-pill warn">RUNNING</span>'
+        : '<span class="ga-pill ok">READY</span>';
+      html.push(`<div class="ga-game">
+        <div class="ga-game-head">
+          <img src="https://cdn.cloudflare.steamstatic.com/steam/apps/${encodeURIComponent(appid)}/capsule_184x69.jpg" alt="" onerror="this.style.display='none'">
+          <div class="ga-game-meta"><div class="ga-game-name">${gaEsc(g.name)}</div>
+            <div class="ga-game-path">${g.found ? gaEsc(g.path) : 'Install it from Steam, then press Refresh.'}</div></div>
+          ${gamePill}
+        </div>`);
+      for (const a of list) {
+        const pill = a.status === 'installed' ? '<span class="ga-pill ok">INSTALLED</span>'
+          : a.status === 'update' ? `<span class="ga-pill warn">${a.modified ? 'CHANGED ON DISK' : 'UPDATE ' + gaEsc(a.version)}</span>`
+          : '<span class="ga-pill off">NOT INSTALLED</span>';
+        const off = !g.found || g.running || _gaBusy ? 'disabled' : '';
+        const main = a.status === 'installed'
+          ? `<button class="ga-btn" ${off} onclick="addonsInstall('${gaEsc(a.id)}')">REINSTALL</button>`
+          : `<button class="ga-btn primary" ${off} onclick="addonsInstall('${gaEsc(a.id)}')">${a.status === 'update' ? 'UPDATE' : 'INSTALL'}</button>`;
+        const rm = a.installed ? `<button class="ga-btn danger" ${off} onclick="addonsRemove('${gaEsc(a.id)}')">REMOVE</button>` : '';
+        const log = (a.changelog || []).map(c => `<li><b>${gaEsc(c.version)}</b> ${gaEsc(c.notes)}</li>`).join('');
+        html.push(`<div class="ga-row">
+          ${a.icon ? `<img class="ga-icon" src="${gaEsc(a.icon)}" alt="">` : '<div class="ga-icon"></div>'}
+          <div><div class="ga-name">${gaEsc(a.name)} <span class="ga-ver">${a.installed ? 'v' + gaEsc(a.installed) + (a.status === 'update' ? ' &rarr; v' + gaEsc(a.version) : '') : 'v' + gaEsc(a.version)}</span> ${pill}</div>
+            <div class="ga-sum">${gaEsc(a.summary)}</div>
+            ${log ? `<details class="ga-log"><summary>Changelog</summary><ul>${log}</ul></details>` : ''}</div>
+          <div class="ga-actions">${main}${rm}</div>
+        </div>`);
+      }
+      if (loader && g.found) {
+        const others = (g.other_plugins || []).length;
+        html.push(`<div class="ga-foot"><span>${g.loader ? `${gaEsc(loader.name)} is installed.` : `${gaEsc(loader.name)} ${gaEsc(loader.version)} is installed with the first addon.`}${others ? ` Also in BepInEx\\plugins: ${others} file${others > 1 ? 's' : ''} not from GamezNET.` : ''}</span>
+          ${g.loader ? `<button class="ga-btn danger" ${g.running || _gaBusy ? 'disabled' : ''} onclick="addonsRemoveLoader('${gaEsc(appid)}')">REMOVE BEPINEX</button>` : ''}</div>`);
+      }
+      html.push('</div>');
+    }
+    el.innerHTML = html.join('');
+  }
+
+  async function addonsAct(url, body, label) {
+    if (_gaBusy) return;
+    _gaBusy = true; addonsRender();
+    toast(label + '...', 'info');
+    try {
+      const r = await gaFetch(url, { method: 'POST', body: JSON.stringify(body || {}) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+      toast((d.steps || [label + ' done']).join('. '), 'success');
+    } catch (e) {
+      toast(label + ' failed: ' + e.message, 'error');
+    } finally {
+      _gaBusy = false;
+      addonsLoad();
+    }
+  }
+
+  function addonsInstall(id) {
+    const a = _ga.addons.find(x => x.id === id);
+    const g = _ga.games[String(a.game)];
+    const loader = a.requires && !g.loader ? _ga.loaders[a.requires] : null;
+    let msg = `Install ${a.name} v${a.version} into ${g.name}?`;
+    if (loader) msg += `\n\n${loader.name} ${loader.version} is not installed yet. It will be downloaded from its official GitHub release and checked against a pinned SHA-256 first.`;
+    if (!confirm(msg)) return;
+    addonsAct(`/api/game-addons/${encodeURIComponent(id)}/install`, { config: true }, (a.installed ? 'Updating ' : 'Installing ') + a.name);
+  }
+
+  function addonsRemove(id) {
+    const a = _ga.addons.find(x => x.id === id);
+    if (!confirm(`Remove ${a.name}? Its file and the settings file GamezNET wrote are deleted. BepInEx stays.`)) return;
+    addonsAct(`/api/game-addons/${encodeURIComponent(id)}/remove`, {}, 'Removing ' + a.name);
+  }
+
+  function addonsRemoveLoader(appid) {
+    const g = _ga.games[appid];
+    const others = (g.other_plugins || []).length;
+    if (!confirm(`Remove BepInEx from ${g.name}?\n\nThis deletes the whole BepInEx folder, including every plugin and its settings${others ? ` (${others} not from GamezNET)` : ''}, and the game runs unmodded.`)) return;
+    addonsAct(`/api/game-addons/loader/${encodeURIComponent(appid)}/remove`, {}, 'Removing BepInEx');
+  }
+
   // ── Tab routing ────────────────────────────────────────────────────────
   // Hash routes rather than paths: no Flask handler and no CF Pages rewrite is
   // needed, so the same links work on the desktop client and on mobile, and a
   // direct visit can never 404. #wow/keys addresses a WoW sub-tab too.
-  const ROUTE_TABS = ['home','discord','files','conan','zomboid','factory','wow'];
+  const ROUTE_TABS = ['home','discord','files','conan','zomboid','factory','wow','addons'];
   let _routing = false;
 
   function _setRoute(name, sub) {

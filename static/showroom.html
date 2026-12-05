@@ -93,11 +93,6 @@
     .compare .bar select { flex: 1; min-width: 0; }
 
     /* Helpers */
-    .helper { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
-    .helper .hd { padding: 12px 14px; display: flex; gap: 10px; align-items: flex-start; }
-    .helper .hd h3 { font-size: 14px; }
-    .helper .hd p { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.5; }
-    .helper code.run { display: block; margin-top: 6px; font-size: 11px; color: #f9a8d4; }
     pre { background: #0b0b0f; border-top: 1px solid var(--border); padding: 12px 14px; font: 12px/1.45 Consolas, 'Cascadia Mono', monospace; overflow: auto; max-height: 340px; white-space: pre; }
 
     /* Upload dialog */
@@ -164,7 +159,6 @@
         <button class="nav-item" data-view="detail" id="nav-detail" disabled>Viewer</button>
         <button class="nav-item" data-view="compare">Compare</button>
         <button class="nav-item" data-view="fabrics">Fabrics</button>
-        <button class="nav-item" data-view="helpers">Helpers</button>
       </div>
       <div class="spacer"></div>
       <button class="btn primary hidden" id="btn-upload">Upload 3D / .dress</button>
@@ -175,7 +169,7 @@
       <div class="view active" id="view-photos"><div class="pad" id="photos-pad">
         <div class="ph-top">
           <label class="ph-upload"><input type="file" id="ph-input" accept="image/*,.dress,.glb" multiple>Upload</label>
-          <div class="small muted ph-hint"><b>Easiest:</b> install the Dress Exporter mod (<a href="#" id="go-helpers">Helpers</a>). It uploads every dress automatically. <b>Or by hand:</b> on the Dressmaker photo screen, click Export (dress file) and Save (picture), then drop both here. Drop a file on a card to add it to that dress.</div>
+          <div class="small muted ph-hint"><b>Easiest:</b> install Dress Exporter from the Addons tab in the GamezNET app. It uploads every dress automatically. <b>Or by hand:</b> on the Dressmaker photo screen, click Export (dress file) and Save (picture), then drop both here. Drop a file on a card to add it to that dress.</div>
         </div>
         <div id="ph-queue" class="ph-queue"></div>
         <div class="toolbar">
@@ -282,13 +276,6 @@
         <div id="fabric-list" class="chips"></div>
       </div></div>
 
-      <!-- Helpers -->
-      <div class="view" id="view-helpers"><div class="pad" id="helpers">
-        <div class="muted small" style="line-height:1.6;">Copy a script and run it with the command shown under it. None need admin rights.</div>
-        <div id="plugin-box" class="hidden helper"><div class="hd"><div style="flex:1;"><h3>Exporter plugin</h3><p>Install it with the plugin script below, pointing it at the downloaded file.</p></div><button class="btn" id="dl-plugin">Download</button></div></div>
-        <div id="token-box" class="helper"></div>
-        <div id="helper-list" style="display:flex;flex-direction:column;gap:14px;"></div>
-      </div></div>
     </div>
   </div>
 
@@ -373,7 +360,6 @@
       if (viewer) viewer._paused = name !== 'detail';
       if (cmp.a) cmp.a._paused = cmp.b._paused = name !== 'compare';
       if (name === 'compare') initCompare();
-      if (name === 'helpers') loadHelpers();
       if (name === 'fabrics') renderFabrics();
     }
     document.querySelectorAll('.nav-item').forEach(b => b.onclick = () => setView(b.dataset.view));
@@ -610,7 +596,6 @@
       if (threeReady) { renderGallery(); fillCompareSelects(); if (current === card) openDress(card.id, false); }
     }
     $('ph-input').onchange = e => { uploadFiles([...e.target.files]); e.target.value = ''; };
-    $('go-helpers').onclick = e => { e.preventDefault(); setView('helpers'); };
     let dragDepth = 0;
     const dropCard = t => t && t.closest ? t.closest('[data-card], #grid [data-id]') : null;
     addEventListener('dragenter', e => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { dragDepth++; document.body.classList.add('dragging'); } });
@@ -1355,47 +1340,6 @@
       };
     }
 
-    // ── Helpers (shown as text; nothing to download but the plugin, once built) ──
-    let helpersLoaded = false;
-    async function loadHelpers() {
-      if (helpersLoaded) return; helpersLoaded = true;
-      $('plugin-box').classList.toggle('hidden', !ME.plugin);
-      renderToken();
-      try {
-        const list = await (await api('/helpers')).json();
-        $('helper-list').innerHTML = list.map((h, i) => `
-          <div class="helper"><div class="hd"><div style="flex:1;"><h3>${esc(h.title)} <span class="muted small">${esc(h.name)}</span></h3>
-            <p>${esc(h.usage)}</p><code class="run">${esc(h.run)}</code></div>
-            <button class="btn" data-copy="${i}">Copy script</button></div><pre>${esc(h.content)}</pre></div>`).join('');
-        $('helper-list').onclick = async e => {
-          const b = e.target.closest('[data-copy]'); if (!b) return;
-          try { await navigator.clipboard.writeText(list[+b.dataset.copy].content); toast('Copied ' + list[+b.dataset.copy].name); } catch { toast('Copy failed; select the text instead'); }
-        };
-      } catch (e) { helpersLoaded = false; $('helper-list').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
-    }
-    // Personal upload token for the exporter plugin. Shown once; only a hash is kept.
-    async function renderToken(made) {
-      const box = $('token-box');
-      let st;
-      try { st = made || await (await api('/token')).json(); } catch (e) { box.innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
-      const cfg = made ? `[Showroom]
-Url = ${made.url}
-Token = ${made.token}
-` : '';
-      box.innerHTML = `<div class="hd"><div style="flex:1;"><h3>Upload token</h3>
-          <p>${made ? 'Copy this into <code>BepInEx\\config\\gameznet.dressexporter.cfg</code> in the game folder. It is shown only once; make a new one if you lose it.'
-            : st.has_token ? `You have a token (made ${esc(fmtDate(st.created_at))}). Making a new one stops the old one working.` : 'Lets the exporter plugin upload your dresses here and fetch shared .dress files.'}</p></div>
-          <div class="row">${made ? '<button class="btn" id="tok-copy">Copy</button>' : `<button class="btn" id="tok-new">${st.has_token ? 'New token' : 'Make token'}</button>`}
-          ${st.has_token || made ? '<button class="btn danger" id="tok-revoke">Revoke</button>' : ''}</div></div>
-        ${made ? `<pre>${esc(cfg)}</pre>` : ''}`;
-      if ($('tok-copy')) $('tok-copy').onclick = async () => { try { await navigator.clipboard.writeText(cfg); toast('Copied'); } catch { toast('Copy failed; select the text instead'); } };
-      if ($('tok-new')) $('tok-new').onclick = () => busy($('tok-new'), async () => renderToken(await (await api('/token', { method: 'POST' })).json()));
-      if ($('tok-revoke')) $('tok-revoke').onclick = () => {
-        if (!confirm('Revoke your upload token? The plugin will stop uploading until you make a new one.')) return;
-        busy($('tok-revoke'), async () => { await api('/token/revoke', { method: 'POST' }); renderToken(); });
-      };
-    }
-    $('dl-plugin').onclick = () => busy($('dl-plugin'), async () => { const r = await api('/plugin'); saveBlob(await r.blob(), (/filename="?([^";]+)/.exec(r.headers.get('content-disposition') || '') || [])[1] || 'exporter-plugin.dll'); });
 
     // ── Upload ──
     let upFile = null;
@@ -1449,7 +1393,7 @@ Token = ${made.token}
     const fromPath = /\/showroom\/d\/([a-f0-9]{32})$/.exec(location.pathname);
     const startId = (fromPath && fromPath[1]) || params.get('d') || (/^d:([a-f0-9]{32})$/.exec(params.get('view') || '') || [])[1];
     if (startId) openDress(startId, false);
-    else if (['gallery', 'compare', 'fabrics', 'helpers'].includes(params.get('view'))) setView(params.get('view'), false);
+    else if (['gallery', 'compare', 'fabrics'].includes(params.get('view'))) setView(params.get('view'), false);
   </script>
 </body>
 </html>
