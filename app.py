@@ -290,7 +290,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.18.32"
+VERSION = "1.18.33"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -1613,7 +1613,10 @@ def _addon_status(inst):
     picks = (_backend_json("GET", "/api/wow/addon-picks") or {}).get("picks") or []
     repos = {p["folder"].lower(): p["repo"] for p in picks if p.get("source") == "github" and p.get("game") == game and p.get("repo")}
     _report_addon_versions(inst)
-    shared = (_backend_json("GET", f"/api/wow/addon-versions?game={game}") or {}).get("versions") or {}
+    # Upload newer manual copies now too, or the group sees "newer on a group
+    # member's PC" for up to 6 h with nothing it can install.
+    threading.Thread(target=_upload_manual_addons_safe, args=(inst,), daemon=True).start()
+    shared =(_backend_json("GET", f"/api/wow/addon-versions?game={game}") or {}).get("versions") or {}
     cache = (_backend_json("GET", f"/api/wow/addon-cache?game={game}") or {}).get("cache") or {}
     return wow_addon_sources.status(inst, repos, shared, cache)
 
@@ -1642,6 +1645,20 @@ def _upload_manual_addons(inst):
                 log.info("[ADDONS] cached %s/%s %s: %s", game, r["folder"], r["installed_version"], resp.read()[:120])
         except Exception as e:
             log.warning("[ADDONS] cache upload %s failed: %s", r["folder"], e)
+
+
+_upload_lock = threading.Lock()
+
+
+def _upload_manual_addons_safe(inst):
+    if not _upload_lock.acquire(blocking=False):
+        return
+    try:
+        _upload_manual_addons(inst)
+    except Exception as e:
+        log.debug("[ADDONS] cache upload failed: %s", e)
+    finally:
+        _upload_lock.release()
 
 
 @app.route("/api/wow/addons/install-cache", methods=["POST"])

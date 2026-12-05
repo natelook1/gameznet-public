@@ -7923,7 +7923,12 @@ window.SharedEventSource = window.SharedEventSource || (function () {
   }
   async function amUpdateIdx(idx) {
     const a = amCurrent()?.addons[idx]; const st = a && am.status?.[a.folder]; if (!st) return;
-    if (!amCanInstall(st)) { if (st.page_url) window.open(st.page_url, '_blank'); return; }
+    if (!amCanInstall(st)) {
+      const opened = st.page_url && window.open(st.page_url, '_blank');
+      if (st.shared) alert(`${st.shared.player} has ${a.title} ${st.latest_version}, but their copy is not on the GamezNET server yet (their app uploads it within 6 hours).\n\n${opened ? 'The download page is open' : 'Open ' + st.page_url}: get the zip there and use Install from zip.`);
+      else if (st.page_url && !opened) toast(`Could not open ${st.page_url}`, 'error');
+      return;
+    }
     if (await amInstallCall(st, a.folder)) toast(`Updated ${a.title} to ${st.latest_version}. /reload or relog to load it.`);
     await amLoad();
   }
