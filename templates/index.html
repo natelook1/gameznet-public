@@ -1246,6 +1246,8 @@
     .factory-tab-logo { height: 16px; width: 16px; object-fit: contain; opacity: 0.5; filter: grayscale(1); transition: all 0.15s; vertical-align: middle; border-radius: 2px; margin-right: 2px; }
     .tab-btn.factory-tab:hover .factory-tab-logo { opacity: 0.8; filter: grayscale(0.5); }
     .tab-btn.factory-tab.active .factory-tab-logo { opacity: 1; filter: grayscale(0) drop-shadow(0 2px 6px rgba(250, 149, 73, 0.4)); }
+    .tab-btn:is(.zomboid-tab, .dressmaker-tab):hover .factory-tab-logo { opacity: 0.8; filter: grayscale(0.5); }
+    .tab-btn:is(.zomboid-tab, .dressmaker-tab).active .factory-tab-logo { opacity: 1; filter: none; }
     .tab-btn.dc-tab { padding: 9px 28px; position: relative; line-height: 1; }
     .dc-tab-logo { height: 56px; width: 56px; object-fit: contain; opacity: 1; filter: none; transition: all 0.15s; margin: -12px 0; }
     .tab-btn.dc-tab:hover .dc-tab-logo { opacity: 0.8; filter: grayscale(0.5); }
@@ -2322,14 +2324,14 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     </button>
     <button class="tab-btn files-tab" onclick="switchTab('files', this)">📁 FILES</button>
     <button class="tab-btn conan-tab" onclick="switchTab('conan', this)">⚔️ CONAN</button>
-    <button class="tab-btn zomboid-tab" onclick="switchTab('zomboid', this)">🧟 ZOMBOID</button>
+    <button class="tab-btn zomboid-tab" onclick="switchTab('zomboid', this)"><img src="/static/zomboid.jpg" class="factory-tab-logo" alt="Project Zomboid"> ZOMBOID</button>
     <button class="tab-btn factory-tab" onclick="switchTab('factory', this)">
       <img src="/static/satisfactory.png" class="factory-tab-logo" alt="Satisfactory"> FACTORY
     </button>
     <button class="tab-btn wow-tab" onclick="switchTab('wow', this)">
       <img src="/static/WoW_icon.svg" class="wow-tab-logo" alt="WoW"> WOW
     </button>
-    <button class="tab-btn dressmaker-tab" id="addons-tab-btn" style="display:none" onclick="switchTab('dressmaker', this)">DRESSMAKER</button>
+    <button class="tab-btn dressmaker-tab" id="addons-tab-btn" style="display:none" onclick="switchTab('dressmaker', this)"><img src="/static/dressmaker.jpg" class="factory-tab-logo" alt="Dressmaker"> DRESSMAKER</button>
     <div class="net-pill" id="net-pill" onclick="toggleNetDropdown()">
       <div class="net-pill-dot"></div>
       <span>CONNECTED</span>
