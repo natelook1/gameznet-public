@@ -437,7 +437,7 @@
     const isMine = p => String(p.uploader).toLowerCase() === String(ME.name).toLowerCase();
     function phSrc(p, what) {
       const key = p.id + ':' + what;
-      if (!phThumbs.has(key)) phThumbs.set(key, api('/photos/' + p.id + '/' + what).then(r => r.blob()).then(b => URL.createObjectURL(b)).catch(() => null));
+      if (!phThumbs.has(key)) phThumbs.set(key, api('/photos/' + p.id + '/' + what).then(r => r.blob()).then(b => URL.createObjectURL(b)).catch(() => { swatchUrls.delete(f.name); return null; }));
       return phThumbs.get(key);
     }
     // ── Dresses wall: dress cards (a .dress, a .glb and pictures together) plus loose photos ──
@@ -499,7 +499,8 @@
     // ── Stats: everything the uploads say about a dress (hover a card, or the i on touch) ──
     const statsP = new Map();
     function loadStats(d) {
-      if (!statsP.has(d.id)) statsP.set(d.id, api('/' + d.id + '/stats').then(r => r.ok ? r.json() : {}).catch(() => ({})));
+      // A failure (e.g. the page updated before the server during a release) is not kept: the next hover asks again.
+      if (!statsP.has(d.id)) statsP.set(d.id, api('/' + d.id + '/stats').then(r => r.json()).catch(() => { statsP.delete(d.id); return {}; }));
       return statsP.get(d.id);
     }
     const pct = v => (Math.round(v * 10) / 10) + '%';
@@ -1812,7 +1813,7 @@
     // Swatches: one catalogue fetch and one picture per fabric, shared by the viewer's
     // library and the Fabrics page. The picture is the game's base texture, tinted.
     let fabricsP = null;
-    const fabricsList = (fresh) => { if (!fabricsP || fresh) fabricsP = api('/fabrics').then(r => r.json()).catch(() => []); return fabricsP; };
+    const fabricsList = (fresh) => { if (!fabricsP || fresh) fabricsP = api('/fabrics').then(r => r.json()).catch(() => { fabricsP = null; return []; }); return fabricsP; };
     const swatchUrls = new Map();
     function swatchUrl(f) {
       if (!f.has_texture) return Promise.resolve(null);
