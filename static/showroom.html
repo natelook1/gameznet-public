@@ -353,6 +353,9 @@
     const VENDOR = API ? '/vendor/three/' : '/static/vendor/three/';
     const hdrs = (extra = {}) => GZN_TOKEN ? { ...extra, 'X-Token': GZN_TOKEN } : extra;
     async function api(path, opts = {}) {
+      // The desktop client's proxy only passes GET and POST: the others go as POST ?_method=.
+      const m = String(opts.method || 'GET').toUpperCase();
+      if (['PUT', 'PATCH', 'DELETE'].includes(m)) { path += (path.includes('?') ? '&' : '?') + '_method=' + m; opts = { ...opts, method: 'POST' }; }
       const r = await fetch(API + '/api/dresses' + path, { ...opts, headers: hdrs(opts.headers) });
       if (!r.ok) { let e = r.statusText; try { e = (await r.json()).error || e; } catch {} throw Object.assign(new Error(e), { status: r.status }); }
       return r;
@@ -422,8 +425,8 @@
       if (d.cover === 'photo' && d.photos.length) return phSrc({ id: d.photos[0] }, 'thumb');
       if (d.cover !== '3d') return null;
       // Not thumbSrc: the Photos view paints before the three.js half of this script has run.
-      const key = 'd3:' + d.id + ':' + (d._tv || 0);
-      if (!phThumbs.has(key)) phThumbs.set(key, api('/' + d.id + '/thumb').then(r => r.blob()).then(b => URL.createObjectURL(b)).catch(() => null));
+      const key = 'd3:' + d.id + ':' + d.thumb_key;
+      if (!phThumbs.has(key)) phThumbs.set(key, api('/' + d.id + '/thumb?k=' + d.thumb_key).then(r => r.blob()).then(b => URL.createObjectURL(b)).catch(() => null));
       return phThumbs.get(key);
     }
     function renderPhotos() {
@@ -1204,10 +1207,12 @@
     }
 
     // ── Card renders: the viewer's default look (floodlight, the game's mannequin, fabric
-    // as cut, studio backdrop), straight from the front and framed like the Photo screen.
+    // as cut), straight from the front on the Photo screen's backdrop and framed like its
+    // pictures (form from finial to feet, centred, square), so they sit among game photos.
     // Bump THUMB_V (and dresses.js) when this look changes: everyone's browser then
     // redraws the outdated ones in the background.
-    const THUMB_V = 2, THUMB_W = 480, THUMB_H = 600;
+    const THUMB_V = 3, THUMB_W = 640, THUMB_H = 640;
+    const PHOTO_BACKDROP = new THREE.Color().setRGB(167 / 255, 185 / 255, 194 / 255, THREE.SRGBColorSpace);
     async function makeThumb(d, buf) {
       const box = document.createElement('div');
       box.style.cssText = `position:fixed;left:-10000px;top:0;width:${THUMB_W}px;height:${THUMB_H}px;`;
@@ -1215,18 +1220,21 @@
       const v = new Viewer(box, { thumb: true });
       try {
         v.renderer.setPixelRatio(1);
+        v.scene.background = PHOTO_BACKDROP;
+        v.ground.material = new THREE.ShadowMaterial({ opacity: 0.22 });
         v.asCut = true;
         await v.load(buf);
         if (v.mannequin.length) v.setMannequin(true);
         if (v.panels.some(o => extrasOf(o).panelIndex != null)) {
           try { v.setCuts((await (await api('/' + d.id + '/cuts')).json()).panels || []); } catch {}
         }
+        v.scene.fog = null;   // after every fit(), which sets the fog's range
         v.resize(THUMB_W, THUMB_H);
         const h = v.size.y + v.base, tan = Math.tan(THREE.MathUtils.degToRad(v.camera.fov) / 2);
-        const dist = Math.max(h / 2 / tan, Math.max(v.size.x, v.size.z) / 2 / (tan * v.camera.aspect)) / 0.88 + v.size.z / 2;
+        const dist = Math.max(h / 2 / tan, Math.max(v.size.x, v.size.z) / 2 / (tan * v.camera.aspect)) / 0.985 + v.size.z / 2;
         const c = new THREE.Vector3(0, h / 2, 0), az = mannequinFacing(v);
         v.controls.target.copy(c);
-        v.camera.position.set(Math.sin(az) * dist, c.y + h * 0.04, Math.cos(az) * dist);
+        v.camera.position.set(Math.sin(az) * dist, c.y, Math.cos(az) * dist);
         v.controls.update(); v.placeLight();
         v.render();
         return await new Promise(ok => v.renderer.domElement.toBlob(ok, 'image/png'));
@@ -1259,8 +1267,8 @@
       thumbBusy.add(d.id);
       try {
         const png = await makeThumb(d, buf || await loadBuf(d.id));
-        const r = await api('/' + d.id + '/thumb', { method: 'POST', headers: { 'Content-Type': 'image/png', 'X-Thumb-Version': String(THUMB_V) }, body: png });
-        Object.assign(d, await r.json(), { _tv: Date.now() });
+        const r = await api('/' + d.id + '/thumb?v=' + THUMB_V, { method: 'POST', headers: { 'Content-Type': 'image/png', 'X-Thumb-Version': String(THUMB_V) }, body: png });
+        Object.assign(d, await r.json());
         renderGallery(); renderPhotos();
       } catch (e) { console.warn('thumbnail failed', e); }
       finally { thumbBusy.delete(d.id); }
@@ -1293,8 +1301,8 @@
         (!q || [d.title, d.nickname, d.uploader, d.notes, d.made_for, ...(d.fabrics || []), ...((d.spec && d.spec.fabrics) || [])].join(' ').toLowerCase().includes(q)));
     }
     async function thumbSrc(d) {
-      const key = d.id + ':' + (d._tv || 0);
-      if (!thumbUrls.has(key)) thumbUrls.set(key, api('/' + d.id + '/thumb').then(r => r.blob()).then(b => URL.createObjectURL(b)).catch(() => null));
+      const key = d.id + ':' + d.thumb_key;
+      if (!thumbUrls.has(key)) thumbUrls.set(key, api('/' + d.id + '/thumb?k=' + d.thumb_key).then(r => r.blob()).then(b => URL.createObjectURL(b)).catch(() => null));
       return thumbUrls.get(key);
     }
     function renderGallery() {
