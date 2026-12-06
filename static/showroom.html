@@ -53,7 +53,14 @@
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; cursor: pointer; position: relative; transition: border-color .15s, transform .15s; }
     .card:hover { border-color: var(--accent); transform: translateY(-2px); }
     .card .thumb { aspect-ratio: 4 / 5; background: radial-gradient(circle at 50% 35%, #2a2a36, #15151b); display: flex; align-items: center; justify-content: center; }
-    .card .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .card .thumb { position: relative; }
+    .card .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; -webkit-touch-callout: none; user-select: none; }
+    /* The in-game photo under a 3D card: hover or tap the camera to compare. */
+    .card .thumb img.peek { position: absolute; inset: 0; opacity: 0; transition: opacity .15s; pointer-events: none; }
+    .card .cam { position: absolute; left: 6px; bottom: 6px; width: 28px; height: 28px; border: none; border-radius: 50%; background: rgba(15,15,19,.7); color: #fff; display: flex; align-items: center; justify-content: center; padding: 0; }
+    .card .cam svg { width: 16px; height: 16px; opacity: 1; }
+    @media (hover: hover) { .card .cam:hover ~ img.peek { opacity: 1; } }
+    .card.peeking .thumb img.peek { opacity: 1; }
     .card .thumb svg { width: 40%; opacity: .25; }
     .card .thumb svg.ph-dress { width: 72%; opacity: 1; filter: drop-shadow(0 4px 10px rgba(0,0,0,.4)); }
     .card .meta { padding: 9px 11px; }
@@ -179,7 +186,6 @@
       <div class="logo"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAkCElEQVR42p2bV6wt13nff6tN2X2f3u6559zCW9gkkqJISRRlkSqmZdXQluzE6UBeEiBIXg1GCPKQh7zkLU6B05wYggEhgmyLsQotkyIpkWK7vZfT2+576lp5mH3uvawRNQezN86emTXr6//v+9YSvPsQo9MC8sTMp7+AcF8FHgUOCiGqQgjxzgcQAvGuYRxy9KsA7nxMAFIJnANrHW7/Cedu3eOcw40ece+YpHPuXb+Bc87RxblrDn6GE989s/7XP9inZTSMe9fcbx/PSPi2BXhs6Td/t5+n/2KYJR9TUuGcLSZ5xxPvJGifVPGu0cUd14vv3MJwmIEUhIFC3jGu2/+8c6oOrLjj2h333sm0O99mnSVQ5ueBMv/uhat/8afvpPFtU3yGZ+S3+bZ9cPbxCd8P/6NW5quDNKKXRk4KYQt6hbz1AlG8Xoz+5P6EBHew4o5Pt68FBfHVkuOrn5smjWO+95Md+pFGybeT5hC3RXYHkQI3+n3/HrevAPuaZB3OWedk2YSipH2yPP1uHA//8Strz23v0wqg9rnyHN+2Hz/4hSVjzA+V1J/KbJplNiN3TgohpCgOirPQJ4EsTjHSBrHPjOK8zRxx6x4pBXEKJw9K/snfPsTBaY8Ll9rc2AHPFJKTQtxSqVvvuuM35GjkW/MQt4UibhmkFEIIJbACci3NSanVl+fqh7//P9v/ea/QhOecKmzjOR5Z+HxTKvETJfWxLE9TKaTJsCJzFoksJuBAClAUjHD7DEEgnBhN9LaG7DNrn3gxMkQpJEYJDk+lbG60efGtlN5QoYR7uxqL20y8k35x26mAYMTstzNCiEJ7jFRCCyVzm6VK6mmwTy1UDv/Jzc5/iQAhn+ZpAVih+GMtzV15nqZCCHPnRIQA6UCLQjpOCBwS6QTSFdfkvmRkwSzhBNIJ1B2nFBIpiuleW0/Z2I7p9Cw3NyxKFNcVcvQ9eg7JWKn4X0iJlBIpRuM5gXASd6f2jeZ4h3fe91cmz9NUS3OXUPwxYJ/maaFOc9p9YvHz39Da+8M0T7N94gWC3FlyZ1FCjgYVIEaEw22Jy0IT5B3qvz8Rua8lUiJH9t+oKR57oEKznNFtD2jUQtoDGCYOdYd64wTHlir8o39wLzsbPbZ3k5Hmwcgd3eF/BEIKkEXckSPnoaRE32KIULm1mVHeiYXq0ls/aH/vlHycx7UV4g+tsw7h3uaLi8HlrdcIConfCmkj4gotuE0styRyhxngkEJgM/j4ccXvf3mG+YMTzMxP8MTDHg/eZXFWIG+pejGVUqCYmqlSKXkoIVBCoJ1E2uKd+1JQgHSOPI6x1oIQtwT19hDhhHXWWSH+8HEe12p+6cSTUsp/aZ1FIOSd4cE6Ry5cobqFht+WOIUvkEKgpMT3CnciXGGTaiSR246zUHGs47HfuBvlh4zPzuKFNXb7GlOd4c3T2yglb4UmKSTbewmvvnyDKysxWV74eCn3/Yl4mzDM2DgHPvUJcidI2u2CMUKi3hauhXQ4lJQzeUM/r52zT0tpcC63AqHeBiuEQNrbzm0fBMgRkUIWk/G1YmnOsLaV0o8s1r4dYggBUkosApsPufehuzl2/xFy65GnQw4O2lw8c5P8f7yBMSFKugIcjaDAZqfQxrnpkH4/pdPPELIAUQiBco7MMxz+0pNYJMuHD3Lx//yA4doabwMYtwOsFUIqa9OnJYJPuEL64t3aMqJ5xAHpQLuCq2LkjDwtma5pvvLlQyzPhvhKIEeOUCqB1orcwmCY0mt1ePKzx5g/0CQaDAk8QRB6JHHKzGyVTz+2TL/dYzjMyHOBUrKQdqGOPPn4LEcP18hTN3Ka+yGzuHf11Tc5/5c/wngGr1JC2H0k8U6oK4RzFgSfUAuNI/8W8N6JCsUtoDFSaVfY3348lkWkZbKu+ebvHOZr/+xrVNWQi2c2aA8sUgiiKGc4iJgbD3j4wUX+7j/8DF/95idxgOeFIHUhZevIbcLDjx7lyJEpDDlZNGR9u4e1YLRECMmN6z22tlMckOe2MAfnRiHa0VnZ4PBTT9DfbLH96uuYwC98kXPvJVschOpA48i/eTckvo3qnGMUwm5b3T7X5chj91spY5WU7//ZWS7fGJI7SZZbjh8d4/f+4BG+9PhRvvC1T3D0gaPkuaNUqeGHFRASIRVBqYQfhjjg8MkD3H98hvsO1jn5sYMMugO2d2KkFAxjR5ZZTLlC7d6TiHJInuVIo9HlKktf+A3qRw+R9AdknS5Jv1/4rdzyHgqOAKMONI78K97vcAWr9mO3HIUfZ4tERiCwVtBupaxe3uTMxT5RClkOM+MBz/ybb/Dxzz5Id3UHEfiE9TqeV0L7IdrzEEIitUIbH6U0nufjEHS2W+S9mEd+62Pcc+8BfvH8Bbq9DG0ELrP442MEkxP0r68ikpg4yVj43OMceOBukp1dSDOqB+fZvngFOYwK5/vex/tfuZWx3QpnYJ2gVjZ88+uLTDV9sAJnIc7hwo2MJFcIoXCZY7xZotPu0e2m2CRDo/BLZaQ2KO0hlSkYgERJjTQeUnuE5TJGGVxu6fVy+t0+kxNlbG5HjleS9Qf0LlzGtjo46TH7yUdoHjtMb6cFViCNQRqPhd/4FLJSZeSV3/PQH8yA21CTETOsdWysD8lShxz5AoQgTlwRKkeAJ04c/e6AeNAjGQ5obWwxec8JTKhxeQbW3comnXDFc2GJPE/o7rZIsph4OGTQ6TMcZiNAI0E68mGEqFQYf/ijzHzkJP70BHs31th8/RSdy9cpz0xSO7rMxNHD2PVNNv/mRVSp9J6M+EAGjHBDAXFHgCZKLD96fhtjJJ4oQBJuX5cK12k8TasVMegO2Lh4GR0MKIeOtVM/w6/NMDa7iPY8bGJHhuiRRhG7q1cY7q4SsEnqx6xfvsagH7G3N8AzBc7wJyYoH1kiWFogbFaxw5jLf/5jdk9fxPU6SOnobW/TOXeRzsljyHiIUOpt2eSH0IBb+QY2syitcRaqJYNWgjx12FvjyhE8dRijaO3FbGwMCBgyU1dMzs+iSj5RusPamRs0F+7FrzcAR293m/bKm1THDM2DTbJmCGevs9baYXtX0WkneL4HtTpzn32U8vQkmYDdq6t0r90k7w9oLC8UhOLI8wyb5WAdUauLkPLXZICUpHHKyUfuYXJukp9/7wXmp0s4B7vtFIsr8PfINke5GMqBQnH2zDaHZ6bxskmkHkP7HvXxMpXJASsXzuAPDiBwxN0VZo/OomRI3kuwQiMHNTzb5uypDYQwYCGcm0JUq9hBgvY0gdaYI0sYP0B5GiuKIgjOYZME6Rk2X/oF26urKK3fkwkfbAICtFK0W12ml6f57G/dw+kXL7DVASFcwVnugKVO3MoEw9DnwqlNOkeqzC9liDRDy2lcVkIaj7mlAaeefwGXJRx/8ChC1MCNoVwXkQ6x/ZTOTsz5tzYo+wGWjHhlg9W/+DEYH1UpY/sDdL1K5hwWsHlK2uuRbm1DZgsck0Yoz/x6GoBzaGPoXdukct8Urj7GwKvj8h20r7HWIYREjZCFpyAb+RmtJEmS0+k6uut7hKsBOqxAJyKPB+Sqx/xcia0rHeKtFNnpY70c5wZ01naI2hGDWBENc7RRCCuR/SHRXo/pL34aUymx+do5aksL2NyS5RlCSeK9Fq3VDYTLkJ5PkiuyDyDxA3GAlBLpFA+cbLB9fYeo3OSzX/kEp54/dSv9VRShrFk1fPqxadp7KUkKUgqS1FGrSpam6vT3WkiZM1jfJt7tMNwaIMjp9WKGa6CGGa3rKwx6LbYubOCEz2vXN7l0vYtnCjk5C/V77sIpwc7Lb2BCn9RBHkcQJXTPXSJaXYc4BmexNsfmOc79mmEwjS3zMz7TU1VOnV0huflL7jp5kMe+8Rg//G9/Ra1RxeYWZx3HjtZ4+u/cRzR8jed/tg1IAmO4drOP/VSVeG2LvWsrpHsJUgusVZiGj/Acq9eu0L+yDaEgnKsS9XLUTIWz53fQThbqbB3l48v4jSo7v3gLlWW4OCXe2sG6vKgSxxHkGUoIchwuz4uQ+2E1QIiiVD05XubkcoMozri5HmOU4szLZ3ngqYdxqWX90ip+6COEoNdL2VrtcPp0hyQFJQSeUUTDjIXFKg3tM+x18EoecS9DlBTD3QhnE/ppj/bGkNp0mSTKELrGzU7E69cjqnctkzsoHVrAa9Zp/eIUOs+LiJNliDiFJMUlCdgii5RSYLOcJM6QShTO+v20/P0g8P7hB2aUyxdZns7hh//5B9z9xH2MzY5jM4tUikEEL/18j+6gqB+o0amlx/lzG+iSIekmhBMVTBiipMQoi93LqVVL2JLFSejd7ICSXDi/htecYPy+YwQL06AU3dfOol1+q8DigCDQHJgpcfRghROHq5xYbmByR22yyZO//yR+OcTlFiHEr24CjsKGd3eG7LUTHnxwhtde3yuyuNCjt9Hmle+/zCe/+Rl++Ed/WaTcQpDn4GtNo2GQFnxPkCbQ2o3JSh4mKKEDn/KkJtrq4Zc8wOGpEs0FRz4q/ufasbHZJdvtsXr9Bs5ZbJahlMAhsMJhLVRCRaUsGMYZvSH4vmR6XPPZLxyhU2oyiBNcXoAt9z5RQH5AHoQykr3dITrUfPSBKWxiSeMcvxSw9uZNrp+9xkd/+2NkgwRfaZbmSxxeKHNiuc7UeEBmIbWCwcCSS4kyIVmcUR4rUZmsoFWAVyshrGR8rI5NW3i+JhcSkVlKvsDXYCQYo0ZFVZBIjFF4BjZ3M3bbOe2eZW0j5s3LMXFjgSNLNdqnLxB1hkglP3wUcM5R8g3xwNHaGvKJxxeZmfbIkwxfa6rVkP7NTaaOzzI1VWOxnDE3WwYHq+sxW3spaeZQRqGxPPjJafwsQxtHuVzCOYkIDc5BHg1JtnvM3LuIrIBf87l0rk2ajVpnFNWhousyKnEIB06QWYFWBRaJ44Rv/POv00kSzv/1KT56osLFqx2iLLtdKf5Vo4BzUClp0khwbaXPn3/3PEtLVR56aAYhBDbNcZlg9ewFguNHiKMhv3xthzgHcoHnKQJPIa1idtpjbsHQ6abUDzQoTTbQnYyo3UWaDCkNrh5SmZtAhAYlYHbKp9dJEabo7GXKkluLdQ5kkZlmOUU3SUii7oAn/v4T7LXbvPi/nkMmOQ/ec5TFAxVePT0kDD4kEpQSdvZiQhMghWN9a8j6Rky90sMYge9BmknigUVcO8X43YsktgU2R+siAhgMkxMZX/q9j2BUgBDgV6sIpdBliRwKRN+SJRKhBWl3k2g7R/mO++6bpNveZG3LEfiKQT/h4UcnyW3O889voQzktsgie+0Bn/rWp9GB4Qf/4S8IPE0uIBrklKsBNreMika/ug/YB0ICh7CAk2ijEQr6Q8v2Xk63m5JZhx1m9K5s4k9V0VJijEY5zUQz5et//0GmmjPsXtyjPHsAWZ0gixVZbwC5pN8aMEgScFV2bg7Z2Vpj69wOfp7y6SePcnDBxzjwPY9h3zLs26JWKARaSYbtPh/90kPosseP/9NfUQ0DhFIIC8YU6fsH0vjBybC7VQJzDsolybd+7xAzkwHCCbRSKAHKKPLOgGy7i+drPKmphhFf+tbdhHHAzqULNGcPUT9wAJl6aCqIJGTn0iZJ7lGrzaI9zdrFLa6/uYGQBtuP8fMun3zyfg4fDikFOZcvdTh9eg8hBXkmiboxRz9zD17N52f//Sf4nsKOUvhGLaBSU2xv9tBGvm8U+P/UA/YbI0VYjOKcH//oJq1OBkKSpqCQ2NyCVqgUkAYtU37zd45Rt3Xa6zdozs1SmqzjTETehp0rlxgkEaW5OWynR5q36HdSBsMhuVUkWUq9OYVf8snMgI9/7hG8n/01rd0BSQ6phWTgcNNH8caq/OJ/vYzxDciixaaF4/jxBjjF7naMNhLcr1MR2q8CuwJd5bngjTd7eJ5gvKGZaPoEgSDPMmzmyLKckuvwyGcPsjhzkI1XL9CcbxA2Juiu3CQatshkgD87QRVNvLdLFKS4HcXG+g1CHdLz+iQtS/lYiUplCqcs29tt7rrnUd548cf4eChjEcdnyUsV0ktneeDBgBsrEds7RStsasbj5H11nv/JKqndL9P8GgyQo6AjpCDPJVpJPnKv4cgRj7Gmj9QeSSLotxP6rRjPCB59eJFSucn6uStQyklVTru1im5UKc8dxvdC8p02UdxC6IxAVbnZW8V3Bh0q0u2IoFQm7g8Zm5I4WWNsOiHptzj20U/zxs+ehfIswioqq1cJGwFTs3DP/VX2Wo6r5yJO3jPB5bMt1rf7WPHBOv6BDMgtSKOIkpzp8ZzPf36cxeUGOEeeODY3esSDwh7jBA4fmqNWOkSe7TB9bBxTbxKUy3jlEtorE7dbROs3MbWQ0IxjRZ/Tl14h2o5ZPnGIK9fOkSc5uqzJBg5nBCK3VOrTjC9cQ61L7nn0SZ79wUvotM1eKWZyylCvNyk3Ag4sG558wvDiT1d44cVtnDdaeeLer/D/QUDIQqPqkUaCmamMJ5+oMDM/Rlgu0e2mnDu9w7kzPVZupqzfzBkf03z8kw+wc/Y6aSdGZwJPabQx2DQiaW+BdPjjE6iBxOZ9zp4/Tfdqj8MnjiArjp2NXaJ+SrVRpTk+jS4LgqCCLlcIKxUyu0fZTFGpGc68eoNuv8TmRsagl7K0EDI7XWYYJ/iljEZTcfbckMRmZC5DvA8H3pMBSgp6g5zffHKSp786QaMuKJVK4By/eHGbHz3b5tIFSzQ0DHuaZsXyjT/4FGoY4XRMaaKEV/eQvsXJomjihTXC6hgit+z21nn1h3+D2FPc9dBH8Md8Wptr9Hb6+H4JYRxTM/NYlRBWG5iJOsJT+GVF+9oVpuePo8OY3bVdpmaa+Epy+lSXt95cZ2paEpZ9pmcMmpi3zveLGt2HMQHnHJ6RXDi7w/H5hMUD4wwGlr/88w1aLcXcnEcSebR3HHPTlr/1zYdQ6wmDfg+hPPLc4ZSH9Mt4skx5agpVr7K3cpkLL7zM5pkNFpaPcOCeI6RJjFfx6PUH+KKEXxdEcQfje+D7UEroXjqPJCQZtjHlHtn2BT7xuU+jNbz+0g3W+o7+ICaKc66urPDVr00wOxdwaElxcA7Orzh8I94TCL23CQjIcxhvKCYaIe12glGO6emA2UlLllpqQcbSUoWn/8HjhFFOa+MmwUQJr+ZRHq9QGgsx4yGRSFi5dJ4LP32Jqy+eIdmIObC0zMGP34PDYcqCuLfHjTPXmTuwTL/XJrEJB0+cRNiUtJuSbSdkQZ+r566wc6WDVylTNpLZw8e4fuUmV67uoo1EaBimglOn2kzNGnwZsTtQXLk+xHsfBugPygZ9XzHe9PnlGxlXr/T58lMhr563XL3msXwg47HHx7j6yin21tbRSsLqGl5g0MaQJimDdo9yWGJscopGvc7EoSmSNKFxYAohBKYiUcLn4pvXsANBdbLB9tYqDovD4tcnCepV9sZWefF/P8twM2Z8fgIXJ0SdNfJoh089eRd7uztcvpGCcPga9lqWrW6T5YcWGTz/MlKKD4cDhBBkac7sbJk4Frz2Rgoy4JevJYw1PW6sCE4cqdM+tcPWZodSIyTwispQaAOIIR9YmuVx7rr/GOP3HiLq9WhfvImHotRooKsKG6V0WltsXd1hdn4em2cY42HjnKw/oHpwmmsXTnH5h29QkeO4Spteq0WaDBhczOh3YhrVJvcerHBzbZckL6BvWPJ4+SfnefIrv8Ps0TbJqy8SBqUirP0qUNg5h+crLpxrI0TKxGSRdGxsKcabEUsHEnpdqE9NUJpqsLB8gHKjzPIDxzj44AnGZicwZc383Ys0TizgjCPpFDE5rFfQZYnwDLmNeeO5lxirTFCZbhYdKGeL5Tg64Y0f/4hL//cMy3efZPmBZYJySEk38PIyVdlEh3Wa4w0yK8hyN+pOObSWtFrw3f/0LFrEgPxwBRHnwGjHjTXNa2/2eeA+Bc4yjBUvvSII/Ywk2WCl3WLx6BJuGDGxOE15rEoaRXT2WgQ1j/HZcfy5cWyakQ+HeLWAYK6OV/ER+ZDXX/wFqq+ZXZ4v2u2eQgqF1HD12iU2Xlln6fhh6gcnaCw0GVuewNR95k8cYmpxjIVDS2ynCa9daCGkettKVaUk45UuqxfOoz3vffsC8oPqAb4Pl69I6jXJWMORZ4I8C7h0NWBrz7BwbBltE0pjIWOHpnF5xrDVZmhjZo4vUpppgkvJkgTdLOGVFOVmmTSPefH7f8XO6xss3XsM5Wu0LDpRphQy7PbYXdll/vghHBlxu4s32eTAvctkOmfQ61Obn6ARWGqTi3T6WVEhFA6tBN1exj33etx/fw2pzKjP/2GzQcdoUYLHzZtD5mdysswilMSIAV986iHGjEaIlNn7ltFGkUZDunttwsmA5nQTPd3A5SmSHD/wUOWQ6+fP8tM/+T7DGxHT85P45RCcQBkPKQXGSEplTXe4h1fLML5CKYlTiupMk9m7Z2nv7SIRlCZKzDU1X3zqQYSNQGh6vZzDhz2+9c1FfF8X9SP3a6TDDpDCEsdwY9UR+AlWSLKozze+9SBHDjZJuttMHJmmPNMkGUYMdjvEIuHIY8epzDeQvmDQ6bC1vsKZ137Jy//3eU4/+yZjus7C4XlKjSrSaJxzaM8AgiBU+HXNzsYmr7zwKmutFVpJi357CzNW5eB9h/AnfNpr25QnxjClASdOzPLE5z9Ct91m+ZDgy79VQ7iMLJdsbmV8QHP4vaOAFBAljuN3a6aqxZObO4Jht8Pv/t17efjRu4h3Vpm4a5bK4ixxp0vc69Nr9wimDGvnr3Fp9xwbNzZI9gaQ5gzbMc16neMP30NtokF7dQPt+0hjsElWODCl8Cd99i72EZ6mpKvsndvh8guXMFWfscVJqmM+NDw6Kz2aw4Ty7ATtqzd46MGTDPvbBP4VBp2QXZnx8s8HrG5ojMk+HAMKJyi4dC2lcVTRGxrOn094+htHefw3TtJbucHkffNov4LNLMPNHaJWh9hG9NY67P5ijaBeorOxS1l4KM/Da3osHJmnOTVG7hzKFHmCVopMgFACHQqE8Ehji9IOHUjGqw1kLhj2Y7bPbWCrNZIwQ5cDOustxusTNBfH2L10ns98/glee+WH9Ho3eOus4MWfOzy/KM2LD+MD3Kgm2O8LXn5d8drrKV//8gm+9PWPs3vmEiYQYEo4L6S/tkXc7zPo9tCjRVSzH1lEVAK0g5nFaUq1ECkE1WYDGfjF+kIl0aGPMIV+Cq0wVUVq41EJXDBMBxgvwKsEjE02UUZRX5okaASozBDt9ojWW1QWZpg4OUu2d4GPPvx5drfGeO5vIjzPvG/4+5VKYtoI8nzIFz8/w2//7v1s37hKMO1TPzpDeaJO3t4j6fXIkhSbpigpqPsNWv0W29sbjNcblGslhIBSpYRfLRVEy1GXKfAQSoCwKE9gmiHpMEEbjdaGXOaYio8fKoznMTk+wdrmDYw1lFxQaN9eTLo7ZOzwQaaPjaHiq3zxK0/x0L2TRHH8vuXwO03gPbPlYjlMzomFMg+cLPGj//bnCCeIbU7z1as0ZutUJqsEvsQFFlkXJJ0hw35Ma6uLiqE+Vwcgi1OaM5P4lTLS6GJ9kJIoI4tsUTl0uajkiixHegqtNciMPM0oN6v0toZMzk6w/dYW28N1xsfG8UJFJDxWr6yQXr3O+tV1hlsd/PJFvvLlk2z/8Suc30j4AB447aAvEJV3xgqBIMsti3NlBtd60IYMS5oIom6Py6c2yMmQgSSsBfi+h00ShJWUVRlTUfglH+scQkB1rIophwglwRZtLqElkIHI0TWftN8FLJ7vYYwhtRkplmqpxEAOUVKxfHCJ6xevsdbdIb+2jRKSPLGITNJJcpTShEGM7aYszoS8tbKHes9ESOBwfS1w16WQJ23RRJd3wmGpFNdX+zy61MDmku1uwuRkGZH0CcoNBv0BcZowHjQZmxonrIQIm9PdbRHFEX4Y0N3r4Pk+5UYNFYwQmbPFQmoNkCN1jgwUdjtCegrjaaSW+NIRZRHjpornS9IooTEzTlAqsbexy+b2DoPuEN/3wVim63W6ztEohRipubnRQWmFc/k7ldxKIaR19rrE8YIQcr/5dPsOB9USnF/p8/Pzu6RK0RyboVGSjE1PUCqFZFlOs9lgbmGK5vwklckmUmtsnhGGAVJK4kFMWC0T1CrI0MPlI9QmHULmCFKC8RJpr4VUpogYngYhCAOfKOuBFYQVTR4nKCmozUzQmGwwNtYArQhCn6mZKRplj3p9jH6a8caVHa5uZ3havkv6DueEkOB4QQohv+PesVReSkgSOHlY8Qdfq7DR2UL4U0zXBfXxGr4xdDtdvMCwsDCDVyoR1qu4LCOLhjgLYbVMlmVkSUK5UcGUA6TR5GmKxY42V6WYssSbqDBc30GHBjUiyDnwQ58o7gFQHq8gNdgsRxlJdWaCSimgWqvQH0YoT1NqVBnXOaY8xc/ObGOFKpCgeNf6R+mcRQj5HWmuDn+UW/u6FAqHy+9cH5BZaIYJn/nUIyxMVmnUDdr36O51iYYRMwuzVBs1qvMT6ECTRxHpMKY8WSYcrxD1hoAjrJeRgS7aU3mKs1lh+9Khaz69le3R/i+LMhI/9ACL0ZosL+p6YbOK3whIowSXZ5QbFRozE0xNjqG1pLPbxniasCSZq3v81uc+icmH5O7t1UCHy6VQ5Na+bq4OfySf47lMOvevpZACd3vXkpCCZDhEiJNMNxZoNFN0WKa33aW1tUdYqzA1N0U41SAYb5LHMVk0JM9Txu6aRPmSYaeHVw4JqgG6EgIOmyXFd57gNzzyHPobeyi/wGTKMxivWEYrhEBpR+QSpPQoTYVkSUw2jArHOjdBY7LJ5MIMvW6P7vYe1ckmPm3uOTTBV7/wCCId4O6M9k44KaSQzv3r53guk0/ztHrh+rN/luXJ94wyGudShMTahFLpEMdPfpRmo0VluoIIwXopsixYPnyQIDBUlw/gBGT9IUkvwoQe8caA7uouSRJTmajjVTx02SdPI3KbkKYRumIIJuu0rqwgTLFR1QmBDst4vkIZQ5pZao0S3f4eIDFljVSQRTF5mhDWy1QmqkxNj1OZaNDaadPebtFYnEUNVvnY/Ud54CMniaIIWSyWTI0yOsuT771w/dk/e5qnlfwO33GAdDl/L7PpeaWMwbnUOqhVfIJohbBaob/eZ+9Gm62VPRaPHmTqcJ3a0XmU1qS9PnEU4RTowJDnGb12FysFlek6qmSQWpJHfbLhAF0S1I9M0FvfJY2GKK9Y9YEUqCBEaUVYMkSDiPp4g25vjyxOkVoSjPkkw5ikN8BaR31+mlLV58CRg2Q4dtZ36bd7jM2O4Q1uUg5NsULIuVQpYzKbnnc5fw+Q3+E7Thbd92d48eazu9bxBevys0YZ45zIjBja+swYcXtAd6PN+tU1ylOTNMfG0aUm5QNzoIt1f0lviCxpZEmQRBHd3Q5hs0zYMJhagDSSfNAlaCgqB+q0bmwSdXpIT7wtX1fGoI2mUg1JooRytUyU9OgOu7gYwrkKaEHcH5K0O5hKidrCDLWKz+KJo/T7Q3aurhPHCVMLTUy6Zy0iM8oY6/Kz1vGFF28+uwvPFOGweO237TM8I1+69oOrcTR8zJJ/V6F0uVKX+SBy3a12vrW2Y52Cg4szBJNVancdIW8PiVb2cK6P1xRIr9hf3G31GPSH1GZKSBljKj6OjGC2gqobNs/dJO4PEBqkAicduLwASMZH+T6VWgnrBEJqgkCzubOOxEOXAsKxgGQYEfcGJO02lYVpStNjTE+PUZ+epNfu2Z1ra7nIUldrNKV0Slvy78bR8LGXrv3g6jN37B++tUnqOZ5z8Ixc6/3X/rXdC39a8+bPPnRk4uDhhjffWe/IQZKKuz52L/VaifLSIioIiLY2iHY69Fe3sC7DH/NwStDvDfAbPgv3ThOOVwjn5rA2p7e2wd7VDfLcYsoGv+pjkwRnQQcarxTgVcdJBl3SwYDdrQ5hyScIPbbWdpibX0JIhylJhtsD8jRHKYFXqxBMjJO124xPTtLrdIXrxNITiMs7g5+/cOrGv3h19Yd/uNa7NtjfJvw+ydC3LSCe4Rl5fu+nf/rP/+u/f2R9o/tUfxD90SCK3jzz2unO1d2eE15AsrlJvNsmHvbJsdjE0Vvts3djl0G7z/jhCbyyh1cpQ5bRv3aZ/uZOkf1pUeQBzmGzIvDkaY61Fml8tBdgjCIo+7S2WzTGG2TJgN6gi+1l6LLGlDVZnJD0hwxuriFtBmPj7syZ851Ot/tmiv2jtdXdp/7pf6k/cn7vp39aSB1x585xgP8H1iGuQQcWUbYAAAAASUVORK5CYII=" alt="" width="28" height="28" style="vertical-align:middle;margin-right:8px;border-radius:6px">Dress <span>Showroom</span></div>
       <div class="nav">
         <button class="nav-item active" data-view="photos">Dresses</button>
-        <button class="nav-item" data-view="gallery">3D</button>
         <button class="nav-item" data-view="detail" id="nav-detail" disabled>Viewer</button>
         <button class="nav-item" data-view="compare">Compare</button>
         <button class="nav-item" data-view="fabrics">Fabrics</button>
@@ -197,25 +203,14 @@
         </div>
         <div id="ph-queue" class="ph-queue"></div>
         <div class="toolbar">
-          <div class="seg" id="ph-filter"><button data-f="all" class="on">Everyone</button><button data-f="mine">Mine</button></div>
+          <div class="seg" id="ph-filter"><button data-f="all" class="on">All</button><button data-f="fav">Favorites</button><button data-f="mine">Mine</button></div>
+          <input type="search" id="ph-search" placeholder="Search title, uploader, fabric, your names">
           <span class="muted small" id="ph-count"></span>
         </div>
         <div class="grid ph-grid" id="ph-grid"></div>
         <div class="empty hidden" id="ph-empty">Nothing here yet. Tap Upload to add dress files and pictures.</div>
       </div></div>
 
-      <!-- Gallery -->
-      <div class="view" id="view-gallery"><div class="pad">
-        <div class="toolbar">
-          <div class="seg" id="filter">
-            <button data-f="all" class="on">All</button><button data-f="fav">Favorites</button><button data-f="mine">Mine</button>
-          </div>
-          <input type="search" id="search" placeholder="Search title, uploader, fabric">
-          <span class="muted small" id="count"></span>
-        </div>
-        <div class="grid" id="grid"></div>
-        <div class="empty hidden" id="grid-empty">No dresses yet. Upload a .glb from the exporter or a .dress from the Sketchbook.</div>
-      </div></div>
 
       <!-- Detail -->
       <div class="view" id="view-detail">
@@ -415,28 +410,44 @@
       try { [PHOTOS, DRESSES] = await Promise.all([api('/photos').then(r => r.json()), api('').then(r => r.json())]); } catch (e) { toast(e.message); }
       renderPhotos();
     }
-    const phVisible = () => PHOTOS.filter(p => !p.dress_id && (phFilter !== 'mine' || isMine(p)));
+    let phQuery = '';
+    const hit = (...xs) => !phQuery || xs.join(' ').toLowerCase().includes(phQuery);
+    const phVisible = () => PHOTOS.filter(p => !p.dress_id && phFilter !== 'fav' && (phFilter !== 'mine' || isMine(p)) && hit(p.title, p.notes, p.uploader));
     function wallItems() {
-      const cards = DRESSES.filter(d => phFilter !== 'mine' || isMineD(d)).map(d => ({ t: d.created_at, d }));
+      const cards = DRESSES.filter(d => (phFilter !== 'mine' || isMineD(d)) && (phFilter !== 'fav' || d.favorite)
+        && hit(d.title, d.nickname, d.uploader, d.notes, d.made_for, ...(d.fabrics || []), ...((d.spec && d.spec.fabrics) || []))).map(d => ({ t: d.created_at, d }));
       const loose = phVisible().map((p, i) => ({ t: p.created_at, p, i }));
       return cards.concat(loose).sort((a, b) => a.t < b.t ? 1 : a.t > b.t ? -1 : 0);
     }
     function coverSrc(d) {
       if (d.cover === 'photo' && d.photos.length) return phSrc({ id: d.photos[0] }, 'thumb');
       if (d.cover !== '3d') return null;
-      // Not thumbSrc: the Photos view paints before the three.js half of this script has run.
       const key = 'd3:' + d.id + ':' + d.thumb_key;
       if (!phThumbs.has(key)) phThumbs.set(key, api('/' + d.id + '/thumb?k=' + d.thumb_key).then(r => r.blob()).then(b => URL.createObjectURL(b)).catch(() => null));
       return phThumbs.get(key);
     }
+    // A 3D card keeps the in-game photo underneath: hover the camera (or tap it) to compare.
+    const CAM_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+    function addPeek(el, d) {
+      if (!d || d.cover === 'photo' || !d.photos.length) return;
+      phSrc({ id: d.photos[0] }, 'thumb').then(u => {
+        if (u && !el.querySelector('.peek')) el.insertAdjacentHTML('beforeend', `<button class="cam" title="In-game photo">${CAM_SVG}</button><img class="peek" src="${u}" alt="">`);
+      });
+    }
+    document.addEventListener('click', e => {
+      const cam = e.target.closest('.card .cam'); if (!cam) return;
+      e.stopPropagation(); e.preventDefault();
+      cam.closest('.card').classList.toggle('peeking');
+    }, true);
     function renderPhotos() {
       const items = wallItems();
       const nd = items.filter(x => x.d).length, np = items.length - nd;
-      $('ph-count').textContent = `${nd} dress${nd === 1 ? '' : 'es'}${np ? ` · ${np} loose photo${np === 1 ? '' : 's'}` : ''}`;
+      $('ph-count').textContent = `${nd} of ${DRESSES.length} dress${DRESSES.length === 1 ? '' : 'es'}${np ? ` · ${np} loose photo${np === 1 ? '' : 's'}` : ''}`;
       $('ph-empty').classList.toggle('hidden', items.length > 0);
       $('ph-grid').innerHTML = items.map(x => x.d ? `
         <div class="card" data-card="${x.d.id}">
           <div class="thumb" data-cover="${x.d.id}">${x.d.spec ? placeholderSvg(x.d.spec) : DRESS_SVG}</div>
+          <button class="star ${x.d.favorite ? 'on' : ''}" data-star="${x.d.id}" title="Favorite">${x.d.favorite ? '&#9733;' : '&#9734;'}</button>
           <div class="meta"><div class="title">${titleHtml(x.d)}</div>${realLine(x.d)}<div class="sub">${x.d.made_for ? 'For ' + esc(x.d.made_for) + ' &middot; ' : ''}${esc(x.d.uploader)} &middot; ${fmtDate(x.d.created_at)}</div>
             <div class="badges">${x.d.photos.length ? '<span class="badge">PHOTO</span>' : ''}${x.d.spec ? '<span class="badge">DRESS</span>' : ''}${x.d.has_model ? '<span class="badge b3d">3D</span>' : ''}</div></div>
         </div>` : `
@@ -446,12 +457,14 @@
         </div>`).join('');
       for (const el of $('ph-grid').querySelectorAll('[data-ph]')) phSrc({ id: el.dataset.ph }, 'thumb').then(u => { if (u) el.innerHTML = `<img src="${u}" alt="" loading="lazy">`; });
       for (const el of $('ph-grid').querySelectorAll('[data-cover]')) {
-        const src = coverSrc(DRESSES.find(x => x.id === el.dataset.cover));
-        if (src) src.then(u => { if (u) el.innerHTML = `<img src="${u}" alt="" loading="lazy">`; });
+        const d = DRESSES.find(x => x.id === el.dataset.cover), src = coverSrc(d);
+        if (src) src.then(u => { if (u) { el.innerHTML = `<img src="${u}" alt="" loading="lazy">`; addPeek(el, d); } });
       }
     }
     $('ph-grid').onclick = e => {
       if (e.target.closest('.pen, .rename-in')) return;
+      const star = e.target.closest('[data-star]');
+      if (star) { toggleFav(DRESSES.find(d => d.id === star.dataset.star)); return; }
       const c = e.target.closest('.card'); if (!c) return;
       if (c.dataset.card) threeP.then(() => openDress(c.dataset.card)); else openLightbox(+c.dataset.i);
     };
@@ -485,6 +498,7 @@
         <path d="M40 50 L60 50" stroke="rgba(0,0,0,.25)" stroke-width="1.5"/>${collar}</svg>`;
     }
     $('ph-filter').onclick = e => { const b = e.target.closest('button'); if (!b) return; phFilter = b.dataset.f; $('ph-filter').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); renderPhotos(); };
+    $('ph-search').oninput = e => { phQuery = e.target.value.trim().toLowerCase(); renderPhotos(); };
 
     // Decode in the browser and re-encode through a canvas: this drops EXIF/GPS and
     // turns whatever the phone gave us into a plain JPEG (PNG kept when it has alpha).
@@ -622,7 +636,7 @@
         try { await run(row); } catch (e) { row.className = 'q err'; row.querySelector('.s').textContent = e.message; }
         renderPhotos();
       }
-      if (groups.length && threeReady) { renderGallery(); fillCompareSelects(); }
+      if (groups.length && threeReady) { renderPhotos(); fillCompareSelects(); }
       setTimeout(() => { for (const r of q.querySelectorAll('.q.ok')) r.remove(); }, 4000);
     }
     // Files dropped on a card (or added in its detail view) join that card.
@@ -640,7 +654,7 @@
         } catch (e) { toast(`${f.name}: ${e.message}`); }
       }
       renderPhotos();
-      if (threeReady) { renderGallery(); fillCompareSelects(); if (current === card) openDress(card.id, false); }
+      if (threeReady) { renderPhotos(); fillCompareSelects(); if (current === card) openDress(card.id, false); }
     }
     $('ph-input').onchange = e => { uploadFiles([...e.target.files]); e.target.value = ''; };
     let dragDepth = 0;
@@ -971,6 +985,8 @@
         }
         this.pivot.add(model);
         this.fit();
+        this.frontAz = dressFront(this);
+        this.resetView();
         return this;
       }
       clear() {
@@ -1084,9 +1100,10 @@
         const fitH = this.radius / Math.sin(fov / 2), fitW = fitH / Math.min(1, this.camera.aspect);
         const d = Math.max(fitH, fitW) * 1.3;
         this.controls.target.copy(this.center);
-        this.camera.position.copy(this.center).add(new THREE.Vector3(0, this.radius * 0.18, d));
+        this.camera.position.copy(this.center).add(new THREE.Vector3(0, this.radius * 0.18, d).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.facing()));
         this.controls.update();
       }
+      facing() { return (this.frontAz || 0) + (this.flip ? Math.PI : 0); }
       detailZoom() {
         // Zoom onto the dress surface in front of the camera (or the picked panel), never its
         // centre: that put the camera inside the dress, on the stand's pole.
@@ -1211,7 +1228,7 @@
     // pictures (form from finial to feet, centred, square), so they sit among game photos.
     // Bump THUMB_V (and dresses.js) when this look changes: everyone's browser then
     // redraws the outdated ones in the background.
-    const THUMB_V = 3, THUMB_W = 640, THUMB_H = 640;
+    const THUMB_V = 4, THUMB_W = 640, THUMB_H = 640;
     const PHOTO_BACKDROP = new THREE.Color().setRGB(167 / 255, 185 / 255, 194 / 255, THREE.SRGBColorSpace);
     async function makeThumb(d, buf) {
       const box = document.createElement('div');
@@ -1223,6 +1240,7 @@
         v.scene.background = PHOTO_BACKDROP;
         v.ground.material = new THREE.ShadowMaterial({ opacity: 0.22 });
         v.asCut = true;
+        v.flip = !!d.flip;
         await v.load(buf);
         if (v.mannequin.length) v.setMannequin(true);
         if (v.panels.some(o => extrasOf(o).panelIndex != null)) {
@@ -1232,7 +1250,7 @@
         v.resize(THUMB_W, THUMB_H);
         const h = v.size.y + v.base, tan = Math.tan(THREE.MathUtils.degToRad(v.camera.fov) / 2);
         const dist = Math.max(h / 2 / tan, Math.max(v.size.x, v.size.z) / 2 / (tan * v.camera.aspect)) / 0.985 + v.size.z / 2;
-        const c = new THREE.Vector3(0, h / 2, 0), az = mannequinFacing(v);
+        const c = new THREE.Vector3(0, h / 2, 0), az = v.facing();
         v.controls.target.copy(c);
         v.camera.position.set(Math.sin(az) * dist, c.y, Math.cos(az) * dist);
         v.controls.update(); v.placeLight();
@@ -1240,12 +1258,25 @@
         return await new Promise(ok => v.renderer.domElement.toBlob(ok, 'image/png'));
       } finally { v.dispose(); box.remove(); }
     }
-    // The game turns its mannequin, and exports keep that turn. Its shoulder line (the long
-    // axis of the chest band, seen from above) gives the way it faces; 0 = +Z, the viewer's front.
-    function mannequinFacing(v) {
-      if (!v.mannequin.length) return 0;
+    // Which way the dress faces (radians from +Z, the viewer's default camera side). The
+    // exports keep the game's turn and their front is usually towards -Z, so never assume:
+    // the pieces the game names Front vs Back give it; without those, the form's shoulder
+    // line, on the side its bust sticks out.
+    function dressFront(v) {
       v.model.updateMatrixWorld(true);
-      const pts = [], p = new THREE.Vector3(), box = new THREE.Box3();
+      const p = new THREE.Vector3(), side = { f: [0, 0, 0], b: [0, 0, 0] };
+      for (const o of v.panels || []) {
+        const name = String(o.userData.panel || ''), f = /front/i.test(name), b = /back/i.test(name);
+        if (f === b) continue;
+        const c = new THREE.Box3().setFromObject(o).getCenter(p), s = side[f ? 'f' : 'b'];
+        s[0] += c.x; s[1] += c.z; s[2]++;
+      }
+      if (side.f[2] && side.b[2]) {
+        const dx = side.f[0] / side.f[2] - side.b[0] / side.b[2], dz = side.f[1] / side.f[2] - side.b[1] / side.b[2];
+        if (Math.hypot(dx, dz) > 1e-4) return Math.atan2(dx, dz);
+      }
+      if (!v.mannequin.length) return 0;
+      const pts = [], box = new THREE.Box3();
       for (const o of v.mannequin) box.expandByObject(o);
       const y0 = box.min.y + (box.max.y - box.min.y) * 0.62, y1 = box.min.y + (box.max.y - box.min.y) * 0.8;
       for (const o of v.mannequin) {
@@ -1256,10 +1287,10 @@
       let mx = 0, mz = 0; for (let i = 0; i < pts.length; i += 2) { mx += pts[i]; mz += pts[i + 1]; } mx /= n; mz /= n;
       let xx = 0, zz = 0, xz = 0;
       for (let i = 0; i < pts.length; i += 2) { const dx = pts[i] - mx, dz = pts[i + 1] - mz; xx += dx * dx; zz += dz * dz; xz += dx * dz; }
-      const shoulders = 0.5 * Math.atan2(2 * xz, xx - zz);   // angle of the long axis from +X
-      let az = -shoulders;                                   // its perpendicular, measured from +Z
-      if (Math.cos(az) < 0) az += Math.PI;                    // the side nearer the viewer's front
-      return Math.atan2(Math.sin(az), Math.cos(az));
+      const az = -0.5 * Math.atan2(2 * xz, xx - zz);         // perpendicular to the shoulder line
+      let fwd = 0, back = 0;
+      for (let i = 0; i < pts.length; i += 2) { const t = (pts[i] - mx) * Math.sin(az) + (pts[i + 1] - mz) * Math.cos(az); fwd = Math.max(fwd, t); back = Math.max(back, -t); }
+      return fwd >= back ? az : az + Math.PI;
     }
     const thumbBusy = new Set();
     async function uploadThumb(d, buf) {
@@ -1269,7 +1300,7 @@
         const png = await makeThumb(d, buf || await loadBuf(d.id));
         const r = await api('/' + d.id + '/thumb?v=' + THUMB_V, { method: 'POST', headers: { 'Content-Type': 'image/png', 'X-Thumb-Version': String(THUMB_V) }, body: png });
         Object.assign(d, await r.json());
-        renderGallery(); renderPhotos();
+        renderPhotos();
       } catch (e) { console.warn('thumbnail failed', e); }
       finally { thumbBusy.delete(d.id); }
     }
@@ -1282,62 +1313,18 @@
       })().finally(() => { thumbQueue = null; });
     }
 
-    // ── 3D state ──
-    let filter = 'all', query = '';
-    const thumbUrls = new Map();
 
     async function loadList() {
       DRESSES = await (await api('')).json();
-      renderGallery();
       renderPhotos();
       fillCompareSelects();
       refreshThumbs();
     }
-    function visible() {
-      const q = query.toLowerCase();
-      return DRESSES.filter(d =>
-        (filter !== 'fav' || d.favorite) &&
-        (filter !== 'mine' || d.uploader.toLowerCase() === String(ME.name).toLowerCase()) &&
-        (!q || [d.title, d.nickname, d.uploader, d.notes, d.made_for, ...(d.fabrics || []), ...((d.spec && d.spec.fabrics) || [])].join(' ').toLowerCase().includes(q)));
-    }
-    async function thumbSrc(d) {
-      const key = d.id + ':' + d.thumb_key;
-      if (!thumbUrls.has(key)) thumbUrls.set(key, api('/' + d.id + '/thumb?k=' + d.thumb_key).then(r => r.blob()).then(b => URL.createObjectURL(b)).catch(() => null));
-      return thumbUrls.get(key);
-    }
-    function renderGallery() {
-      const list = visible();
-      $('count').textContent = `${list.length} of ${DRESSES.length}`;
-      $('grid-empty').classList.toggle('hidden', DRESSES.length > 0);
-      $('grid').innerHTML = list.map(d => `
-        <div class="card" data-id="${d.id}">
-          <div class="thumb" data-thumb="${d.has_thumb ? d.id : ''}">${DRESS_SVG}</div>
-          <button class="star ${d.favorite ? 'on' : ''}" data-star="${d.id}" title="Favorite">${d.favorite ? '&#9733;' : '&#9734;'}</button>
-          <div class="meta">
-            <div class="title">${titleHtml(d)}</div>${realLine(d)}
-            <div class="sub">${d.made_for ? 'For ' + esc(d.made_for) + ' &middot; ' : ''}${esc(d.uploader)} &middot; ${fmtDate(d.created_at)}</div>
-            <div class="badges">${d.has_model ? '<span class="badge b3d">3D</span>' : ''}${d.spec ? '<span class="badge">SPEC</span>' : ''}</div>
-          </div>
-        </div>`).join('');
-      for (const el of $('grid').querySelectorAll('[data-thumb]')) {
-        const d = DRESSES.find(x => x.id === el.dataset.thumb);
-        if (d) thumbSrc(d).then(u => { if (u) el.innerHTML = `<img src="${u}" alt="">`; });
-      }
-    }
-    $('grid').onclick = e => {
-      if (e.target.closest('.rename-in')) return;
-      const star = e.target.closest('[data-star]');
-      if (star) { e.stopPropagation(); toggleFav(DRESSES.find(d => d.id === star.dataset.star)); return; }
-      const card = e.target.closest('.card');
-      if (card) openDress(card.dataset.id);
-    };
-    $('filter').onclick = e => { const b = e.target.closest('button'); if (!b) return; filter = b.dataset.f; $('filter').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); renderGallery(); };
-    $('search').oninput = e => { query = e.target.value; renderGallery(); };
-
     // ── Names. The uploader (or admin) renames the dress for everyone; anyone can also give it
     // their own name, which only they see, with the real one shown small underneath.
-    const shown = d => d.nickname || d.title;
-    const realName = d => `${d.uploader}'s name: ${d.title}`;
+    // Declarations, not consts: the Dresses grid paints before this part of the script runs.
+    function shown(d) { return d.nickname || d.title; }
+    function realName(d) { return `${d.uploader}'s name: ${d.title}`; }
     function penFor(d) {
       if (!d) return '';
       const own = d.can_delete;
@@ -1347,11 +1334,11 @@
       return `<span>${esc(shown(d))}</span>${penFor(d)}`
         + (d.nickname ? `<button class="pen" data-unnick="${d.id}" title="Remove my name for this" aria-label="Remove my name">&#10005;</button>` : '');
     }
-    const realLine = d => d.nickname ? `<div class="realname" title="${esc(realName(d))}">${esc(realName(d))}</div>` : '';
+    function realLine(d) { return d.nickname ? `<div class="realname" title="${esc(realName(d))}">${esc(realName(d))}</div>` : ''; }
     function applyNames(id, v) {
       for (const x of [DRESSES.find(y => y.id === id), current && current.id === id ? current : null])
         if (x) Object.assign(x, { title: v.title, made_for: v.made_for, original_title: v.original_title, nickname: v.nickname });
-      renderGallery(); renderPhotos(); if (current && current.id === id) renderSide();
+      renderPhotos(); if (current && current.id === id) renderSide();
     }
     const findDress = id => DRESSES.find(x => x.id === id) || (current && current.id === id ? current : null);
     function startRename(btn) {
@@ -1403,7 +1390,7 @@
     async function toggleFav(d) {
       if (!d) return;
       const on = !d.favorite;
-      try { await api('/' + d.id + '/favorite?on=' + (on ? 1 : 0), { method: 'POST' }); d.favorite = on; renderGallery(); if (current === d) renderSide(); }
+      try { await api('/' + d.id + '/favorite?on=' + (on ? 1 : 0), { method: 'POST' }); d.favorite = on; renderPhotos(); if (current === d) renderSide(); }
       catch (e) { toast(e.message); }
     }
 
@@ -1430,11 +1417,13 @@
       $('d-spec-card').innerHTML = specCard(d.spec) + (d.spec ? '<div class="muted small" style="margin-top:6px;line-height:1.5;">To use it in game: download it, open the Photo screen in Dressmaker, click Import and choose the file.</div>' : '');
       $('d-spec-dl').classList.toggle('hidden', !d.spec);
       const ph = d.photos || [];
-      $('d-photos').innerHTML = ph.map(id => `<img data-pid="${id}" alt="">`).join('')
+      $('d-photos').innerHTML = (ph.length ? `<span class="muted small" style="flex-basis:100%">${ph.length === 1 ? 'In-game photo' : 'Photos'} (click to enlarge)</span>` : '')
+        + ph.map(id => `<img data-pid="${id}" alt="" title="Show on the stage">`).join('')
         + (d.has_model && ph.length ? '<button class="btn" id="d-show3d">3D</button>' : '')
         + (d.can_delete ? '<button class="btn" id="d-add">Add files</button>' : '')
         + (d.can_delete && d.has_model && d.has_thumb && ph.length
-          ? `<button class="linkbtn" id="d-cover" data-to="${d.cover === '3d' ? 'photo' : '3d'}">${d.cover === '3d' ? 'Use the photo as the picture' : 'Use the 3D render as the picture'}</button>` : '');
+          ? `<button class="linkbtn" id="d-cover" data-to="${d.cover === '3d' ? 'photo' : '3d'}">${d.cover === '3d' ? 'Use the photo as the picture' : 'Use the 3D render as the picture'}</button>` : '')
+        + (d.can_delete && d.has_model ? '<button class="linkbtn" id="d-flip" title="If the 3D view opens on the back of this dress">Flip front/back</button>' : '');
       for (const el of $('d-photos').querySelectorAll('[data-pid]')) phSrc({ id: el.dataset.pid }, 'thumb').then(u => { if (u) el.src = u; });
       for (const id of ['d-display', 'd-fabric', 'x-png', 'x-png-t', 'x-webm', 'x-glb', 'v-reset', 'v-detail', 'v-spin', 'v-sundial']) $(id).classList.toggle('hidden', !d.has_model);
       $('x-png').parentElement.parentElement.classList.toggle('hidden', !d.has_model);
@@ -1467,6 +1456,7 @@
       try {
         const buf = await loadBuf(d.id);
         if (current !== d) return;
+        viewer.flip = !!d.flip;
         await viewer.load(buf);
         msg.textContent = '';
         $('row-manq').classList.toggle('hidden', !viewer.mannequin.length);
@@ -1498,12 +1488,22 @@
       if (e.target.id === 'd-show3d') return showStagePhoto(null);
       if (e.target.id === 'd-add') $('d-add-input').click();
       if (e.target.id === 'd-cover') setCover(current, e.target.dataset.to);
+      if (e.target.id === 'd-flip') flipFront(current);
     };
+    async function flipFront(d) {
+      try {
+        const r = await api('/' + d.id + '/flip', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ flip: !d.flip }) });
+        Object.assign(d, await r.json());
+        if (viewer && current === d) { viewer.flip = d.flip; viewer.resetView(); }
+        renderSide();
+        uploadThumb(d);
+      } catch (e) { toast(e.message); }
+    }
     async function setCover(d, to) {
       try {
         const r = await api('/' + d.id + '/cover', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cover: to }) });
         Object.assign(d, await r.json());
-        renderSide(); renderGallery(); renderPhotos();
+        renderSide(); renderPhotos();
       } catch (e) { toast(e.message); }
     }
     $('d-add-input').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (current && f.length) attachFiles(current, f); };
@@ -1670,7 +1670,7 @@
       if (!f) return;
       try {
         const r = await api('/' + current.id + '/spec?filename=' + encodeURIComponent(f.name), { method: 'POST', headers: { 'Content-Type': 'application/x-dressmaker-dress' }, body: await f.arrayBuffer() });
-        Object.assign(current, await r.json()); renderSide(); renderGallery(); toast('Spec attached');
+        Object.assign(current, await r.json()); renderSide(); renderPhotos(); toast('Spec attached');
       } catch (err) { toast(err.message); }
     };
 
@@ -1770,7 +1770,7 @@
         const id = $('cmp-' + k).value, v = cmp[k], msg = $('cmp-stage-' + k).querySelector('.msg');
         v.clear(); if (!id) { msg.textContent = 'Pick a dress'; return; }
         msg.textContent = 'Loading...';
-        try { await v.load(await loadBuf(id)); msg.textContent = ''; if ($('cmp-sync').checked) (k === 'b' ? cmp.b.syncFrom(cmp.a) : cmp.b.syncFrom(cmp.a)); }
+        try { v.flip = !!(DRESSES.find(x => x.id === id) || {}).flip; await v.load(await loadBuf(id)); msg.textContent = ''; if ($('cmp-sync').checked) (k === 'b' ? cmp.b.syncFrom(cmp.a) : cmp.b.syncFrom(cmp.a)); }
         catch (e) { msg.textContent = e.message; }
       };
     }
@@ -1830,7 +1830,7 @@
     const fromPath = /\/showroom\/d\/([a-f0-9]{32})$/.exec(location.pathname);
     const startId = (fromPath && fromPath[1]) || params.get('d') || (/^d:([a-f0-9]{32})$/.exec(params.get('view') || '') || [])[1];
     if (startId) openDress(startId, false);
-    else if (['gallery', 'compare', 'fabrics'].includes(params.get('view'))) setView(params.get('view'), false);
+    else if (['compare', 'fabrics'].includes(params.get('view'))) setView(params.get('view'), false);   // ?view=gallery (the old 3D tab) lands on Dresses
   </script>
 </body>
 </html>
