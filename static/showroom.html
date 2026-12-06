@@ -56,11 +56,6 @@
     .card .thumb { position: relative; }
     .card .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; -webkit-touch-callout: none; user-select: none; }
     /* The in-game photo under a 3D card: hover or tap the camera to compare. */
-    .card .thumb img.peek { position: absolute; inset: 0; opacity: 0; transition: opacity .15s; pointer-events: none; }
-    .card .cam { position: absolute; left: 6px; bottom: 6px; width: 28px; height: 28px; border: none; border-radius: 50%; background: rgba(15,15,19,.7); color: #fff; display: flex; align-items: center; justify-content: center; padding: 0; }
-    .card .cam svg { width: 16px; height: 16px; opacity: 1; }
-    @media (hover: hover) { .card .cam:hover ~ img.peek { opacity: 1; } }
-    .card.peeking .thumb img.peek { opacity: 1; }
     .card .thumb svg { width: 40%; opacity: .25; }
     .card .thumb svg.ph-dress { width: 72%; opacity: 1; filter: drop-shadow(0 4px 10px rgba(0,0,0,.4)); }
     .card .meta { padding: 9px 11px; }
@@ -76,6 +71,20 @@
     .card .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
     .card .star { position: absolute; top: 6px; right: 6px; background: rgba(15,15,19,.75); border: none; border-radius: 50%; width: 28px; height: 28px; font-size: 15px; color: var(--muted); }
     .card .star.on { color: var(--gold); }
+    .card .info { position: absolute; top: 6px; left: 6px; background: rgba(15,15,19,.75); border: none; border-radius: 50%; width: 28px; height: 28px; font: italic 600 14px Georgia, serif; color: var(--text); }
+    @media (hover: hover) and (pointer: fine) { .card .info { display: none; } }
+    #hovercard { position: fixed; z-index: 60; width: 320px; max-height: min(80vh, 640px); overflow: auto; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; box-shadow: 0 12px 32px rgba(0,0,0,.5); font-size: 12.5px; line-height: 1.45; pointer-events: none; }
+    #hovercard.pinned { pointer-events: auto; }
+    .stats h4 { font-size: 14px; margin-bottom: 2px; }
+    .stats .sec { margin-top: 9px; }
+    .stats .lab { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 3px; }
+    .stats .row2 { display: flex; justify-content: space-between; gap: 10px; }
+    .stats .row2 span:last-child { color: var(--muted); text-align: right; white-space: nowrap; }
+    .stats .sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; border: 1px solid rgba(255,255,255,.2); }
+    .stats .bar { height: 5px; background: var(--border); border-radius: 3px; overflow: hidden; margin-top: 2px; }
+    .stats .bar i { display: block; height: 100%; background: var(--accent); }
+    .stats .ok { color: var(--green); }
+    .stats .foot { margin-top: 10px; color: var(--muted); font-size: 11.5px; }
     .badges { display: flex; gap: 4px; margin-top: 5px; }
     .badge { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: var(--surface2); color: var(--muted); }
     .badge.b3d { background: var(--accent-dim); color: var(--accent); }
@@ -98,6 +107,27 @@
     .spec dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; }
     .spec dt { color: var(--muted); }
     .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+    .swatch { position: relative; display: block; border-radius: 8px; overflow: hidden; background-color: var(--c, #888); background-size: var(--tile, 48px); background-blend-mode: multiply; border: 1px solid rgba(255,255,255,.12); }
+    .swatch::after { content: ''; position: absolute; inset: 0; background: linear-gradient(125deg, transparent 30%, var(--s, #fff) 48%, transparent 62%); opacity: .22; mix-blend-mode: screen; pointer-events: none; }
+    .swatch::before { content: ''; position: absolute; inset: 0; background: radial-gradient(120% 90% at 30% 20%, transparent 40%, rgba(0,0,0,.35)); pointer-events: none; }
+    .lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; max-height: 240px; overflow: auto; padding: 2px; }
+    .lib-grid button { padding: 0; border: 2px solid transparent; border-radius: 9px; background: none; aspect-ratio: 1; }
+    .lib-grid button .swatch { width: 100%; height: 100%; --tile: 32px; }
+    .lib-grid button:hover, .lib-grid button.on { border-color: var(--accent); }
+    .lib-grid button:disabled { opacity: .5; }
+    #fab-lib-q, #fab-q { background: var(--surface); border: 1px solid var(--border); border-radius: 7px; padding: 6px 10px; font-size: 12px; min-width: 0; }
+    #fab-lib-q { width: 100%; margin-bottom: 6px; }
+    .fab-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+    .fab-tile { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 8px; cursor: pointer; text-align: left; }
+    .fab-tile:hover, .fab-tile.on { border-color: var(--accent); }
+    .fab-tile .swatch { aspect-ratio: 1; --tile: 64px; }
+    .fab-tile .nm { margin-top: 7px; font-size: 13px; font-weight: 600; }
+    .fab-tile .ty { font-size: 11.5px; color: var(--muted); }
+    .fab-detail { display: grid; grid-template-columns: minmax(200px, 320px) 1fr; gap: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    .fab-detail .swatch { aspect-ratio: 1; --tile: 110px; }
+    .fab-detail h3 { font-size: 18px; }
+    .fab-detail .used { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    @media (max-width: 600px) { .fab-detail { grid-template-columns: 1fr; } .fab-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); } }
     .chip { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); }
     button.chip:hover { border-color: var(--accent); }
     button.chip.on { border-color: var(--accent); color: var(--accent); }
@@ -243,6 +273,7 @@
             <div id="d-photos" class="d-photos"></div>
             <input type="file" id="d-add-input" accept="image/*,.dress,.glb" multiple hidden>
             <div id="d-spec-card"></div>
+            <div id="d-stats"></div>
 
             <div id="d-display">
               <div class="section-title" style="margin-bottom:8px;">Display</div>
@@ -270,7 +301,8 @@
               </div>
               <div class="row" style="margin-top:6px;"><label>Tint</label><input type="color" id="tint" value="#ffffff"><button class="btn" id="tint-clear">Clear</button></div>
               <div class="small muted" style="margin:8px 0 4px;">Fabric library</div>
-              <div class="chips" id="fab-lib"></div>
+              <input type="search" id="fab-lib-q" placeholder="Find a fabric">
+              <div class="lib-grid" id="fab-lib"></div>
               <div class="row" style="margin-top:8px;"><button class="btn" id="fab-reset">Reset all fabrics</button></div>
               <!-- TODO: part swaps (sleeve/collar variants) between parts present in uploaded GLBs. -->
             </div>
@@ -298,8 +330,13 @@
 
       <!-- Fabrics -->
       <div class="view" id="view-fabrics"><div class="pad">
-        <div class="muted small">Fabrics found in uploaded 3D dresses. Open a dress and pick a panel to swap one in.</div>
-        <div id="fabric-list" class="chips"></div>
+        <div class="toolbar">
+          <input type="search" id="fab-q" placeholder="Search fabrics">
+          <div class="seg" id="fab-types"></div>
+          <span class="muted small" id="fab-count"></span>
+        </div>
+        <div id="fab-detail"></div>
+        <div id="fabric-list" class="fab-grid"></div>
       </div></div>
 
     </div>
@@ -426,19 +463,6 @@
       if (!phThumbs.has(key)) phThumbs.set(key, api('/' + d.id + '/thumb?k=' + d.thumb_key).then(r => r.blob()).then(b => URL.createObjectURL(b)).catch(() => null));
       return phThumbs.get(key);
     }
-    // A 3D card keeps the in-game photo underneath: hover the camera (or tap it) to compare.
-    const CAM_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
-    function addPeek(el, d) {
-      if (!d || d.cover === 'photo' || !d.photos.length) return;
-      phSrc({ id: d.photos[0] }, 'thumb').then(u => {
-        if (u && !el.querySelector('.peek')) el.insertAdjacentHTML('beforeend', `<button class="cam" title="In-game photo">${CAM_SVG}</button><img class="peek" src="${u}" alt="">`);
-      });
-    }
-    document.addEventListener('click', e => {
-      const cam = e.target.closest('.card .cam'); if (!cam) return;
-      e.stopPropagation(); e.preventDefault();
-      cam.closest('.card').classList.toggle('peeking');
-    }, true);
     function renderPhotos() {
       const items = wallItems();
       const nd = items.filter(x => x.d).length, np = items.length - nd;
@@ -447,6 +471,7 @@
       $('ph-grid').innerHTML = items.map(x => x.d ? `
         <div class="card" data-card="${x.d.id}">
           <div class="thumb" data-cover="${x.d.id}">${x.d.spec ? placeholderSvg(x.d.spec) : DRESS_SVG}</div>
+          <button class="info" data-info="${x.d.id}" title="Details" aria-label="Details">i</button>
           <button class="star ${x.d.favorite ? 'on' : ''}" data-star="${x.d.id}" title="Favorite">${x.d.favorite ? '&#9733;' : '&#9734;'}</button>
           <div class="meta"><div class="title">${titleHtml(x.d)}</div>${realLine(x.d)}<div class="sub">${x.d.made_for ? 'For ' + esc(x.d.made_for) + ' &middot; ' : ''}${esc(x.d.uploader)} &middot; ${fmtDate(x.d.created_at)}</div>
             <div class="badges">${x.d.photos.length ? '<span class="badge">PHOTO</span>' : ''}${x.d.spec ? '<span class="badge">DRESS</span>' : ''}${x.d.has_model ? '<span class="badge b3d">3D</span>' : ''}</div></div>
@@ -458,16 +483,87 @@
       for (const el of $('ph-grid').querySelectorAll('[data-ph]')) phSrc({ id: el.dataset.ph }, 'thumb').then(u => { if (u) el.innerHTML = `<img src="${u}" alt="" loading="lazy">`; });
       for (const el of $('ph-grid').querySelectorAll('[data-cover]')) {
         const d = DRESSES.find(x => x.id === el.dataset.cover), src = coverSrc(d);
-        if (src) src.then(u => { if (u) { el.innerHTML = `<img src="${u}" alt="" loading="lazy">`; addPeek(el, d); } });
+        if (src) src.then(u => { if (u) el.innerHTML = `<img src="${u}" alt="" loading="lazy">`; });
       }
     }
     $('ph-grid').onclick = e => {
       if (e.target.closest('.pen, .rename-in')) return;
+      const info = e.target.closest('[data-info]');
+      if (info) { showHoverCard(DRESSES.find(d => d.id === info.dataset.info), info.closest('.card'), true); return; }
       const star = e.target.closest('[data-star]');
       if (star) { toggleFav(DRESSES.find(d => d.id === star.dataset.star)); return; }
       const c = e.target.closest('.card'); if (!c) return;
       if (c.dataset.card) threeP.then(() => openDress(c.dataset.card)); else openLightbox(+c.dataset.i);
     };
+
+    // ── Stats: everything the uploads say about a dress (hover a card, or the i on touch) ──
+    const statsP = new Map();
+    function loadStats(d) {
+      if (!statsP.has(d.id)) statsP.set(d.id, api('/' + d.id + '/stats').then(r => r.ok ? r.json() : {}).catch(() => ({})));
+      return statsP.get(d.id);
+    }
+    const pct = v => (Math.round(v * 10) / 10) + '%';
+    const frac = (a, b) => a === b ? `<span class="ok">${a}/${b}</span>` : `${a}/${b}`;
+    function statsHtml(d, s, head = true) {
+      const out = [];
+      if (head) out.push(`<h4>${esc(shown(d))}</h4>${d.nickname ? `<div class="muted">${esc(realName(d))}</div>` : ''}`);
+      const order = [s.order && s.order !== d.title ? esc(s.order) : null, d.made_for ? 'for ' + esc(d.made_for) : null, s.outcome ? esc(s.outcome) : null].filter(Boolean);
+      if (order.length) out.push(`<div class="sec"><div class="lab">Order</div>${order.join(' &middot; ')}${s.budget ? ` &middot; budget ${esc(s.budget)}` : ''}</div>`);
+      if (s.brief) out.push(`<div class="sec muted">${esc(s.brief)}</div>`);
+      if (s.requirements) out.push(`<div class="sec"><div class="lab">Asked for</div>${s.requirements.map(esc).join(', ')}</div>`);
+      const parts = s.parts || (d.spec && d.spec.parts) || [];
+      if (parts.length) out.push(`<div class="sec"><div class="lab">Pattern</div>${parts.map(x => `<div class="row2"><span>${esc(x.name)}${x.variant > 1 ? ` <span class="muted">v${x.variant}</span>` : ''}</span><span>${esc(x.slot)}</span></div>`).join('')}</div>`);
+      const fab = s.fabrics || (d.fabrics || []).map(name => ({ name }));
+      if (fab.length) out.push(`<div class="sec"><div class="lab">Fabric${s.fabric_area ? ` &middot; about ${s.fabric_area} m&sup2; of cloth` : ''}</div>${fab.map(f => `<div class="row2"><span>${f.color ? `<i class="sw" style="background:${esc(f.color)}"></i>` : ''}${esc(f.name)}</span><span>${f.panels ? f.panels + (f.panels === 1 ? ' piece' : ' pieces') : ''}${f.area ? ` &middot; ${f.area} m&sup2;` : ''}</span></div>`).join('')}</div>`);
+      const work = [];
+      if (s.panels && s.panels.cut != null) work.push(`<div class="row2"><span>Cut &middot; sewn &middot; on form</span><span>${frac(s.panels.cut, s.panels.total)} &middot; ${frac(s.panels.stitched, s.panels.total)} &middot; ${frac(s.panels.placed, s.panels.total)}</span></div>`);
+      else if (s.panels) work.push(`<div class="row2"><span>Pieces</span><span>${s.panels.total}</span></div>`);
+      if (s.grain) work.push(`<div class="row2"><span>Grain line</span><span>${pct(s.grain.avg)}${s.grain.min < s.grain.avg ? ` (worst ${pct(s.grain.min)})` : ''}</span></div><div class="bar"><i style="width:${Math.max(0, Math.min(100, s.grain.avg))}%"></i></div>`);
+      if (s.seams) work.push(`<div class="row2"><span>Seams sewn</span><span>${frac(s.seams.stitched, s.seams.total)}${s.seams.accuracy != null ? ` at ${pct(s.seams.accuracy)}` : ''}</span></div>`);
+      if (s.finished != null) work.push(`<div class="row2"><span>Finished</span><span>${s.finished ? '<span class="ok">yes</span>' : 'no'}</span></div>`);
+      if (work.length) out.push(`<div class="sec"><div class="lab">Workmanship</div>${work.join('')}</div>`);
+      const acc = s.accessories || (d.spec && d.spec.accessories || []).map(name => ({ name, count: 1 }));
+      if (acc.length) out.push(`<div class="sec"><div class="lab">Trims and accessories</div>${acc.map(a => `<div class="row2"><span>${esc(a.name)}</span><span>${a.count > 1 ? '&times;' + a.count : ''}</span></div>`).join('')}</div>`);
+      if (s.measurements || s.form) {
+        const m = s.measurements || {};
+        out.push(`<div class="sec"><div class="lab">Form${s.form ? ' &middot; ' + esc(s.form) : ''}</div>${['bust', 'waist', 'hips'].filter(k => m[k] != null).map(k => `<div class="row2"><span>${k[0].toUpperCase() + k.slice(1)}</span><span>${Math.round(m[k] * 100)}</span></div><div class="bar"><i style="width:${Math.max(2, Math.min(100, m[k] * 100))}%"></i></div>`).join('')}</div>`);
+      }
+      const foot = [`Uploaded by ${esc(d.uploader)}, ${fmtDate(d.created_at)}`, s.exporter ? 'exporter ' + esc(s.exporter) : null, s.game_version ? 'game ' + esc(s.game_version) : null].filter(Boolean);
+      out.push(`<div class="foot">${foot.join(' &middot; ')}</div>`);
+      return `<div class="stats">${out.join('')}</div>`;
+    }
+    let hoverTimer = 0, hoverFor = null;
+    function hideHoverCard() { clearTimeout(hoverTimer); hoverFor = null; const h = $('hovercard'); if (h) h.remove(); }
+    async function showHoverCard(d, card, pin) {
+      if (!d || !card) return;
+      if (pin && hoverFor === d.id) { hideHoverCard(); return; }
+      hoverFor = d.id;
+      const s = await loadStats(d);
+      if (hoverFor !== d.id || !card.isConnected) return;
+      let h = $('hovercard');
+      if (!h) { h = document.createElement('div'); h.id = 'hovercard'; document.body.appendChild(h); }
+      h.classList.toggle('pinned', !!pin);
+      h.innerHTML = statsHtml(d, s);
+      const r = card.getBoundingClientRect(), W = h.offsetWidth, H = h.offsetHeight, vw = innerWidth, vh = innerHeight;
+      let x = r.right + 10; if (x + W > vw - 8) x = r.left - W - 10; if (x < 8) x = Math.max(8, (vw - W) / 2);
+      const y = Math.max(8, Math.min(r.top, vh - H - 8));
+      h.style.left = x + 'px'; h.style.top = y + 'px';
+    }
+    $('ph-grid').addEventListener('pointerover', e => {
+      if (e.pointerType !== 'mouse') return;
+      const c = e.target.closest('.card[data-card]');
+      if (!c || c.dataset.card === hoverFor) return;
+      clearTimeout(hoverTimer);
+      hoverTimer = setTimeout(() => showHoverCard(DRESSES.find(d => d.id === c.dataset.card), c, false), 350);
+    });
+    $('ph-grid').addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hideHoverCard(); });
+    $('ph-grid').addEventListener('pointerout', e => {
+      if (e.pointerType !== 'mouse') return;
+      const from = e.target.closest('.card'), to = e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.card');
+      if (from && from !== to) hideHoverCard();
+    });
+    document.addEventListener('pointerdown', e => { if ($('hovercard') && !e.target.closest('#hovercard, [data-info]')) hideHoverCard(); });
+    addEventListener('scroll', hideHoverCard, true);
 
     // A drawing for dresses with no picture: bodice, sleeves and skirt shape from the
     // parts list, coloured from the fabric names.
@@ -1228,7 +1324,7 @@
     // pictures (form from finial to feet, centred, square), so they sit among game photos.
     // Bump THUMB_V (and dresses.js) when this look changes: everyone's browser then
     // redraws the outdated ones in the background.
-    const THUMB_V = 4, THUMB_W = 640, THUMB_H = 640;
+    const THUMB_V = 5, THUMB_W = 640, THUMB_H = 640;
     const PHOTO_BACKDROP = new THREE.Color().setRGB(167 / 255, 185 / 255, 194 / 255, THREE.SRGBColorSpace);
     async function makeThumb(d, buf) {
       const box = document.createElement('div');
@@ -1261,12 +1357,12 @@
     // Which way the dress faces (radians from +Z, the viewer's default camera side). The
     // exports keep the game's turn and their front is usually towards -Z, so never assume:
     // the pieces the game names Front vs Back give it; without those, the form's shoulder
-    // line, on the side its bust sticks out.
+    // line, on the side away from its back.
     function dressFront(v) {
       v.model.updateMatrixWorld(true);
       const p = new THREE.Vector3(), side = { f: [0, 0, 0], b: [0, 0, 0] };
       for (const o of v.panels || []) {
-        const name = String(o.userData.panel || ''), f = /front/i.test(name), b = /back/i.test(name);
+        const name = String(extrasOf(o).panel || ''), f = /\bfront\b/i.test(name), b = /\bback\b/i.test(name);
         if (f === b) continue;
         const c = new THREE.Box3().setFromObject(o).getCenter(p), s = side[f ? 'f' : 'b'];
         s[0] += c.x; s[1] += c.z; s[2]++;
@@ -1290,7 +1386,9 @@
       const az = -0.5 * Math.atan2(2 * xz, xx - zz);         // perpendicular to the shoulder line
       let fwd = 0, back = 0;
       for (let i = 0; i < pts.length; i += 2) { const t = (pts[i] - mx) * Math.sin(az) + (pts[i + 1] - mz) * Math.cos(az); fwd = Math.max(fwd, t); back = Math.max(back, -t); }
-      return fwd >= back ? az : az + Math.PI;
+      // The form's back (shoulder blades, seat) reaches further out in this band than the
+      // bust does: checked on 13 forms against their named Front/Back pieces.
+      return fwd >= back ? az + Math.PI : az;
     }
     const thumbBusy = new Set();
     async function uploadThumb(d, buf) {
@@ -1403,6 +1501,7 @@
         ${spec.fabrics.length ? `<div class="muted">Fabrics</div>${chips(spec.fabrics)}` : ''}
         ${spec.accessories.length ? `<div class="muted">Accessories</div>${chips(spec.accessories)}` : ''}</div>`;
     }
+    let photosOpen = false;
     function renderSide() {
       const d = current;
       $('d-title').innerHTML = titleHtml(d);
@@ -1414,12 +1513,16 @@
       $('d-del').classList.toggle('hidden', !d.can_delete);
       $('d-spec').classList.toggle('hidden', !d.can_delete);
       $('d-spec').textContent = d.spec ? 'Replace .dress' : 'Attach .dress';
-      $('d-spec-card').innerHTML = specCard(d.spec) + (d.spec ? '<div class="muted small" style="margin-top:6px;line-height:1.5;">To use it in game: download it, open the Photo screen in Dressmaker, click Import and choose the file.</div>' : '');
+      $('d-stats').innerHTML = '';
+      loadStats(d).then(s => { if (current === d) $('d-stats').innerHTML = `<div class="section-title" style="margin:12px 0 4px">Details</div>` + statsHtml(d, s, false); });
+      $('d-spec-card').innerHTML = (d.has_state ? '' : specCard(d.spec)) + (d.spec ? '<div class="muted small" style="margin-top:6px;line-height:1.5;">To use it in game: download it, open the Photo screen in Dressmaker, click Import and choose the file.</div>' : '');
       $('d-spec-dl').classList.toggle('hidden', !d.spec);
       const ph = d.photos || [];
-      $('d-photos').innerHTML = (ph.length ? `<span class="muted small" style="flex-basis:100%">${ph.length === 1 ? 'In-game photo' : 'Photos'} (click to enlarge)</span>` : '')
-        + ph.map(id => `<img data-pid="${id}" alt="" title="Show on the stage">`).join('')
-        + (d.has_model && ph.length ? '<button class="btn" id="d-show3d">3D</button>' : '')
+      // With a 3D model the in-game photo is only a check on our render, so it waits behind a link.
+      const qc = d.has_model && ph.length;
+      $('d-photos').innerHTML = (qc ? `<button class="linkbtn" id="d-compare" style="flex-basis:100%;text-align:left">${photosOpen ? 'Hide the in-game photo' : 'Compare with the in-game photo'}</button>` : ph.length ? `<span class="muted small" style="flex-basis:100%">${ph.length === 1 ? 'In-game photo' : 'Photos'} (click to enlarge)</span>` : '')
+        + (!qc || photosOpen ? ph.map(id => `<img data-pid="${id}" alt="" title="Show on the stage">`).join('') : '')
+        + (qc && photosOpen ? '<button class="btn" id="d-show3d">3D</button>' : '')
         + (d.can_delete ? '<button class="btn" id="d-add">Add files</button>' : '')
         + (d.can_delete && d.has_model && d.has_thumb && ph.length
           ? `<button class="linkbtn" id="d-cover" data-to="${d.cover === '3d' ? 'photo' : '3d'}">${d.cover === '3d' ? 'Use the photo as the picture' : 'Use the 3D render as the picture'}</button>` : '')
@@ -1431,7 +1534,7 @@
     async function openDress(id, push = true) {
       const d = DRESSES.find(x => x.id === id);
       if (!d) { toast('Dress not found'); return; }
-      current = d;
+      current = d; photosOpen = false;
       $('nav-detail').disabled = false;
       renderSide();
       setView('detail', push);
@@ -1486,6 +1589,7 @@
       const img = e.target.closest('[data-pid]');
       if (img) return showStagePhoto(img.dataset.pid);
       if (e.target.id === 'd-show3d') return showStagePhoto(null);
+      if (e.target.id === 'd-compare') { photosOpen = !photosOpen; renderSide(); return showStagePhoto(photosOpen ? current.photos[0] : null); }
       if (e.target.id === 'd-add') $('d-add-input').click();
       if (e.target.id === 'd-cover') setCover(current, e.target.dataset.to);
       if (e.target.id === 'd-flip') flipFront(current);
@@ -1686,7 +1790,7 @@
     function pickPanel(o) {
       if (!viewer) return;
       viewer.select(o ? targets(o) : []);
-      renderSel();
+      renderSel(); renderLibrary();
     }
     function renderSel() {
       const s = viewer && viewer.selected;
@@ -1705,11 +1809,34 @@
       for (const d of DRESSES) for (const f of d.fabrics || []) { if (!idx.has(f)) idx.set(f, []); idx.get(f).push(d.id); }
       return idx;
     }
-    function renderLibrary() {
-      const idx = fabricIndex();
-      $('fab-lib').innerHTML = idx.size ? [...idx.keys()].sort().map(f => `<button class="chip" data-fab="${esc(f)}">${esc(f)}</button>`).join('')
-        : '<span class="muted small">No fabric names in the uploaded models yet (the exporter adds them as node extras).</span>';
+    // Swatches: one catalogue fetch and one picture per fabric, shared by the viewer's
+    // library and the Fabrics page. The picture is the game's base texture, tinted.
+    let fabricsP = null;
+    const fabricsList = (fresh) => { if (!fabricsP || fresh) fabricsP = api('/fabrics').then(r => r.json()).catch(() => []); return fabricsP; };
+    const swatchUrls = new Map();
+    function swatchUrl(f) {
+      if (!f.has_texture) return Promise.resolve(null);
+      if (!swatchUrls.has(f.name)) swatchUrls.set(f.name, api('/fabrics/swatch?name=' + encodeURIComponent(f.name)).then(r => r.blob()).then(b => URL.createObjectURL(b)).catch(() => null));
+      return swatchUrls.get(f.name);
     }
+    const swatchHtml = f => `<span class="swatch" data-sw="${esc(f.name)}" style="--c:${esc(f.color || '#8a8a96')};--s:${esc(f.sheen || '#ffffff')}"></span>`;
+    function fillSwatches(root, list) {
+      const by = new Map(list.map(f => [f.name, f]));
+      for (const el of root.querySelectorAll('[data-sw]')) {
+        const f = by.get(el.dataset.sw); if (!f) continue;
+        swatchUrl(f).then(u => { if (u) el.style.backgroundImage = `url("${u}")`; });
+      }
+    }
+    async function renderLibrary() {
+      const all = await fabricsList(), q = ($('fab-lib-q').value || '').trim().toLowerCase();
+      const on = new Set((viewer && viewer.selected || []).map(o => o.userData.fabric));
+      const list = all.filter(f => !q || f.name.toLowerCase().includes(q) || f.type.toLowerCase().includes(q));
+      $('fab-lib').innerHTML = list.length ? list.map(f => `<button data-fab="${esc(f.name)}" title="${esc(f.name)}" class="${on.has(f.name) ? 'on' : ''}">${swatchHtml(f)}</button>`).join('')
+        : `<span class="muted small" style="grid-column:1/-1">${all.length ? 'No match.' : 'No fabric names in the uploaded models yet.'}</span>`;
+      fillSwatches($('fab-lib'), list);
+    }
+    $('fab-lib-q').oninput = () => renderLibrary();
+    $('fab-lib').addEventListener('contextmenu', e => { const b = e.target.closest('[data-fab]'); if (b) { e.preventDefault(); toast(b.dataset.fab); } });
     const fabricMats = new Map();
     async function fabricMaterial(name) {
       if (fabricMats.has(name)) return fabricMats.get(name);
@@ -1737,16 +1864,46 @@
           if (o.userData.origFabric === undefined) o.userData.origFabric = o.userData.fabric;
           o.userData.base = mat; o.userData.fabric = b.dataset.fab; viewer.applyLook(o);
         }
-        renderSel();
+        renderSel(); renderLibrary();
       } catch (err) { toast(err.message); }
       b.disabled = false;
     };
-    function renderFabrics() {
-      const idx = fabricIndex();
-      $('fabric-list').innerHTML = idx.size ? [...idx.entries()].sort((a, b) => a[0].localeCompare(b[0]))
-        .map(([f, ids]) => `<span class="chip">${esc(f)} <span class="muted">&times;${ids.length}</span></span>`).join('')
+    let fabType = 'all', fabOpen = null;
+    async function renderFabrics() {
+      const all = await fabricsList(true), q = ($('fab-q').value || '').trim().toLowerCase();
+      const types = [...new Set(all.map(f => f.type))].sort((a, b) => (a === 'Other') - (b === 'Other') || a.localeCompare(b));
+      $('fab-types').innerHTML = ['all', ...types].map(t => `<button data-t="${esc(t)}" class="${t === fabType ? 'on' : ''}">${t === 'all' ? 'All' : esc(t)}</button>`).join('');
+      const list = all.filter(f => (fabType === 'all' || f.type === fabType) && (!q || f.name.toLowerCase().includes(q)));
+      $('fab-count').textContent = `${list.length} of ${all.length} fabric${all.length === 1 ? '' : 's'}`;
+      $('fabric-list').innerHTML = list.length ? list.map(f => `<button class="fab-tile ${fabOpen === f.name ? 'on' : ''}" data-open="${esc(f.name)}">${swatchHtml(f)}<div class="nm">${esc(f.name)}</div><div class="ty">${esc(f.type)} &middot; in ${f.dresses.length} dress${f.dresses.length === 1 ? '' : 'es'}</div></button>`).join('')
         : '<span class="muted small">None yet.</span>';
+      fillSwatches($('fabric-list'), list);
+      const f = all.find(x => x.name === fabOpen);
+      $('fab-detail').innerHTML = f ? `<div class="fab-detail">${swatchHtml(f)}<div>
+          <h3>${esc(f.name)}</h3><div class="muted">${esc(f.type)}${f.has_texture ? '' : ' &middot; plain colour (no texture in the uploads)'}</div>
+          <div class="small muted" style="margin-top:12px">Used in</div>
+          <div class="used">${f.dresses.map(id => DRESSES.find(d => d.id === id)).filter(Boolean).map(d => `<button class="chip" data-dress="${d.id}">${esc(shown(d))}</button>`).join('')}</div>
+          <div class="row" style="margin-top:14px;gap:8px;display:flex;flex-wrap:wrap">
+            ${current && current.has_model ? `<button class="btn primary" data-apply="${esc(f.name)}">Apply to ${esc(shown(current))}</button>` : '<span class="small muted">Open a dress, then come back to try this fabric on it.</span>'}
+            <button class="btn" data-close="1">Close</button>
+          </div></div></div>` : '';
+      if (f) fillSwatches($('fab-detail'), [f]);
     }
+    $('fab-q').oninput = () => renderFabrics();
+    $('fab-types').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { fabType = b.dataset.t; renderFabrics(); } };
+    $('fabric-list').onclick = e => { const b = e.target.closest('[data-open]'); if (!b) return; fabOpen = fabOpen === b.dataset.open ? null : b.dataset.open; renderFabrics(); if (fabOpen) $('fab-detail').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+    $('fab-detail').onclick = async e => {
+      if (e.target.closest('[data-close]')) { fabOpen = null; renderFabrics(); return; }
+      const dr = e.target.closest('[data-dress]'); if (dr) { openDress(dr.dataset.dress); return; }
+      const ap = e.target.closest('[data-apply]'); if (!ap || !current) return;
+      await setView('detail');
+      if (!viewer || !viewer.selected.length) {
+        $('fab-lib-q').value = ap.dataset.apply; renderLibrary();
+        toast('Click a panel on the dress, then the swatch'); return;
+      }
+      const b = [...$('fab-lib').querySelectorAll('[data-fab]')].find(x => x.dataset.fab === ap.dataset.apply);
+      if (b) b.click();
+    };
 
     // ── Export ──
     const busy = async (btn, fn) => { btn.disabled = true; try { await fn(); } catch (e) { toast(e.message); } btn.disabled = false; };
