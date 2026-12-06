@@ -419,8 +419,9 @@
       return cards.concat(loose).sort((a, b) => a.t < b.t ? 1 : a.t > b.t ? -1 : 0);
     }
     function coverSrc(d) {
-      if (d.photos && d.photos.length) return phSrc({ id: d.photos[0] }, 'thumb');
-      if (!d.has_thumb) return null;
+      if (d.cover === 'photo' && d.photos.length) return phSrc({ id: d.photos[0] }, 'thumb');
+      if (d.cover !== '3d') return null;
+      // Not thumbSrc: the Photos view paints before the three.js half of this script has run.
       const key = 'd3:' + d.id + ':' + (d._tv || 0);
       if (!phThumbs.has(key)) phThumbs.set(key, api('/' + d.id + '/thumb').then(r => r.blob()).then(b => URL.createObjectURL(b)).catch(() => null));
       return phThumbs.get(key);
@@ -601,7 +602,7 @@
       DRESSES.unshift(card);
       if (g.glb && g.dress) Object.assign(card, await postFile(`/${card.id}/spec?filename=${encodeURIComponent(g.dress.name)}`, g.dress, DRESS_T));
       for (const img of g.images) { set('uploading picture...'); const p = await uploadPhoto(img, null, card.id); card.photos.push(p.id); }
-      if (g.glb) { const buf = await g.glb.arrayBuffer(); threeP.then(() => { bufCache.set(card.id, Promise.resolve(buf)); uploadThumb(card.id, buf); }); }
+      if (g.glb) { const buf = await g.glb.arrayBuffer(); threeP.then(() => { bufCache.set(card.id, Promise.resolve(buf)); uploadThumb(card, buf); }); }
       set('done', 'ok');
     }
     async function uploadFiles(files) {
@@ -632,7 +633,7 @@
           else if (k === 'image') { const p = await uploadPhoto(f, null, card.id); card.photos.push(p.id); }
           else { toast(`${f.name}: only pictures, .dress and .glb files`); continue; }
           toast(`Added ${f.name} to "${card.title}"`);
-          if (k === 'glb' && threeReady) { bufCache.delete(card.id); const buf = await f.arrayBuffer(); bufCache.set(card.id, Promise.resolve(buf)); uploadThumb(card.id, buf); }
+          if (k === 'glb' && threeReady) { bufCache.delete(card.id); const buf = await f.arrayBuffer(); bufCache.set(card.id, Promise.resolve(buf)); card.has_model = true; uploadThumb(card, buf); }
         } catch (e) { toast(`${f.name}: ${e.message}`); }
       }
       renderPhotos();
@@ -766,7 +767,10 @@
       if (!cutMaps.has(t)) {
         const m = t.clone();
         m.channel = 1; m.offset.set(0, 0.5); m.rotation = 0;
-        m.wrapS = THREE.RepeatWrapping; m.wrapT = THREE.ClampToEdgeWrapping;   // a cut never runs off the bolt
+        // A gradient spans the bolt's width once (repeat <= 1 across it): clamp, a cut never runs
+        // off the bolt. A print tiles (repeat > 1): it must keep repeating or it smears into stripes.
+        m.wrapS = THREE.RepeatWrapping;
+        m.wrapT = t.repeat.y > 1.01 ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
         m.needsUpdate = true;
         cutMaps.set(t, m);
       }
@@ -1199,27 +1203,75 @@
       }
     }
 
-    // ── Thumbnails: rendered here after upload (and for own dresses still missing one) ──
-    async function makeThumb(buf) {
+    // ── Card renders: the viewer's default look (floodlight, the game's mannequin, fabric
+    // as cut, studio backdrop), straight from the front and framed like the Photo screen.
+    // Bump THUMB_V (and dresses.js) when this look changes: everyone's browser then
+    // redraws the outdated ones in the background.
+    const THUMB_V = 2, THUMB_W = 480, THUMB_H = 600;
+    async function makeThumb(d, buf) {
       const box = document.createElement('div');
-      box.style.cssText = 'position:fixed;left:-10000px;top:0;width:320px;height:400px;';
+      box.style.cssText = `position:fixed;left:-10000px;top:0;width:${THUMB_W}px;height:${THUMB_H}px;`;
       document.body.appendChild(box);
       const v = new Viewer(box, { thumb: true });
       try {
-        await v.load(buf); v.resize(320, 400); v.resetView();
-        const t = v.controls.target, p = v.camera.position;
-        p.sub(t).applyAxisAngle(new THREE.Vector3(0, 1, 0), -0.45).add(t); v.controls.update();
+        v.renderer.setPixelRatio(1);
+        v.asCut = true;
+        await v.load(buf);
+        if (v.mannequin.length) v.setMannequin(true);
+        if (v.panels.some(o => extrasOf(o).panelIndex != null)) {
+          try { v.setCuts((await (await api('/' + d.id + '/cuts')).json()).panels || []); } catch {}
+        }
+        v.resize(THUMB_W, THUMB_H);
+        const h = v.size.y + v.base, tan = Math.tan(THREE.MathUtils.degToRad(v.camera.fov) / 2);
+        const dist = Math.max(h / 2 / tan, Math.max(v.size.x, v.size.z) / 2 / (tan * v.camera.aspect)) / 0.88 + v.size.z / 2;
+        const c = new THREE.Vector3(0, h / 2, 0), az = mannequinFacing(v);
+        v.controls.target.copy(c);
+        v.camera.position.set(Math.sin(az) * dist, c.y + h * 0.04, Math.cos(az) * dist);
+        v.controls.update(); v.placeLight();
         v.render();
         return await new Promise(ok => v.renderer.domElement.toBlob(ok, 'image/png'));
       } finally { v.dispose(); box.remove(); }
     }
-    async function uploadThumb(id, buf) {
+    // The game turns its mannequin, and exports keep that turn. Its shoulder line (the long
+    // axis of the chest band, seen from above) gives the way it faces; 0 = +Z, the viewer's front.
+    function mannequinFacing(v) {
+      if (!v.mannequin.length) return 0;
+      v.model.updateMatrixWorld(true);
+      const pts = [], p = new THREE.Vector3(), box = new THREE.Box3();
+      for (const o of v.mannequin) box.expandByObject(o);
+      const y0 = box.min.y + (box.max.y - box.min.y) * 0.62, y1 = box.min.y + (box.max.y - box.min.y) * 0.8;
+      for (const o of v.mannequin) {
+        const a = o.geometry.attributes.position;
+        for (let i = 0; i < a.count; i += 3) { p.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld); if (p.y > y0 && p.y < y1) pts.push(p.x, p.z); }
+      }
+      const n = pts.length / 2; if (n < 20) return 0;
+      let mx = 0, mz = 0; for (let i = 0; i < pts.length; i += 2) { mx += pts[i]; mz += pts[i + 1]; } mx /= n; mz /= n;
+      let xx = 0, zz = 0, xz = 0;
+      for (let i = 0; i < pts.length; i += 2) { const dx = pts[i] - mx, dz = pts[i + 1] - mz; xx += dx * dx; zz += dz * dz; xz += dx * dz; }
+      const shoulders = 0.5 * Math.atan2(2 * xz, xx - zz);   // angle of the long axis from +X
+      let az = -shoulders;                                   // its perpendicular, measured from +Z
+      if (Math.cos(az) < 0) az += Math.PI;                    // the side nearer the viewer's front
+      return Math.atan2(Math.sin(az), Math.cos(az));
+    }
+    const thumbBusy = new Set();
+    async function uploadThumb(d, buf) {
+      if (thumbBusy.has(d.id)) return;
+      thumbBusy.add(d.id);
       try {
-        const png = await makeThumb(buf);
-        await api('/' + id + '/thumb', { method: 'POST', headers: { 'Content-Type': 'image/png' }, body: png });
-        const d = DRESSES.find(x => x.id === id); if (d) { d.has_thumb = true; d._tv = Date.now(); }
-        renderGallery();
+        const png = await makeThumb(d, buf || await loadBuf(d.id));
+        const r = await api('/' + d.id + '/thumb', { method: 'POST', headers: { 'Content-Type': 'image/png', 'X-Thumb-Version': String(THUMB_V) }, body: png });
+        Object.assign(d, await r.json(), { _tv: Date.now() });
+        renderGallery(); renderPhotos();
       } catch (e) { console.warn('thumbnail failed', e); }
+      finally { thumbBusy.delete(d.id); }
+    }
+    // One at a time, in the background, for every dress whose render is missing or outdated.
+    let thumbQueue = null;
+    function refreshThumbs() {
+      if (thumbQueue) return;
+      thumbQueue = (async () => {
+        for (const d of DRESSES.filter(x => x.thumb_stale && x.has_model)) await uploadThumb(d);
+      })().finally(() => { thumbQueue = null; });
     }
 
     // ── 3D state ──
@@ -1231,6 +1283,7 @@
       renderGallery();
       renderPhotos();
       fillCompareSelects();
+      refreshThumbs();
     }
     function visible() {
       const q = query.toLowerCase();
@@ -1371,7 +1424,9 @@
       const ph = d.photos || [];
       $('d-photos').innerHTML = ph.map(id => `<img data-pid="${id}" alt="">`).join('')
         + (d.has_model && ph.length ? '<button class="btn" id="d-show3d">3D</button>' : '')
-        + (d.can_delete ? '<button class="btn" id="d-add">Add files</button>' : '');
+        + (d.can_delete ? '<button class="btn" id="d-add">Add files</button>' : '')
+        + (d.can_delete && d.has_model && d.has_thumb && ph.length
+          ? `<button class="linkbtn" id="d-cover" data-to="${d.cover === '3d' ? 'photo' : '3d'}">${d.cover === '3d' ? 'Use the photo as the picture' : 'Use the 3D render as the picture'}</button>` : '');
       for (const el of $('d-photos').querySelectorAll('[data-pid]')) phSrc({ id: el.dataset.pid }, 'thumb').then(u => { if (u) el.src = u; });
       for (const id of ['d-display', 'd-fabric', 'x-png', 'x-png-t', 'x-webm', 'x-glb', 'v-reset', 'v-detail', 'v-spin', 'v-sundial']) $(id).classList.toggle('hidden', !d.has_model);
       $('x-png').parentElement.parentElement.classList.toggle('hidden', !d.has_model);
@@ -1418,7 +1473,7 @@
           }).catch(() => {});
         }
         renderLibrary();
-        if (!d.has_thumb && d.can_delete) uploadThumb(d.id, buf);
+        if (d.thumb_stale) uploadThumb(d, buf);
       } catch (e) { msg.textContent = 'Could not load this model: ' + e.message; }
     }
 
@@ -1434,7 +1489,15 @@
       if (img) return showStagePhoto(img.dataset.pid);
       if (e.target.id === 'd-show3d') return showStagePhoto(null);
       if (e.target.id === 'd-add') $('d-add-input').click();
+      if (e.target.id === 'd-cover') setCover(current, e.target.dataset.to);
     };
+    async function setCover(d, to) {
+      try {
+        const r = await api('/' + d.id + '/cover', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cover: to }) });
+        Object.assign(d, await r.json());
+        renderSide(); renderGallery(); renderPhotos();
+      } catch (e) { toast(e.message); }
+    }
     $('d-add-input').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (current && f.length) attachFiles(current, f); };
 
     // ── Light: Shift+drag (or Move light mode) swings the key light around the dress ──
@@ -1745,7 +1808,7 @@
         dlg.close();
         await loadList();
         toast('Uploaded');
-        if (!isSpec) { const buf = await upFile.arrayBuffer(); bufCache.set(body.id, Promise.resolve(buf)); uploadThumb(body.id, buf); }
+        if (!isSpec) { const buf = await upFile.arrayBuffer(); bufCache.set(body.id, Promise.resolve(buf)); const d = DRESSES.find(x => x.id === body.id); if (d) uploadThumb(d, buf); }
         openDress(body.id);
       };
       xhr.onerror = () => { $('up-err').textContent = 'Network error'; $('up-go').disabled = false; };
