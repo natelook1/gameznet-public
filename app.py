@@ -273,7 +273,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.19.1"
+VERSION = "1.19.2"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -787,6 +787,7 @@ def api_status():
         "update_available": _update_available,
         "latest_version": _latest_version,
         "updating": _updating,
+        "game_addon_updates": (_ga_auto_last.get("recent") or [])[-5:],
     })
 
 def _player_token():
@@ -1535,9 +1536,10 @@ def _ga_install(addon_id, want_config):
 
 
 # Updates installed game addons (never installs new ones, never touches a file the
-# player changed, keeps their config) ~2 min after start and every 2 h, skipping a
-# game while it is running. On unless the player turns it off.
-_ga_auto_last = {"at": None, "updated": [], "failed": []}
+# player changed, keeps their config): shortly after start, whenever the catalog
+# changes (checked every 10 min), and every 2 h. An update for a game that is open
+# waits and goes in as soon as the game closes. On unless the player turns it off.
+_ga_auto_last = {"at": None, "updated": [], "failed": [], "waiting": [], "recent": []}
 
 
 def _ga_auto_enabled():
@@ -1548,43 +1550,44 @@ def _ga_auto_enabled():
         return True
 
 
-def _ga_auto_run():
+def _ga_auto_run(cat=None, install=None):
     global _ga_auto_last
-    run = {"at": int(time.time()), "updated": [], "failed": []}
-    cat = _ga_catalog()
-    for a in cat["addons"]:
-        game = cat["games"].get(str(a["game"])) or {}
-        d = game_addons.find_game(a["game"], game.get("exe", ""))
-        if not d:
-            continue
-        st = game_addons.addon_state(a, d)
-        if not st["installed"] or st["modified"] or game_addons.status(a, st) != "update":
-            continue
-        if game_addons.game_running(game.get("exe", "")):
+    install = install or _ga_install
+    now = int(time.time())
+    run = {"at": now, "updated": [], "failed": [], "waiting": [], "recent": list(_ga_auto_last.get("recent") or [])}
+    for p in game_addons.plan_updates(cat or _ga_catalog()):
+        a = p["addon"]
+        if p["wait"]:
+            run["waiting"].append({"id": a["id"], "name": a["name"], "to": a["version"], "game": p["game_name"], "exe": p["exe"]})
             continue
         try:
-            body, code = _ga_install(a["id"], False)
+            body, code = install(a["id"], False)
             if code == 200:
-                run["updated"].append({"id": a["id"], "name": a["name"], "from": st["installed"], "to": a["version"]})
+                u = {"id": a["id"], "name": a["name"], "from": p["from"], "to": a["version"], "at": now}
+                run["updated"].append(u)
+                run["recent"] = (run["recent"] + [u])[-10:]
+            elif code == 409 and "Close" in str(body.get("error")):
+                run["waiting"].append({"id": a["id"], "name": a["name"], "to": a["version"], "game": p["game_name"], "exe": p["exe"]})
             else:
                 run["failed"].append({"id": a["id"], "error": body.get("error")})
         except Exception as e:
             run["failed"].append({"id": a["id"], "error": str(e)})
-    if run["updated"] or run["failed"]:
-        log.info("[ADDONS] game addon auto-update: %s", run)
+    if run["updated"] or run["failed"] or run["waiting"]:
+        log.info("[ADDONS] game addon auto-update: %s", {k: run[k] for k in ("updated", "failed", "waiting")})
     _ga_auto_last = run
     return run
 
 
 def _ga_auto_updater():
-    time.sleep(120)
+    time.sleep(20)
+    state = {}
     while True:
         try:
             if _ga_auto_enabled():
-                _ga_auto_run()
+                game_addons.auto_tick(state, time.time(), _ga_auto_last.get("waiting") or [], _ga_catalog, _ga_auto_run)
         except Exception as e:
             log.warning("[ADDONS] game addon auto-update failed: %s", e)
-        time.sleep(2 * 3600)
+        time.sleep(30)
 
 
 @app.route("/api/game-addons/auto", methods=["GET", "POST"])

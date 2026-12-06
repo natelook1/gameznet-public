@@ -80,7 +80,7 @@
     .stats .lab { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 3px; }
     .stats .row2 { display: flex; justify-content: space-between; gap: 10px; }
     .stats .row2 span:last-child { color: var(--muted); text-align: right; white-space: nowrap; }
-    .stats .sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; border: 1px solid rgba(255,255,255,.2); }
+    .stats .sw { display: inline-block; width: 16px; height: 16px; border-radius: 4px; margin-right: 7px; vertical-align: -3px; border: 1px solid rgba(255,255,255,.2); --tile: 16px; }
     .stats .bar { height: 5px; background: var(--border); border-radius: 3px; overflow: hidden; margin-top: 2px; }
     .stats .bar i { display: block; height: 100%; background: var(--accent); }
     .stats .ok { color: var(--green); }
@@ -286,6 +286,7 @@
               <div class="row"><label>Light height</label><input type="range" id="v-lel" min="-80" max="88" step="1" value="50"></div>
               <div class="row" title="Advanced: the light stays where you put it while you move round the dress, instead of moving with you like a lamp on the camera"><label>Advanced lighting</label><input type="checkbox" id="v-lfixed"></div>
               <div class="row"><button class="btn" id="v-lreset">Reset light</button></div>
+              <div class="row hidden" id="row-glight" title="The lights, ambient colour and camera angle the game showed this dress with (dresses exported with Dress Exporter 0.8 or later)"><label>Game lighting</label><input type="checkbox" id="v-glight"></div>
               <div class="row"><label>Cloth sheen</label><input type="checkbox" id="v-sheen" checked></div>
               <div class="row"><label>Breeze</label><input type="checkbox" id="v-breeze"></div>
               <div class="row"><label>Breeze strength</label><input type="range" id="v-breeze-k" min="0.1" max="2" step="0.05" value="1"></div>
@@ -441,7 +442,7 @@
       return phThumbs.get(key);
     }
     // ── Dresses wall: dress cards (a .dress, a .glb and pictures together) plus loose photos ──
-    let DRESSES = [];
+    let DRESSES = [], gameScene = null;
     const isMineD = d => String(d.uploader).toLowerCase() === String(ME.name).toLowerCase();
     async function loadPhotos() {
       try { [PHOTOS, DRESSES] = await Promise.all([api('/photos').then(r => r.json()), api('').then(r => r.json())]); } catch (e) { toast(e.message); }
@@ -515,7 +516,7 @@
       const parts = s.parts || (d.spec && d.spec.parts) || [];
       if (parts.length) out.push(`<div class="sec"><div class="lab">Pattern</div>${parts.map(x => `<div class="row2"><span>${esc(x.name)}${x.variant > 1 ? ` <span class="muted">v${x.variant}</span>` : ''}</span><span>${esc(x.slot)}</span></div>`).join('')}</div>`);
       const fab = s.fabrics || (d.fabrics || []).map(name => ({ name }));
-      if (fab.length) out.push(`<div class="sec"><div class="lab">Fabric${s.fabric_area ? ` &middot; about ${s.fabric_area} m&sup2; of cloth` : ''}</div>${fab.map(f => `<div class="row2"><span>${f.color ? `<i class="sw" style="background:${esc(f.color)}"></i>` : ''}${esc(f.name)}</span><span>${f.panels ? f.panels + (f.panels === 1 ? ' piece' : ' pieces') : ''}${f.area ? ` &middot; ${f.area} m&sup2;` : ''}</span></div>`).join('')}</div>`);
+      if (fab.length) out.push(`<div class="sec"><div class="lab">Fabric${s.fabric_area ? ` &middot; about ${s.fabric_area} m&sup2; of cloth` : ''}</div>${fab.map(f => `<div class="row2"><span><span class="swatch sw" data-sw="${esc(f.name)}" style="--c:${esc(f.color || '#8a8a96')}"></span>${esc(f.name)}</span><span>${f.panels ? f.panels + (f.panels === 1 ? ' piece' : ' pieces') : ''}${f.area ? ` &middot; ${f.area} m&sup2;` : ''}</span></div>`).join('')}</div>`);
       const work = [];
       if (s.panels && s.panels.cut != null) work.push(`<div class="row2"><span>Cut &middot; sewn &middot; on form</span><span>${frac(s.panels.cut, s.panels.total)} &middot; ${frac(s.panels.stitched, s.panels.total)} &middot; ${frac(s.panels.placed, s.panels.total)}</span></div>`);
       else if (s.panels) work.push(`<div class="row2"><span>Pieces</span><span>${s.panels.total}</span></div>`);
@@ -545,6 +546,7 @@
       if (!h) { h = document.createElement('div'); h.id = 'hovercard'; document.body.appendChild(h); }
       h.classList.toggle('pinned', !!pin);
       h.innerHTML = statsHtml(d, s);
+      fillStatSwatches(h);
       const r = card.getBoundingClientRect(), W = h.offsetWidth, H = h.offsetHeight, vw = innerWidth, vh = innerHeight;
       let x = r.right + 10; if (x + W > vw - 8) x = r.left - W - 10; if (x < 8) x = Math.max(8, (vw - W) / 2);
       const y = Math.max(8, Math.min(r.top, vh - H - 8));
@@ -838,9 +840,13 @@
     const { RoomEnvironment } = await import(VENDOR + 'addons/environments/RoomEnvironment.js');
 
     // ── Model cache (ArrayBuffers per dress id) ──
-    const bufCache = new Map();
+    // Keyed by the model's version too: a re-export replaces the model under the same id.
+    const bufCache = new Map(), bufKey = new Map();
     function loadBuf(id) {
-      if (!bufCache.has(id)) bufCache.set(id, api('/' + id + '/file').then(r => r.arrayBuffer()).catch(e => { bufCache.delete(id); throw e; }));
+      const d = DRESSES.find(x => x.id === id), k = d && d.model_key;
+      if (k && bufKey.has(id) && bufKey.get(id) !== k) bufCache.delete(id);
+      if (k) bufKey.set(id, k);
+      if (!bufCache.has(id)) bufCache.set(id, api('/' + id + '/file' + (k ? '?k=' + encodeURIComponent(k) : '')).then(r => r.arrayBuffer()).catch(e => { bufCache.delete(id); throw e; }));
       return bufCache.get(id);
     }
     const loader = new GLTFLoader();
@@ -982,7 +988,8 @@
         this.sun = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffd27a }));
         this.sun.visible = false;
         scene.add(this.sun);
-        scene.add(new THREE.HemisphereLight(0xffffff, 0x222230, 0.15));
+        this.hemi = new THREE.HemisphereLight(0xffffff, 0x222230, 0.15);
+        scene.add(this.hemi);
 
         this.ground = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.MeshStandardMaterial({ color: '#1f1f27', roughness: 0.95 }));
         this.ground.rotation.x = -Math.PI / 2;
@@ -1139,7 +1146,45 @@
       }
       setSheen(on) { this.sheen = on; for (const o of this.panels || []) this.applyLook(o); }
       setMannequin(on) { for (const o of this.mannequin || []) o.visible = on; if (this.model) this.fit(); }
-      setLight(v) { this.light = v; this.key.intensity = 2.2 * v; this.rim.intensity = 1.2 * v; this.scene.environmentIntensity = 0.45 * v; }
+      setLight(v) { this.light = v; this.key.intensity = 2.2 * v; this.rim.intensity = 1.2 * v; this.scene.environmentIntensity = 0.45 * v; if (this.gameRig) this.gameRig.traverse(o => { if (o.isLight) o.intensity = o.userData.base * v; }); }
+      // The game's own lights (state dump scene, glTF axes, metres from the floor under the form).
+      // Unity's intensities are not physical units: scaled so a 1.0 key light matches ours.
+      setGameLighting(sc) {
+        if (this.gameRig) { this.gameRig.removeFromParent(); this.gameRig.traverse(o => o.dispose && o.dispose()); this.gameRig = null; }
+        const on = !!sc;
+        this.key.visible = this.rim.visible = !on;
+        this.hemi.visible = !on;
+        this.scene.environmentIntensity = (on ? 0.15 : 0.45) * (this.light || 1);
+        if (!on) return;
+        const rig = this.gameRig = new THREE.Group(), lin = c => new THREE.Color().setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace);
+        const toV = a => new THREE.Vector3(a[0], a[1], a[2]);
+        const amb = sc.ambient || {};
+        if ((amb.mode || '') === 'Trilight' && amb.sky) rig.add(Object.assign(new THREE.HemisphereLight(lin(amb.sky), lin(amb.ground || amb.sky), 1.2 * (amb.intensity ?? 1)), { userData: { base: 1.2 * (amb.intensity ?? 1) } }));
+        else if (amb.light) rig.add(Object.assign(new THREE.AmbientLight(lin(amb.light), 1.2 * (amb.intensity ?? 1)), { userData: { base: 1.2 * (amb.intensity ?? 1) } }));
+        let shadow = false;
+        for (const l of (sc.lights || []).slice(0, 8)) {
+          const col = lin(l.color || [1, 1, 1]), k = Math.max(0, +l.intensity || 0);
+          let o;
+          if (l.type === 'Directional') {
+            o = new THREE.DirectionalLight(col, 2.2 * k);
+            o.position.copy(toV(l.direction || [0, -1, 0]).multiplyScalar(-6));
+            o.target.position.set(0, 0, 0); rig.add(o.target);
+            if (!shadow && l.shadows && l.shadows !== 'None') { shadow = o.castShadow = true; o.shadow.mapSize.set(2048, 2048); o.shadow.radius = 6; o.shadow.bias = -0.0004; o.shadow.normalBias = 0.02; Object.assign(o.shadow.camera, { left: -2, right: 2, top: 3, bottom: -1 }); }
+          } else if (l.type === 'Spot') {
+            o = new THREE.SpotLight(col, 25 * k, l.range || 0, THREE.MathUtils.degToRad((l.spotAngle || 30) / 2), 1 - (l.innerSpotAngle || 0) / Math.max(1, l.spotAngle || 30), 2);
+            o.position.copy(toV(l.position || [0, 2, 2]));
+            o.target.position.copy(o.position).add(toV(l.direction || [0, -1, 0])); rig.add(o.target);
+          } else if (l.type === 'Point') {
+            o = new THREE.PointLight(col, 25 * k, l.range || 0, 2);
+            o.position.copy(toV(l.position || [0, 2, 2]));
+          } else continue;
+          o.userData.base = o.intensity;
+          o.intensity *= this.light || 1;
+          rig.add(o);
+        }
+        if (this.flip) rig.rotation.y = Math.PI;   // the lights belong to the dress's front, not the turntable
+        this.scene.add(rig);
+      }
       camAz() { const c = this.camera.position, t = this.controls.target; return THREE.MathUtils.radToDeg(Math.atan2(c.x - t.x, c.z - t.z)); }
       // Key light on a sphere around the dress: azimuth from the front (+Z) towards +X, elevation above the floor.
       // Fixed in the world unless it follows the camera; the rim light sits opposite it so dark fabric keeps an outline.
@@ -1515,7 +1560,7 @@
       $('d-spec').classList.toggle('hidden', !d.can_delete);
       $('d-spec').textContent = d.spec ? 'Replace .dress' : 'Attach .dress';
       $('d-stats').innerHTML = '';
-      loadStats(d).then(s => { if (current === d) $('d-stats').innerHTML = `<div class="section-title" style="margin:12px 0 4px">Details</div>` + statsHtml(d, s, false); });
+      loadStats(d).then(s => { if (current === d) $('d-stats').innerHTML = `<div class="section-title" style="margin:12px 0 4px">Details</div>` + statsHtml(d, s, false); fillStatSwatches($('d-stats')); });
       $('d-spec-card').innerHTML = (d.has_state ? '' : specCard(d.spec)) + (d.spec ? '<div class="muted small" style="margin-top:6px;line-height:1.5;">To use it in game: download it, open the Photo screen in Dressmaker, click Import and choose the file.</div>' : '');
       $('d-spec-dl').classList.toggle('hidden', !d.spec);
       const ph = d.photos || [];
@@ -1568,6 +1613,12 @@
         viewer.setMannequin($('v-manq').checked);
         if (viewer.mannequin.length && $('v-manq').checked) viewer.fit();
         $('row-cut').classList.add('hidden');
+        gameScene = null; viewer.setGameLighting(null); $('row-glight').classList.add('hidden');
+        if (d.has_state) api('/' + d.id + '/scene').then(r => r.json()).then(sc => {
+          if (current !== d) return;
+          gameScene = sc; $('row-glight').classList.remove('hidden');
+          if ($('v-glight').checked) viewer.setGameLighting(sc);
+        }).catch(() => {});
         if (viewer.panels.some(o => extrasOf(o).panelIndex != null)) {
           api('/' + d.id + '/cuts').then(r => r.json()).then(j => {
             if (current !== d || !viewer.setCuts(j.panels || [])) return;
@@ -1737,6 +1788,7 @@
     }
     $('v-speed').oninput = () => viewer && (viewer.controls.autoRotateSpeed = +$('v-speed').value);
     $('v-light').oninput = () => viewer && viewer.setLight(+$('v-light').value);
+    $('v-glight').onchange = () => viewer && viewer.setGameLighting($('v-glight').checked ? gameScene : null);
     $('v-stand').onchange = () => viewer && viewer.model && viewer.setStand($('v-stand').value);
     $('v-sheen').onchange = () => viewer && viewer.setSheen($('v-sheen').checked);
     $('v-breeze').onchange = $('v-breeze-k').oninput = () => viewer && viewer.setBreeze($('v-breeze').checked, +$('v-breeze-k').value);
@@ -1828,10 +1880,21 @@
         swatchUrl(f).then(u => { if (u) el.style.backgroundImage = `url("${u}")`; });
       }
     }
+    // The stats card's swatches: the catalogue's tint, sheen and game texture.
+    async function fillStatSwatches(root) {
+      const all = await fabricsList(), by = new Map(all.map(f => [f.name, f]));
+      for (const el of root.querySelectorAll('.stats [data-sw]')) {
+        const f = by.get(el.dataset.sw); if (!f) continue;
+        if (f.color) el.style.setProperty('--c', f.color);
+        if (f.sheen) el.style.setProperty('--s', f.sheen);
+      }
+      fillSwatches(root, all);
+    }
     async function renderLibrary() {
       const all = await fabricsList(), q = ($('fab-lib-q').value || '').trim().toLowerCase();
       const on = new Set((viewer && viewer.selected || []).map(o => o.userData.fabric));
-      const list = all.filter(f => !q || f.name.toLowerCase().includes(q) || f.type.toLowerCase().includes(q));
+      // Only fabrics some model carries can be put on a dress (the game's list has the rest).
+      const list = all.filter(f => f.dresses.length && (!q || f.name.toLowerCase().includes(q) || f.type.toLowerCase().includes(q)));
       $('fab-lib').innerHTML = list.length ? list.map(f => `<button data-fab="${esc(f.name)}" title="${esc(f.name)}" class="${on.has(f.name) ? 'on' : ''}">${swatchHtml(f)}</button>`).join('')
         : `<span class="muted small" style="grid-column:1/-1">${all.length ? 'No match.' : 'No fabric names in the uploaded models yet.'}</span>`;
       fillSwatches($('fab-lib'), list);
@@ -1876,20 +1939,23 @@
       $('fab-types').innerHTML = ['all', ...types].map(t => `<button data-t="${esc(t)}" class="${t === fabType ? 'on' : ''}">${t === 'all' ? 'All' : esc(t)}</button>`).join('');
       const list = all.filter(f => (fabType === 'all' || f.type === fabType) && (!q || f.name.toLowerCase().includes(q)));
       $('fab-count').textContent = `${list.length} of ${all.length} fabric${all.length === 1 ? '' : 's'}`;
-      $('fabric-list').innerHTML = list.length ? list.map(f => `<button class="fab-tile ${fabOpen === f.name ? 'on' : ''}" data-open="${esc(f.name)}">${swatchHtml(f)}<div class="nm">${esc(f.name)}</div><div class="ty">${esc(f.type)} &middot; in ${f.dresses.length} dress${f.dresses.length === 1 ? '' : 'es'}</div></button>`).join('')
+      $('fabric-list').innerHTML = list.length ? list.map(f => `<button class="fab-tile ${fabOpen === f.name ? 'on' : ''}" data-open="${esc(f.name)}">${swatchHtml(f)}<div class="nm">${esc(f.name)}</div><div class="ty">${esc(f.type)} &middot; ${f.dresses.length ? `in ${f.dresses.length} dress${f.dresses.length === 1 ? '' : 'es'}` : 'not used yet'}</div></button>`).join('')
         : '<span class="muted small">None yet.</span>';
       fillSwatches($('fabric-list'), list);
       const f = all.find(x => x.name === fabOpen);
       $('fab-detail').innerHTML = f ? `<div class="fab-detail">${swatchHtml(f)}<div>
-          <h3>${esc(f.name)}</h3><div class="muted">${esc(f.type)}${f.has_texture ? '' : ' &middot; plain colour (no texture in the uploads)'}</div>
+          <h3>${esc(f.name)}</h3><div class="muted">${esc(f.type)}${f.has_texture ? '' : ' &middot; plain colour'}</div>
+          ${f.game && Object.keys(f.game).length ? `<div class="small muted" style="margin-top:12px">In the game</div><div class="stats">${Object.entries(f.game).map(([k, v]) => `<div class="row2"><span>${esc(gameLabel(k))}</span><span>${esc(v === true ? 'yes' : v === false ? 'no' : String(v))}</span></div>`).join('')}</div>` : ''}
           <div class="small muted" style="margin-top:12px">Used in</div>
-          <div class="used">${f.dresses.map(id => DRESSES.find(d => d.id === id)).filter(Boolean).map(d => `<button class="chip" data-dress="${d.id}">${esc(shown(d))}</button>`).join('')}</div>
+          <div class="used">${f.dresses.length ? f.dresses.map(id => DRESSES.find(d => d.id === id)).filter(Boolean).map(d => `<button class="chip" data-dress="${d.id}">${esc(shown(d))}</button>`).join('') : '<span class="small muted">No dress yet.</span>'}</div>
           <div class="row" style="margin-top:14px;gap:8px;display:flex;flex-wrap:wrap">
-            ${current && current.has_model ? `<button class="btn primary" data-apply="${esc(f.name)}">Apply to ${esc(shown(current))}</button>` : '<span class="small muted">Open a dress, then come back to try this fabric on it.</span>'}
+            ${!f.dresses.length ? '' : current && current.has_model ? `<button class="btn primary" data-apply="${esc(f.name)}">Apply to ${esc(shown(current))}</button>` : '<span class="small muted">Open a dress, then come back to try this fabric on it.</span>'}
             <button class="btn" data-close="1">Close</button>
           </div></div></div>` : '';
       if (f) fillSwatches($('fab-detail'), [f]);
     }
+    // "_priceMultiplier" -> "Price multiplier"
+    const gameLabel = k => { const w = k.replace(/^_+/, '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase(); return w.charAt(0).toUpperCase() + w.slice(1); };
     $('fab-q').oninput = () => renderFabrics();
     $('fab-types').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { fabType = b.dataset.t; renderFabrics(); } };
     $('fabric-list').onclick = e => { const b = e.target.closest('[data-open]'); if (!b) return; fabOpen = fabOpen === b.dataset.open ? null : b.dataset.open; renderFabrics(); if (fabOpen) $('fab-detail').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };

@@ -2948,7 +2948,8 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       <div class="ga-head">
         <h2>ADDONS</h2>
         <span class="ga-sub">Game mods from GamezNET. Installs, updates and removal happen here.</span>
-        <label class="ga-sub" style="display:flex;align-items:center;gap:6px;cursor:pointer;" title="Installed addons update when GamezNET starts and every 2 hours, while the game is closed"><input type="checkbox" id="ga-auto-chk" checked onchange="gaSetAuto(this.checked)">Auto-update</label>
+        <label class="ga-sub" style="display:flex;align-items:center;gap:6px;cursor:pointer;" title="Installed addons update when GamezNET starts and as soon as a new version is out. If the game is open, the update goes in when it closes."><input type="checkbox" id="ga-auto-chk" checked onchange="gaSetAuto(this.checked)">Auto-update addons</label>
+        <span class="ga-sub" id="ga-auto-msg"></span>
         <button class="ga-btn" onclick="addonsLoad()">REFRESH</button>
       </div>
       <div id="ga-list"><div class="ga-empty">Loading...</div></div>
@@ -3637,7 +3638,18 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     if (!enabled && _autoUpdateTimer) { clearTimeout(_autoUpdateTimer); _autoUpdateTimer = null; }
     else if (enabled) maybeAutoUpdate();
   }
+  // "Dress Exporter updated to 0.8.0", once per update, wherever the player is in the app.
+  function syncAddonUpdates(s) {
+    const list = s.game_addon_updates;
+    if (!Array.isArray(list) || !list.length) return;
+    const KEY = 'gameznet.gaToastAt', seen = +localStorage.getItem(KEY) || 0;
+    const fresh = list.filter(u => u.at > seen && (seen || Date.now() / 1000 - u.at < 600));
+    for (const u of fresh) toast(`${u.name} updated to ${u.to}`);
+    localStorage.setItem(KEY, String(Math.max(seen, ...list.map(u => u.at))));
+    if (fresh.length && document.getElementById('ga-auto-msg')) addonsLoad();
+  }
   function syncAutoUpdate(s) {
+    syncAddonUpdates(s);
     state.updateAvailable = !!(s.update_available || s.update_required);
     state.latestVersion = s.latest_version || '';
     state.currentVersion = s.version || '';
@@ -7619,7 +7631,15 @@ window.SharedEventSource = window.SharedEventSource || (function () {
 
   async function addonsLoad() {
     const el = document.getElementById('ga-list');
-    gaFetch('/api/game-addons/auto').then(r => r.ok && r.json()).then(a => { if (a) document.getElementById('ga-auto-chk').checked = a.enabled; }).catch(() => {});
+    gaFetch('/api/game-addons/auto').then(r => r.ok && r.json()).then(a => {
+      if (!a) return;
+      document.getElementById('ga-auto-chk').checked = a.enabled;
+      const last = a.last || {}, bits = [];
+      for (const w of last.waiting || []) bits.push(`${w.name} ${w.to} installs when ${w.game} closes`);
+      const u = (last.recent || []).slice(-1)[0];
+      if (u) bits.push(`${u.name} updated to ${u.to} (${new Date(u.at * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })})`);
+      document.getElementById('ga-auto-msg').textContent = a.enabled ? bits.join(' \u00b7 ') : '';
+    }).catch(() => {});
     try {
       const r = await gaFetch('/api/game-addons');
       const d = await r.json();
