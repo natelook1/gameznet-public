@@ -273,7 +273,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.19.2"
+VERSION = "1.19.3"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -284,7 +284,7 @@ def _write_config(data):
         tmp_path = tmp.name
     os.replace(tmp_path, CONFIG_FILE)
 SERVER_PUBLIC_KEY = "SLG8saonFoQ+B8x59SBeHCXouLTpVhyEYPqiUZoGqgI="
-SERVER_ENDPOINT = "184.66.15.159:51820"
+SERVER_ENDPOINT = "vpn.looknet.ca:51820"  # DNS-only, kept on the home WAN IP by the swarm ddns stack
 ALLOWED_IPS = "192.168.8.0/24, 192.168.30.0/24"
 PORT = 7734
 # Random per-process secret, only ever known to the page Flask itself rendered
