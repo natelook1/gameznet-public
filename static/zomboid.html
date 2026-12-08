@@ -544,6 +544,12 @@ window.SharedEventSource = window.SharedEventSource || (function () {
             <span class="muted" style="font-size:12px">Each player's game reports every 30 s (mod 2.18+). Lua time per mod is measured on the player's PC.</span>
           </div>
           <div id="perf-body"><div class="loading">Loading...</div></div>
+          <div style="margin-top:28px;padding:14px 16px;border:1px solid #7f1d1d;border-radius:8px">
+            <div style="font-weight:600;margin-bottom:6px">After a server wipe</div>
+            <div class="muted" style="font-size:12px;margin-bottom:10px">Forgets everything GamezNET knows about the old world: cars, hordes, explored map, bases, loot, lives and the feed, on this page and on the in-game map. Use it once the new world is running. Performance history is kept, and the database is backed up first.</div>
+            <button id="pz-reset-world" class="perf-sel" style="border-color:#ef4444;color:#ef4444;cursor:pointer">Reset world data</button>
+            <span id="pz-reset-status" class="muted" style="font-size:12px;margin-left:10px"></span>
+          </div>
         </div>
 
         <!-- Map -->
@@ -800,6 +806,18 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       document.getElementById('mnav-perf').style.display = '';
       if (new URL(location.href).searchParams.get('view') === 'perf') setView('perf', true);
     }).catch(() => {});
+    document.getElementById('pz-reset-world').addEventListener('click', async e => {
+      const btn = e.currentTarget, st = document.getElementById('pz-reset-status');
+      if (!confirm('Reset all GamezNET Zomboid world data?\n\nCars, hordes, explored map, bases, loot, lives and the feed are cleared for everyone. Only do this after the server has been wiped and the new world is up.')) return;
+      btn.disabled = true; st.textContent = 'Backing up and resetting (about a minute)...';
+      try {
+        const r = await fetch(`${API_BASE}/api/pz/admin/reset-world`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'RESET' }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || r.status);
+        st.textContent = `Done. Backup: ${d.backup}. Reloading...`;
+        setTimeout(() => location.reload(), 1500);
+      } catch (err) { st.textContent = 'Failed: ' + err.message; btn.disabled = false; }
+    });
     async function loadPerf() {
       const body = document.getElementById('perf-body');
       const hours = document.getElementById('perf-hours').value;
@@ -3509,6 +3527,8 @@ window.SharedEventSource = window.SharedEventSource || (function () {
           if (_mapMode === 'iso') isoRedrawMarkers(); else if (leafletMap) redrawPlayers();
         } catch {}
       });
+
+      sseSource.addEventListener('pzreset', () => setTimeout(() => location.reload(), 1000));
 
       sseSource.addEventListener('vehicles', e => {
         try {
