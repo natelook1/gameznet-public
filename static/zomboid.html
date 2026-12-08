@@ -3142,7 +3142,13 @@ window.SharedEventSource = window.SharedEventSource || (function () {
           });
     }
 
+    // Live feeds can land several times a second; draw at most once per frame.
+    let _isoRedrawQ = null;
     function isoRedrawMarkers() {
+      if (_isoRedrawQ) return;
+      _isoRedrawQ = requestAnimationFrame(() => { _isoRedrawQ = null; isoRedrawMarkersNow(); });
+    }
+    function isoRedrawMarkersNow() {
       if (!isoViewer || !isoDziInfo || !isoReady) return;
       isoClearMarkers();
 
@@ -3378,8 +3384,13 @@ window.SharedEventSource = window.SharedEventSource || (function () {
           isoViewer.viewport.applyConstraints();
         });
         document.getElementById('iso-osd').addEventListener('contextmenu', e => e.preventDefault());
-        let _raf = null, _settle = null;
+        let _raf = null, _settle = null, _vpKey = '';
         isoViewer.addHandler('update-viewport', () => {
+          // Re-adding the player overlays on every live update also fires this; only a
+          // real pan/zoom counts, or the glow flickers off and on with each update.
+          const vb = isoViewer.viewport.getBounds(true), vk = `${vb.x},${vb.y},${vb.width},${vb.height}`;
+          if (vk === _vpKey) return;
+          _vpKey = vk;
           _isoPanning = true;
           clearTimeout(_settle);
           _settle = setTimeout(() => { _isoPanning = false; isoDrawMarkersCanvas(); }, 150);
