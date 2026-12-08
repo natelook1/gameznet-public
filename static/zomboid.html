@@ -37,7 +37,12 @@
     .nav-item.active { background: var(--accent-dim); color: var(--accent); }
     .perf-sel { background: var(--surface, #14141a); color: inherit; border: 1px solid #2a2a33; border-radius: 6px; padding: 6px 10px; }
     .perf-h { margin-bottom: 10px; font-size: 15px; font-weight: 600; }
-    #view-perf .muted { color: var(--muted); }
+    #view-perf .muted, #view-admin .muted { color: var(--muted); }
+    .adm-card { padding: 14px 16px; border: 1px solid #2a2a33; border-radius: 8px; margin-bottom: 14px; max-width: 760px; }
+    .adm-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 8px; }
+    .adm-btn { cursor: pointer; }
+    .adm-btn:disabled { opacity: .45; cursor: default; }
+    .adm-pill { font-size: 11px; padding: 2px 8px; border-radius: 10px; border: 1px solid currentColor; }
     .sidebar-stat { font-size: 12px; color: var(--muted); line-height: 1.7; }
     .sidebar-stat strong { color: var(--text); }
 
@@ -340,6 +345,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
         <div class="nav-item" data-view="storage">📦 Storage</div>
         <div class="nav-item" data-view="map">🗺️ Map</div>
         <div class="nav-item" data-view="perf" id="nav-perf" style="display:none">⚡ Performance</div>
+        <div class="nav-item" data-view="admin" id="nav-admin" style="display:none">🛠 Admin</div>
       </div>
 
       <div>
@@ -544,7 +550,39 @@ window.SharedEventSource = window.SharedEventSource || (function () {
             <span class="muted" style="font-size:12px">Each player's game reports every 30 s (mod 2.18+). Lua time per mod is measured on the player's PC.</span>
           </div>
           <div id="perf-body"><div class="loading">Loading...</div></div>
-          <div style="margin-top:28px;padding:14px 16px;border:1px solid #7f1d1d;border-radius:8px">
+        </div>
+
+
+        <div class="view" id="view-admin">
+          <div class="adm-card">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              <div style="font-weight:600">Server</div>
+              <span id="adm-state" class="adm-pill">...</span>
+              <span id="adm-tick" class="muted" style="font-size:12px"></span>
+              <span id="adm-pending" style="font-size:12px;color:#f59e0b"></span>
+            </div>
+            <div class="adm-row">
+              <button class="perf-sel adm-btn" data-act="start">Start</button>
+              <button class="perf-sel adm-btn" data-act="restart" style="border-color:#f59e0b;color:#f59e0b">Safe restart (60 s)</button>
+              <button class="perf-sel adm-btn" data-act="stop" style="border-color:#f59e0b;color:#f59e0b">Safe stop (60 s)</button>
+              <button class="perf-sel adm-btn" data-act="cancel_restart" id="adm-cancel" style="display:none">Cancel</button>
+              <button class="perf-sel adm-btn" data-act="save">Save world</button>
+              <button class="perf-sel adm-btn" data-act="force_restart" style="border-color:#ef4444;color:#ef4444">Force restart</button>
+            </div>
+            <div class="muted" style="font-size:12px">Safe restart and stop warn players, save, then act after 60 s. Force restart is for a frozen server: no warning, no save.</div>
+          </div>
+          <div class="adm-card">
+            <div style="font-weight:600;margin-bottom:8px">Broadcast</div>
+            <div class="adm-row" style="margin:0">
+              <input id="adm-msg" class="perf-sel" maxlength="200" placeholder="Message to everyone in game" style="flex:1;min-width:200px">
+              <button class="perf-sel adm-btn" data-act="broadcast">Send</button>
+            </div>
+          </div>
+          <div class="adm-card">
+            <div style="font-weight:600;margin-bottom:8px">Online players</div>
+            <div id="adm-players" class="muted" style="font-size:13px">...</div>
+          </div>
+          <div style="padding:14px 16px;border:1px solid #7f1d1d;border-radius:8px">
             <div style="font-weight:600;margin-bottom:6px">After a server wipe</div>
             <div class="muted" style="font-size:12px;margin-bottom:10px">Forgets everything GamezNET knows about the old world: cars, hordes, explored map, bases, loot, lives and the feed, on this page and on the in-game map. Use it once the new world is running. Performance history is kept, and the database is backed up first.</div>
             <button id="pz-reset-world" class="perf-sel" style="border-color:#ef4444;color:#ef4444;cursor:pointer">Reset world data</button>
@@ -611,6 +649,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     <div class="mobile-nav-item" data-view="storage"><span class="tab-icon">📦</span><span>Storage</span></div>
     <div class="mobile-nav-item" data-view="map"><span class="tab-icon">🗺️</span><span>Map</span></div>
     <div class="mobile-nav-item" data-view="perf" id="mnav-perf" style="display:none"><span class="tab-icon">⚡</span><span>Perf</span></div>
+    <div class="mobile-nav-item" data-view="admin" id="mnav-admin" style="display:none"><span class="tab-icon">🛠</span><span>Admin</span></div>
   </nav>
 
   <script>
@@ -781,7 +820,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       document.querySelectorAll('.nav-item[data-view], .mobile-nav-item[data-view]').forEach(i => {
         i.classList.toggle('active', i.dataset.view === name);
       });
-      const titles = { overview:'Overview', players:'Players', stats:'Stats', vehicles:'Vehicles', storage:'Storage', map:'Map', perf:'Client performance' };
+      const titles = { overview:'Overview', players:'Players', stats:'Stats', vehicles:'Vehicles', storage:'Storage', map:'Map', perf:'Client performance', admin:'Server admin' };
       document.getElementById('page-title').textContent = titles[name] || name;
       document.querySelector('.content').classList.toggle('map-active', name === 'map');
       if (name === 'map') setTimeout(() => {
@@ -790,6 +829,8 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       }, 50);
       if (name === 'storage') renderStorage();
       if (name === 'perf') loadPerf();
+      clearInterval(_admTimer); _admTimer = null;
+      if (name === 'admin') { loadAdmin(); _admTimer = setInterval(() => { if (!document.hidden) loadAdmin(); }, 5000); }
     }
 
     document.querySelectorAll('.nav-item[data-view], .mobile-nav-item[data-view]').forEach(el => {
@@ -804,8 +845,52 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       if (!m || !m.admin) return;
       document.getElementById('nav-perf').style.display = '';
       document.getElementById('mnav-perf').style.display = '';
-      if (new URL(location.href).searchParams.get('view') === 'perf') setView('perf', true);
+      document.getElementById('nav-admin').style.display = '';
+      document.getElementById('mnav-admin').style.display = '';
+      const v = new URL(location.href).searchParams.get('view');
+      if (v === 'perf' || v === 'admin') setView(v, true);
     }).catch(() => {});
+    // ── Zomboid admin controls (PZ_ADMINS, /api/pz/admin/*) ─────────────────
+    var _admTimer = null;   // var: setView can run before this line
+    async function loadAdmin() {
+      let d;
+      try { const r = await fetch(`${API_BASE}/api/pz/admin/state`); if (!r.ok) return; d = await r.json(); } catch { return; }
+      const st = document.getElementById('adm-state');
+      st.textContent = d.state.toUpperCase();
+      st.style.color = d.state === 'running' ? '#22c55e' : d.state === 'offline' ? '#94a3b8' : '#f59e0b';
+      document.getElementById('adm-tick').textContent = d.tick != null ? `Tick ${d.tick.toFixed(1)}/10` : '';
+      document.getElementById('adm-pending').textContent = d.pending ? `${d.pending === 'stop' ? 'Stop' : 'Restart'} counting down...` : '';
+      document.getElementById('adm-cancel').style.display = d.pending ? '' : 'none';
+      const running = d.state === 'running';
+      document.querySelectorAll('#view-admin .adm-btn').forEach(b => {
+        const a = b.dataset.act;
+        b.disabled = a === 'start' ? d.state !== 'offline' : a === 'cancel_restart' ? false : a === 'force_restart' ? !running && d.state !== 'starting' : !running || ((a === 'restart' || a === 'stop') && !!d.pending);
+      });
+      const pl = document.getElementById('adm-players');
+      pl.innerHTML = d.online.length ? d.online.map(n => `<span style="display:inline-flex;align-items:center;gap:6px;margin:0 12px 6px 0">${escHtml(n)} <button class="perf-sel adm-kick" data-user="${escHtml(n)}" style="padding:2px 8px;font-size:11px;cursor:pointer">Kick</button></span>`).join('') : 'Nobody online.';
+      pl.querySelectorAll('.adm-kick').forEach(b => b.onclick = () => admCommand('kick', b.dataset.user));
+    }
+    const ADM_CONFIRM = {
+      restart: 'Warn players, save, and restart the server in 60 s?',
+      stop: 'Warn players, save, and stop the server in 60 s?',
+      force_restart: 'Force restart now? No warning and no save. Use this only if the server is frozen.',
+      start: 'Start the server?',
+    };
+    async function admCommand(action, user) {
+      if (ADM_CONFIRM[action] && !confirm(ADM_CONFIRM[action])) return;
+      if (action === 'kick' && !confirm(`Kick ${user}?`)) return;
+      const body = { action };
+      if (user) body.user = user;
+      if (action === 'broadcast') { body.text = document.getElementById('adm-msg').value.trim(); if (!body.text) return; }
+      try {
+        const r = await fetch(`${API_BASE}/api/pz/admin/command`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const d = await r.json().catch(() => ({}));
+        alert(r.ok ? (d.done || 'Done') : ('Failed: ' + (d.error || r.status)));
+        if (r.ok && action === 'broadcast') document.getElementById('adm-msg').value = '';
+      } catch (e) { alert('Failed: ' + e.message); }
+      loadAdmin();
+    }
+    document.querySelectorAll('#view-admin .adm-btn').forEach(b => b.addEventListener('click', () => admCommand(b.dataset.act)));
     document.getElementById('pz-reset-world').addEventListener('click', async e => {
       const btn = e.currentTarget, st = document.getElementById('pz-reset-status');
       if (!confirm('Reset all GamezNET Zomboid world data?\n\nCars, hordes, explored map, bases, loot, lives and the feed are cleared for everyone. Only do this after the server has been wiped and the new world is up.')) return;
