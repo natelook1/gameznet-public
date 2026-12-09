@@ -37,7 +37,7 @@ import mimetypes
 mimetypes.add_type("text/javascript", ".mjs")
 from logging.handlers import RotatingFileHandler
 from io import BytesIO
-from flask import Flask, request, jsonify, render_template, send_from_directory, Response
+from flask import Flask, request, jsonify, render_template, send_from_directory, Response, redirect
 
 import game_addons
 import wow_addon
@@ -273,7 +273,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.19.17"
+VERSION = "1.19.18"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -3077,6 +3077,19 @@ def api_bnet_link():
     import webbrowser
     webbrowser.open(f"{WORKER_URL}/auth/battlenet?token={token}")
     return jsonify({"success": True})
+
+
+@app.route("/discord-link")
+def discord_link_page():
+    """Discord's Linked Roles page (m.gameznet discord-link.html) sends desktop users here:
+    the browser has no m.gameznet sign-in, but this app knows the player's token."""
+    token = None
+    if os.path.exists(CONFIG_FILE):
+        with open(CONFIG_FILE, "r") as f:
+            token = json.load(f).get("token")
+    if not token:
+        return "GamezNET isn't set up on this PC yet. Open the GamezNET app and sign in first.", 404
+    return redirect(f"{WORKER_URL}/auth/discord-link?token={token}")
 
 
 @app.route("/api/discord/link", methods=["POST"])
