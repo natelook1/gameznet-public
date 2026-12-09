@@ -685,6 +685,7 @@
       border-color: color-mix(in srgb, var(--brand) 55%, transparent); filter: none; opacity: 1; }
     .link-chip:hover { opacity: 1; filter: none; }
     .link-chip.na { display: none; }
+    .link-ico { width: 14px; height: 14px; background: currentColor; -webkit-mask: var(--ico) center/contain no-repeat; mask: var(--ico) center/contain no-repeat; }
     .link-pop { display: none; position: absolute; top: 28px; left: 50%; transform: translateX(-50%); z-index: 50; min-width: 170px;
       padding: 10px 12px; border-radius: 8px; background: var(--panel, #161f2e); border: 1px solid rgba(255,255,255,0.12);
       box-shadow: 0 6px 20px rgba(0,0,0,.4); font: 11px var(--mono, monospace); color: var(--text); text-align: left; white-space: nowrap; cursor: default; }
@@ -2675,9 +2676,9 @@ window.SharedEventSource = window.SharedEventSource || (function () {
                 <div class="player-identity-row">
                 <div class="player-name-large" id="info-name" style="margin-bottom: 0;">—</div>
                   <div class="links-strip" id="links-strip">
-                    <div class="link-chip" data-svc="steam" style="--brand:#66c0f4"><span>S</span><div class="link-pop"></div></div>
-                    <div class="link-chip" data-svc="bnet" style="--brand:#148eff"><span>B</span><div class="link-pop"></div></div>
-                    <div class="link-chip" data-svc="discord" style="--brand:#5865f2"><span>D</span><div class="link-pop"></div></div>
+                    <div class="link-chip" data-svc="steam" title="" style="--brand:#66c0f4"><i class="link-ico" style="--ico:url(/static/icons/steam.svg)"></i><div class="link-pop"></div></div>
+                    <div class="link-chip" data-svc="bnet" title="" style="--brand:#148eff"><i class="link-ico" style="--ico:url(/static/icons/battledotnet.svg)"></i><div class="link-pop"></div></div>
+                    <div class="link-chip" data-svc="discord" title="" style="--brand:#5865f2"><i class="link-ico" style="--ico:url(/static/icons/discord.svg)"></i><div class="link-pop"></div></div>
                   </div>
                   <button class="rename-btn" onclick="openRename()" title="Change name">✎</button>
                   <div id="mobile-icon-wrap" style="display:none;align-items:center;gap:3px;" onmouseenter="document.getElementById('mobile-revoke-inline-btn').style.opacity='1';document.getElementById('mobile-revoke-inline-btn').style.pointerEvents='auto';" onmouseleave="document.getElementById('mobile-revoke-inline-btn').style.opacity='0';document.getElementById('mobile-revoke-inline-btn').style.pointerEvents='none';">
@@ -6782,7 +6783,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
         pop.innerHTML = l.linked
           ? `<b>${LINK_LABEL[svc]}</b><br>${escapeHtml(l.name || 'linked')}<button class="unlink" onclick="unlinkAccount('${svc}')">Unlink</button>`
           : `<b>${LINK_LABEL[svc]}</b><br>Not linked<button onclick="linkAccount('${svc}')">Link ${LINK_LABEL[svc]}</button>`;
-        chip.onclick = (e) => { if (e.target === chip || e.target.tagName === 'SPAN') { if (!l.linked) linkAccount(svc); } };
+        chip.onclick = (e) => { if (e.target === chip || e.target.classList.contains('link-ico')) { if (!l.linked) linkAccount(svc); } };
       }
       return d;
     } catch { return null; }
