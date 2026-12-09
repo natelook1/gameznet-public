@@ -273,7 +273,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.19.11"
+VERSION = "1.19.12"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -3062,6 +3062,20 @@ def api_steam_link():
         return jsonify({"error": "Not provisioned"}), 404
     import webbrowser
     webbrowser.open(f"{WORKER_URL}/auth/steam?token={token}")
+    return jsonify({"success": True})
+
+
+@app.route("/api/discord/link", methods=["POST"])
+def api_discord_link():
+    """Open Discord's approve screen in the default browser to link the player's Discord."""
+    if not os.path.exists(CONFIG_FILE):
+        return jsonify({"error": "Not provisioned"}), 404
+    with open(CONFIG_FILE, "r") as f:
+        token = json.load(f).get("token")
+    if not token:
+        return jsonify({"error": "Not provisioned"}), 404
+    import webbrowser
+    webbrowser.open(f"{WORKER_URL}/auth/discord-link?token={token}")
     return jsonify({"success": True})
 
 

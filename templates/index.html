@@ -2672,6 +2672,10 @@ window.SharedEventSource = window.SharedEventSource || (function () {
                       Wrong account? <a href="https://store.steampowered.com/logout/" target="_blank" style="color:var(--accent);text-decoration:none;">Log out here</a> first.
                     </div>
                   </div>
+                  <div id="discord-link-view" style="display:none;margin-top:8px;">
+                    <button class="steam-link-btn" id="discord-link-btn" onclick="linkDiscord()">⊕ LINK DISCORD</button>
+                    <span id="discord-linked-name" class="steam-self-stats" style="display:none;"></span>
+                  </div>
                 </div>
               </div>
               </div>
@@ -3403,7 +3407,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
             Object.assign(state, { steam_id: sp.steam_id, steam_name: sp.steam_name, steam_avatar: sp.steam_avatar, steam_level: sp.steam_level || 0, steam_game_count: sp.steam_game_count || 0, steam_library: sp.steam_library || null });
           }
         } catch {}
-        updateSteamUI();
+        updateSteamUI(); loadDiscordStatus();
         if (state.steam_id) { loadSteamFriends(); loadSteamRecent(); }
         const sres = await fetch('/api/status');
         const s    = await sres.json();
@@ -3469,7 +3473,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       state.token             = token;
       localStorage.setItem('gz-token', token);
       showProvisioned();
-      updateSteamUI();
+      updateSteamUI(); loadDiscordStatus();
       if (state.steam_id) { loadSteamFriends(); loadSteamRecent(); }
       toast(`Welcome, ${data.name}! You're all set.`, 'success');
     } catch (e) {
@@ -6737,6 +6741,34 @@ window.SharedEventSource = window.SharedEventSource || (function () {
         avatarPh.textContent   = (state.name || '?')[0].toUpperCase();
       }
     }
+  }
+
+  // Discord link: opens Discord's approve screen in the browser (app.py), the backend
+  // then gives the GamezNET Player role. The card shows "Discord: name" once linked.
+  async function loadDiscordStatus() {
+    if (!state.token) return null;
+    try {
+      const d = await fetch('/api/discord/status', { headers: { 'X-Token': state.token } }).then(r => r.json());
+      const view = document.getElementById('discord-link-view');
+      if (!view || !d || d.error || !d.available) return d;
+      view.style.display = 'block';
+      document.getElementById('discord-link-btn').style.display = d.linked ? 'none' : '';
+      const nm = document.getElementById('discord-linked-name');
+      nm.style.display = d.linked ? '' : 'none';
+      nm.textContent = d.linked ? `Discord: ${d.discord_name}` : '';
+      return d;
+    } catch { return null; }
+  }
+  async function linkDiscord() {
+    try {
+      await fetch('/api/discord/link', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      toast('Discord opened in your browser: approve it there', 'info');
+      const poll = setInterval(async () => {
+        const d = await loadDiscordStatus();
+        if (d && d.linked) { clearInterval(poll); toast(`Discord linked: ${d.discord_name}`, 'success'); }
+      }, 3000);
+      setTimeout(() => clearInterval(poll), 5 * 60 * 1000);
+    } catch { toast('Failed to open Discord link', true); }
   }
 
   async function linkSteam() {
