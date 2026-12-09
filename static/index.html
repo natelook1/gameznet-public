@@ -60,6 +60,21 @@
     .avatar { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; }
     .avatar-placeholder { width: 30px; height: 30px; border-radius: 50%; background: var(--accent-dim); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #fff; flex-shrink: 0; }
     .header-name { font-size: 13px; font-weight: 500; color: var(--muted); }
+    .lk-wrap { position: relative; display: flex; gap: 8px; margin-left: 6px; }
+    .lk-chip { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; padding: 0; cursor: pointer;
+      background: rgba(255,255,255,0.05); color: var(--muted); border: 1px solid var(--border); opacity: .6; }
+    .lk-chip.on { color: var(--brand); background: color-mix(in srgb, var(--brand) 18%, transparent); border-color: color-mix(in srgb, var(--brand) 55%, transparent); opacity: 1; }
+    .lk-ico { width: 18px; height: 18px; background: currentColor; -webkit-mask: var(--ico) center/contain no-repeat; mask: var(--ico) center/contain no-repeat; display: inline-block; }
+    .lk-card { position: absolute; top: calc(100% + 10px); right: 0; z-index: 60; width: min(260px, 80vw); padding: 16px; border-radius: 12px;
+      background: var(--surface); border: 1px solid var(--border); box-shadow: 0 12px 32px rgba(0,0,0,.5); }
+    .lk-head { display: flex; align-items: center; gap: 8px; color: var(--brand); font-weight: 700; font-size: 14px; }
+    .lk-head .lk-ico { width: 20px; height: 20px; }
+    .lk-name { margin: 10px 0 14px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .lk-name.dim { color: var(--muted); }
+    .lk-btn { display: block; width: 100%; padding: 11px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer;
+      color: var(--brand); background: color-mix(in srgb, var(--brand) 16%, transparent); border: 1px solid color-mix(in srgb, var(--brand) 60%, transparent); }
+    .lk-btn.unlink { color: var(--muted); background: transparent; border-color: var(--border); }
+    .lk-hint { margin-top: 10px; font-size: 11px; color: var(--muted); }
     .tab-content { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
     .tabbar { background: var(--surface); border-top: 1px solid var(--border); display: flex; flex-shrink: 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
     .tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 9px 4px; gap: 3px; cursor: pointer; border: none; background: none; color: var(--muted); font-size: 10px; font-weight: 500; position: relative; transition: color 0.15s; }
@@ -1631,6 +1646,7 @@
           <div class="header-logo">Gamez<span>NET</span></div>
           <${PlayerAv} player=${me} size=${28} />
           <div class="header-name">${me.name}</div>
+          <${LinksStrip} />
         </div>
         <div class="tab-content">
           ${tab === 'home'    && html`<${HomeTab}    me=${me} />`}
@@ -1657,6 +1673,45 @@
   }
 
   // ── App Root ────────────────────────────────────────────────────────────────
+  // Linked accounts (Steam, Battle.net, Discord): icons in the header, brand colour
+  // when linked, grey when not. Tap one for its card with Link / Unlink. Linking
+  // opens a new tab on gameznet.looknet.ca (the redirect URIs are registered there).
+  const LINKS = [
+    { id: 'steam', label: 'Steam', icon: '/icons/steam.svg', brand: '#66c0f4', link: '/auth/steam', unlink: '/api/steam/unlink' },
+    { id: 'bnet', label: 'Battle.net', icon: '/icons/battledotnet.svg', brand: '#148eff', link: '/auth/battlenet', unlink: '/api/wow/account/unlink' },
+    { id: 'discord', label: 'Discord', icon: '/icons/discord.svg', brand: '#5865f2', link: '/auth/discord-link', unlink: '/api/discord/unlink' },
+  ];
+  function LinksStrip() {
+    const [st, setSt] = useState(null);
+    const [open, setOpen] = useState(null);
+    const load = () => req('/api/links/status').then(r => r.ok ? r.json() : null).then(d => d && setSt(d)).catch(() => {});
+    useEffect(() => { load(); const f = () => document.visibilityState === 'visible' && load(); document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, []);
+    useEffect(() => { if (!open) return; const c = (e) => { if (!e.target.closest('.lk-wrap')) setOpen(null); }; document.addEventListener('pointerdown', c); return () => document.removeEventListener('pointerdown', c); }, [open]);
+    if (!st) return null;
+    const doLink = (l) => { window.open(`https://gameznet.looknet.ca${l.link}?token=${encodeURIComponent(localStorage.getItem('gzn_token') || '')}`, '_blank'); setOpen(null); };
+    const doUnlink = async (l) => {
+      if (!confirm(`Unlink ${l.label}?`)) return;
+      await req(l.unlink, { method: 'POST', body: '{}' }).catch(() => {});
+      setOpen(null); load();
+    };
+    return html`<div class="lk-wrap">
+      ${LINKS.filter(l => st[l.id] && (st[l.id].available !== false || st[l.id].linked)).map(l => {
+        const s = st[l.id];
+        return html`<button class=${'lk-chip' + (s.linked ? ' on' : '')} style=${'--brand:' + l.brand} onClick=${() => setOpen(open === l.id ? null : l.id)} aria-label=${l.label}>
+          <i class="lk-ico" style=${'--ico:url(' + l.icon + ')'}></i></button>`;
+      })}
+      ${open && (() => { const l = LINKS.find(x => x.id === open), s = st[open]; return html`
+        <div class="lk-card" style=${'--brand:' + l.brand}>
+          <div class="lk-head"><i class="lk-ico" style=${'--ico:url(' + l.icon + ')'}></i>${l.label}</div>
+          <div class=${'lk-name' + (s.linked ? '' : ' dim')}>${s.linked ? (s.name || 'Linked') : 'Not linked'}</div>
+          ${s.linked ? html`<button class="lk-btn unlink" onClick=${() => doUnlink(l)}>Unlink</button>`
+                     : html`<button class="lk-btn" onClick=${() => doLink(l)}>Link ${l.label}</button>`}
+          ${!s.linked && html`<div class="lk-hint">Opens a new tab. Come back here when it's done.</div>`}
+          ${l.id === 'discord' && html`<div class="lk-hint">Gives you the GamezNET Player role in the gamEZnet Discord (and adds you to it) and shows GamezNET on your Discord profile.</div>`}
+        </div>`; })()}
+    </div>`;
+  }
+
   function App() {
     const [me, setMe] = useState(null);
     const [checking, setChecking] = useState(true);
