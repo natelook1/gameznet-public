@@ -676,6 +676,24 @@
     .session-avatar-ph { width: 46px; height: 46px; border-radius: 5px; background: var(--border2); display: flex; align-items: center; justify-content: center; font-family: 'Share Tech Mono', monospace; font-size: 20px; font-weight: 700; color: var(--text-dim); }
     .session-profile-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
     .session-steam-row { display: flex; align-items: center; gap: 8px; }
+    /* Linked accounts: brand colour when linked, grey when not; details + action on hover */
+    .links-strip { display: flex; gap: 6px; margin-left: 10px; align-items: center; }
+    .link-chip { position: relative; width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center;
+      font: 700 11px var(--mono, monospace); cursor: pointer; background: rgba(255,255,255,0.06); color: var(--text-dim);
+      border: 1px solid rgba(255,255,255,0.08); filter: grayscale(1); opacity: .55; transition: opacity .15s, filter .15s; }
+    .link-chip.on { background: color-mix(in srgb, var(--brand) 22%, transparent); color: var(--brand);
+      border-color: color-mix(in srgb, var(--brand) 55%, transparent); filter: none; opacity: 1; }
+    .link-chip:hover { opacity: 1; filter: none; }
+    .link-chip.na { display: none; }
+    .link-pop { display: none; position: absolute; top: 28px; left: 50%; transform: translateX(-50%); z-index: 50; min-width: 170px;
+      padding: 10px 12px; border-radius: 8px; background: var(--panel, #161f2e); border: 1px solid rgba(255,255,255,0.12);
+      box-shadow: 0 6px 20px rgba(0,0,0,.4); font: 11px var(--mono, monospace); color: var(--text); text-align: left; white-space: nowrap; cursor: default; }
+    .link-chip:hover .link-pop, .link-chip:focus-within .link-pop { display: block; }
+    .link-pop b { color: var(--brand); }
+    .link-pop button { margin-top: 8px; width: 100%; padding: 4px 8px; border-radius: 5px; cursor: pointer; font: 10px var(--mono, monospace);
+      background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+    .link-pop button.unlink { color: var(--text-dim); border-color: rgba(255,255,255,0.15); }
+    .link-pop button.unlink:hover { color: var(--danger); border-color: var(--danger); }
     .steam-self-stats { font-family: 'Share Tech Mono', monospace; font-size: 10px; color: var(--text-dim); flex: 1; }
     .steam-link-btn {
       background: transparent; border: 1px solid #1b9af7; color: #1b9af7;
@@ -2656,12 +2674,17 @@ window.SharedEventSource = window.SharedEventSource || (function () {
             <div class="session-profile-body" style="justify-content: center;">
                 <div class="player-identity-row">
                 <div class="player-name-large" id="info-name" style="margin-bottom: 0;">—</div>
+                  <div class="links-strip" id="links-strip">
+                    <div class="link-chip" data-svc="steam" style="--brand:#66c0f4"><span>S</span><div class="link-pop"></div></div>
+                    <div class="link-chip" data-svc="bnet" style="--brand:#148eff"><span>B</span><div class="link-pop"></div></div>
+                    <div class="link-chip" data-svc="discord" style="--brand:#5865f2"><span>D</span><div class="link-pop"></div></div>
+                  </div>
                   <button class="rename-btn" onclick="openRename()" title="Change name">✎</button>
                   <div id="mobile-icon-wrap" style="display:none;align-items:center;gap:3px;" onmouseenter="document.getElementById('mobile-revoke-inline-btn').style.opacity='1';document.getElementById('mobile-revoke-inline-btn').style.pointerEvents='auto';" onmouseleave="document.getElementById('mobile-revoke-inline-btn').style.opacity='0';document.getElementById('mobile-revoke-inline-btn').style.pointerEvents='none';">
                     <button id="mobile-sync-btn" onclick="openMobileQr()" title="Mobile connected — click to manage" style="background:transparent;border:none;color:var(--accent);font-size:14px;padding:0;cursor:pointer;line-height:1;">📱</button>
                     <button id="mobile-revoke-inline-btn" onclick="revokeMobileDevice()" title="Revoke mobile device" style="opacity:0;pointer-events:none;background:transparent;border:none;color:var(--danger);font-size:12px;padding:0;cursor:pointer;line-height:1;transition:opacity 0.15s;">✕</button>
                   </div>
-                <div style="margin-left: auto; text-align: right;">
+                <div style="margin-left: auto; text-align: right; display:none;" aria-hidden="true">
                   <div id="steam-linked-view" class="session-steam-row" style="display:none;">
                     <span class="steam-self-stats" id="steam-stats-self"></span>
                     <button class="steam-unlink-btn" onclick="unlinkSteam()">UNLINK</button>
@@ -2672,10 +2695,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
                       Wrong account? <a href="https://store.steampowered.com/logout/" target="_blank" style="color:var(--accent);text-decoration:none;">Log out here</a> first.
                     </div>
                   </div>
-                  <div id="discord-link-view" style="display:none;margin-top:8px;">
-                    <button class="steam-link-btn" id="discord-link-btn" onclick="linkDiscord()">⊕ LINK DISCORD</button>
-                    <span id="discord-linked-name" class="steam-self-stats" style="display:none;"></span>
-                  </div>
+
                 </div>
               </div>
               </div>
@@ -6743,32 +6763,49 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     }
   }
 
-  // Discord link: opens Discord's approve screen in the browser (app.py), the backend
-  // then gives the GamezNET Player role. The card shows "Discord: name" once linked.
-  async function loadDiscordStatus() {
+  // Linked accounts strip (Steam, Battle.net, Discord) on the session card. One
+  // backend call reports all three; linking opens the browser (app.py) and polls.
+  const escapeHtml = (v) => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const LINK_LABEL = { steam: 'Steam', bnet: 'Battle.net', discord: 'Discord' };
+  let _links = null;
+  async function loadLinks() {
     if (!state.token) return null;
     try {
-      const d = await fetch('/api/discord/status', { headers: { 'X-Token': state.token } }).then(r => r.json());
-      const view = document.getElementById('discord-link-view');
-      if (!view || !d || d.error || !d.available) return d;
-      view.style.display = 'block';
-      document.getElementById('discord-link-btn').style.display = d.linked ? 'none' : '';
-      const nm = document.getElementById('discord-linked-name');
-      nm.style.display = d.linked ? '' : 'none';
-      nm.textContent = d.linked ? `Discord: ${d.discord_name}` : '';
+      const d = await fetch('/api/links/status', { headers: { 'X-Token': state.token } }).then(r => r.json());
+      if (!d || d.error) return null;
+      _links = d;
+      for (const chip of document.querySelectorAll('#links-strip .link-chip')) {
+        const svc = chip.dataset.svc, l = d[svc] || {};
+        chip.classList.toggle('on', !!l.linked);
+        chip.classList.toggle('na', l.available === false && !l.linked);
+        const pop = chip.querySelector('.link-pop');
+        pop.innerHTML = l.linked
+          ? `<b>${LINK_LABEL[svc]}</b><br>${escapeHtml(l.name || 'linked')}<button class="unlink" onclick="unlinkAccount('${svc}')">Unlink</button>`
+          : `<b>${LINK_LABEL[svc]}</b><br>Not linked<button onclick="linkAccount('${svc}')">Link ${LINK_LABEL[svc]}</button>`;
+        chip.onclick = (e) => { if (e.target === chip || e.target.tagName === 'SPAN') { if (!l.linked) linkAccount(svc); } };
+      }
       return d;
     } catch { return null; }
   }
-  async function linkDiscord() {
+  const loadDiscordStatus = loadLinks;  // older call sites
+  async function linkAccount(svc) {
+    if (svc === 'steam') { await linkSteam(); setTimeout(loadLinks, 4000); return; }
     try {
-      await fetch('/api/discord/link', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-      toast('Discord opened in your browser: approve it there', 'info');
+      await fetch(svc === 'bnet' ? '/api/bnet/link' : '/api/discord/link', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      toast(`${LINK_LABEL[svc]} opened in your browser: finish it there`, 'info');
       const poll = setInterval(async () => {
-        const d = await loadDiscordStatus();
-        if (d && d.linked) { clearInterval(poll); toast(`Discord linked: ${d.discord_name}`, 'success'); }
+        const d = await loadLinks();
+        if (d && d[svc]?.linked) { clearInterval(poll); toast(`${LINK_LABEL[svc]} linked: ${d[svc].name || ''}`, 'success'); }
       }, 3000);
       setTimeout(() => clearInterval(poll), 5 * 60 * 1000);
-    } catch { toast('Failed to open Discord link', true); }
+    } catch { toast(`Failed to open ${LINK_LABEL[svc]}`, true); }
+  }
+  async function unlinkAccount(svc) {
+    if (!confirm(`Unlink ${LINK_LABEL[svc]}?` + (svc === 'bnet' ? ' Your WoW characters will be removed from the family roster.' : svc === 'discord' ? ' You lose the GamezNET Player role.' : ''))) return;
+    if (svc === 'steam') { await unlinkSteam(); }
+    else await fetch(svc === 'bnet' ? '/api/wow/account/unlink' : '/api/discord/unlink', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Token': state.token }, body: '{}' }).catch(() => {});
+    toast(`${LINK_LABEL[svc]} unlinked`, 'info');
+    loadLinks();
   }
 
   async function linkSteam() {

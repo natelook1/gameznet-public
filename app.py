@@ -273,7 +273,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.19.12"
+VERSION = "1.19.13"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -3062,6 +3062,20 @@ def api_steam_link():
         return jsonify({"error": "Not provisioned"}), 404
     import webbrowser
     webbrowser.open(f"{WORKER_URL}/auth/steam?token={token}")
+    return jsonify({"success": True})
+
+
+@app.route("/api/bnet/link", methods=["POST"])
+def api_bnet_link():
+    """Open Battle.net login in the default browser (same flow as the WoW tab's popup)."""
+    if not os.path.exists(CONFIG_FILE):
+        return jsonify({"error": "Not provisioned"}), 404
+    with open(CONFIG_FILE, "r") as f:
+        token = json.load(f).get("token")
+    if not token:
+        return jsonify({"error": "Not provisioned"}), 404
+    import webbrowser
+    webbrowser.open(f"{WORKER_URL}/auth/battlenet?token={token}")
     return jsonify({"success": True})
 
 
