@@ -694,6 +694,7 @@
     .link-chip:hover .link-pop, .link-chip:focus-within .link-pop { display: block; }
     .link-pop-head { display: flex; align-items: center; gap: 8px; color: var(--brand); font-weight: 700; letter-spacing: .04em; }
     .link-pop-head .link-ico { width: 18px; height: 18px; }
+    .link-pop-hint { margin-top: 8px; font-size: 11px; line-height: 1.35; color: var(--text-dim, #8a8f98); white-space: normal; }
     .link-pop-name { margin: 10px 0 12px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .link-pop-name.dim { color: var(--text-dim); }
     .link-pop button { display: block; width: 100%; padding: 7px 10px; border-radius: 6px; cursor: pointer; font: 11px var(--mono, monospace);
@@ -6791,7 +6792,8 @@ window.SharedEventSource = window.SharedEventSource || (function () {
         const ico = chip.querySelector('.link-ico').outerHTML;
         pop.innerHTML = `<div class="link-pop-head">${ico}${LINK_LABEL[svc]}</div>` + (l.linked
           ? `<div class="link-pop-name" title="${escapeHtml(l.name || '')}">${escapeHtml(l.name || 'Linked')}</div><button class="unlink" onclick="unlinkAccount('${svc}')">Unlink</button>`
-          : `<div class="link-pop-name dim">Not linked</div><button onclick="linkAccount('${svc}')">Link ${LINK_LABEL[svc]}</button>`);
+          : `<div class="link-pop-name dim">Not linked</div><button onclick="linkAccount('${svc}')">Link ${LINK_LABEL[svc]}</button>`)
+          + (svc === 'discord' ? '<div class="link-pop-hint">Gives you the GamezNET Player role in the gamEZnet Discord (and adds you to it) and shows GamezNET on your Discord profile.</div>' : '');
         chip.onclick = (e) => { if (e.target === chip || e.target.classList.contains('link-ico')) { if (!l.linked) linkAccount(svc); } };
       }
       return d;
