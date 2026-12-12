@@ -4116,11 +4116,11 @@ window.SharedEventSource = window.SharedEventSource || (function () {
           const appid = p.game_appid || steamAppMap[p.game];
           const icon = nonSteamIcon(p.game);
           if (appid) {
-            gameBadgeHtml = `<img class="op-game-badge" src="https://cdn.cloudflare.steamstatic.com/steam/apps/${appid}/capsule_sm_120.jpg" title="Playing: ${esc(p.game)}" onerror="this.style.display='none'">`;
+            gameBadgeHtml = `<img class="op-game-badge" src="https://cdn.cloudflare.steamstatic.com/steam/apps/${appid}/capsule_sm_120.jpg" title="Playing: ${esc(p.game)}${p.game_detail ? esc(' · ' + p.game_detail) : ''}" onerror="this.style.display='none'">`;
           } else if (icon) {
-            gameBadgeHtml = `<img class="op-game-badge" src="${icon}" title="Playing: ${esc(p.game)}" style="object-fit:contain;">`;
+            gameBadgeHtml = `<img class="op-game-badge" src="${icon}" title="Playing: ${esc(p.game)}${p.game_detail ? esc(' · ' + p.game_detail) : ''}" style="object-fit:contain;">`;
           } else {
-            gameBadgeHtml = `<div class="op-game-badge text-badge" title="Playing: ${esc(p.game)}">🎮</div>`;
+            gameBadgeHtml = `<div class="op-game-badge text-badge" title="Playing: ${esc(p.game)}${p.game_detail ? esc(' · ' + p.game_detail) : ''}">🎮</div>`;
           }
         }
         const avatarWrap = `<div class="op-avatar-wrap">${avatar}${gameBadgeHtml}</div>`;

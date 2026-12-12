@@ -44,6 +44,7 @@ import wow_addon
 import wow_addon_manager
 import wow_addon_sources
 import wow_combatlog
+import poe2_log
 
 # ─── Logging ──────────────────────────────────────────────────────────────────
 
@@ -273,7 +274,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.19.19"
+VERSION = "1.20.0"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -4373,6 +4374,9 @@ if __name__ == "__main__":
         _wow_path_override,
         is_enabled=_combatlog_enabled,
     )
+
+    # Path of Exile 2 presence from Client.txt (no-op when POE2 is not installed)
+    poe2_log.start_watcher(_backend_url, _player_token, log)
 
     # Start Flask in background thread
     # Use waitress instead of Flask dev server for better frozen app stability
