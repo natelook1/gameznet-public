@@ -4157,6 +4157,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
               ${!isOffline && p.game ? `<div class="op-status op-playing">🎮 ${esc(p.game)}</div>` : ''}
               ${lastSeenHtml}
             </div>
+            ${!isOffline && p.game_detail ? `<div class="op-steam-sub" style="color:var(--text);">${esc(p.game_detail)}</div>` : ''}
             ${steamSub}
             ${gamesStrip}
           </div>
