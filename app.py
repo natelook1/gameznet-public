@@ -274,7 +274,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.20.1"
+VERSION = "1.21.0"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -3501,6 +3501,14 @@ def zomboid():
 @app.route("/zomboid-iso")
 def zomboid_iso():
     return send_from_directory("static", "zomboid-iso.html")
+
+@app.route("/poe2")
+def poe2_page():
+    return send_from_directory("static", "poe2.html")
+
+@app.route("/poe2-art/<path:name>")
+def poe2_art(name):
+    return send_from_directory(os.path.join(app.static_folder, "poe2-art"), name)
 
 @app.route("/satisfactory")
 def satisfactory_page():

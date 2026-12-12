@@ -1311,6 +1311,10 @@
 #zomboid-section.zomboid-active { display: flex; }
 #zomboid-section iframe { flex: 1; border: none; width: 100%; height: 100%; }
 .tab-btn.zomboid-tab.active { color: #ef4444; border-bottom-color: #ef4444; }
+.tab-btn.poe2-tab.active { color: #c8a45c; border-bottom-color: #c8a45c; }
+#poe2-section { display: none; flex-direction: column; flex: 1; overflow: hidden; min-height: 0; margin: -16px -32px; }
+#poe2-section.poe2-active { display: flex; }
+#poe2-section iframe { flex: 1; border: none; width: 100%; height: 100%; }
 
 #factory-section {
   display: none; flex-direction: column;
@@ -2354,6 +2358,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     <button class="tab-btn factory-tab" onclick="switchTab('factory', this)">
       <img src="/static/satisfactory.png" class="factory-tab-logo" alt="Satisfactory"> FACTORY
     </button>
+    <button class="tab-btn zomboid-tab poe2-tab" onclick="switchTab('poe2', this)"><img src="https://cdn.cloudflare.steamstatic.com/steam/apps/2694490/capsule_sm_120.jpg" class="factory-tab-logo" alt="Path of Exile 2"> POE2</button>
     <button class="tab-btn wow-tab" onclick="switchTab('wow', this)">
       <img src="/static/WoW_icon.svg" class="wow-tab-logo" alt="WoW"> WOW
     </button>
@@ -2875,6 +2880,11 @@ window.SharedEventSource = window.SharedEventSource || (function () {
   <!-- ── PROJECT ZOMBOID ── -->
   <div id="zomboid-section">
     <iframe id="zomboid-iframe" allowfullscreen></iframe>
+  </div>
+
+  <!-- ── PATH OF EXILE 2 (static/poe2.html) ── -->
+  <div id="poe2-section">
+    <iframe id="poe2-iframe"></iframe>
   </div>
 
   <!-- ── FACTORY MAP ── -->
@@ -5562,6 +5572,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     if (name !== 'factory' && _factoryPollTimer) { clearInterval(_factoryPollTimer); _factoryPollTimer = null; clearInterval(_factoryVersionTimer); _factoryVersionTimer = null; }
     conan.classList.remove('conan-active');
     zomboid.classList.remove('zomboid-active');
+    document.getElementById('poe2-section').classList.remove('poe2-active');
     files.style.display = 'none';
     wow.style.display = 'none';
     if (name === 'discord') {
@@ -5581,6 +5592,10 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       zomboid.classList.add('zomboid-active');
       const iframe = document.getElementById('zomboid-iframe');
       if (!iframe.src || iframe.src === window.location.href + '/') iframe.src = '/zomboid' + gznGameViewQuery('zomboid');
+    } else if (name === 'poe2') {
+      document.getElementById('poe2-section').classList.add('poe2-active');
+      const iframe = document.getElementById('poe2-iframe');
+      if (!iframe.getAttribute('src')) iframe.src = '/poe2';
     } else if (name === 'dressmaker') {
       showroom.classList.add('showroom-active');
       showroomSub(_srSub);
@@ -7825,7 +7840,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
   // Hash routes rather than paths: no Flask handler and no CF Pages rewrite is
   // needed, so the same links work on the desktop client and on mobile, and a
   // direct visit can never 404. #wow/keys addresses a WoW sub-tab too.
-  const ROUTE_TABS = ['home','discord','files','conan','zomboid','factory','wow','dressmaker','showroom','addons'];
+  const ROUTE_TABS = ['home','discord','files','conan','zomboid','factory','poe2','wow','dressmaker','showroom','addons'];
   let _routing = false;
 
   function _setRoute(name, sub) {

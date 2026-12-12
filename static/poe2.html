@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Path of Exile 2 · GamezNET</title>
+<style>
+  :root { --bg:#0d0f13; --card:#161a21; --card2:#1c212a; --border:#262c36; --text:#e6e8eb; --muted:#8b93a1; --accent:#c8a45c; --good:#5fbf7f; --bad:#d9645a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 "Segoe UI", system-ui, sans-serif; }
+  .hero { position:relative; height:240px; background:#000 url('poe2-art/hero.jpg') center 30%/cover no-repeat; }
+  .hero::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg, rgba(13,15,19,0) 35%, var(--bg)); }
+  .hero .logo { position:absolute; left:28px; bottom:18px; height:120px; z-index:1; filter:drop-shadow(0 4px 14px rgba(0,0,0,.85)); }
+  .hero .meta { position:absolute; right:28px; bottom:22px; z-index:1; text-align:right; color:#c9ced6; font-size:12px; text-shadow:0 1px 4px #000; }
+  .hero .meta b { color:#fff; font-weight:600; }
+  .wrap { max-width:1280px; margin:0 auto; padding:8px 28px 40px; display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:18px; }
+  @media (max-width: 820px) { .wrap { grid-template-columns:1fr; padding:8px 12px 30px; } .hero { height:180px; } .hero .logo { height:80px; left:14px; } .hero .meta { right:12px; left:12px; top:10px; bottom:auto; font-size:11px; } }
+  .stack { display:flex; flex-direction:column; gap:18px; min-width:0; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px 18px; }
+  .card h3 { margin:0 0 12px; font-size:12px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); display:flex; justify-content:space-between; gap:8px; }
+  .card h3 span { text-transform:none; letter-spacing:0; font-weight:400; }
+  .player { display:grid; grid-template-columns:46px 1fr auto; gap:12px; align-items:center; padding:10px 0; border-top:1px solid var(--border); }
+  .player:first-of-type { border-top:none; }
+  .player.off { opacity:.55; }
+  .av { width:46px; height:46px; border-radius:50%; background:var(--card2) center/cover; border:2px solid var(--cls, var(--border)); display:flex; align-items:center; justify-content:center; font-weight:600; color:var(--cls, var(--accent)); }
+  .name { font-weight:600; }
+  .sub { color:var(--muted); font-size:12px; }
+  .pill { font-size:11px; padding:1px 8px; border-radius:99px; margin-left:4px; }
+  .pill.afk { background:#3a3122; color:#e0bf7a; }
+  .pill.on { background:#1e3326; color:#8fd6a6; }
+  .lvl { font-size:22px; font-weight:600; text-align:right; color:var(--cls, var(--text)); }
+  .lvl small { display:block; font-size:11px; color:var(--muted); font-weight:400; }
+  .bar { height:4px; background:var(--card2); border-radius:2px; margin-top:6px; overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--cls, var(--accent)); }
+  .feed div { display:flex; gap:10px; align-items:center; padding:7px 0; border-top:1px solid var(--border); font-size:13px; }
+  .feed div:first-child { border-top:none; }
+  .feed .ic { width:24px; height:24px; flex:0 0 24px; display:flex; align-items:center; justify-content:center; color:var(--good); }
+  .feed .ic img { width:24px; height:24px; border-radius:50%; }
+  .feed .when { margin-left:auto; color:var(--muted); font-size:12px; white-space:nowrap; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  td { padding:6px 0; border-top:1px solid var(--border); white-space:nowrap; }
+  tr:first-child td { border-top:none; }
+  td.n { width:100%; white-space:normal; }
+  td img { width:28px; height:28px; vertical-align:middle; margin-right:8px; }
+  td.num { text-align:right; font-variant-numeric:tabular-nums; padding-left:14px; }
+  .up { color:var(--good); } .down { color:var(--bad); }
+  .empty { color:var(--muted); font-size:13px; padding:8px 0; }
+  .more { background:none; border:1px solid var(--border); color:var(--muted); border-radius:8px; padding:4px 10px; font-size:12px; cursor:pointer; margin-top:8px; }
+  .foot { grid-column:1 / -1; color:var(--muted); font-size:11px; }
+  .foot a { color:var(--muted); }
+  .warrior { --cls:#e07a32; } .ranger { --cls:#6fbf4a; } .witch { --cls:#c75bd6; } .sorceress { --cls:#7fb6ff; }
+  .mercenary { --cls:#b08a5a; } .monk { --cls:#5fc4b8; } .huntress { --cls:#d4b14a; } .druid { --cls:#8fae5a; }
+</style>
+</head>
+<body>
+<header class="hero">
+  <img class="logo" src="https://cdn.cloudflare.steamstatic.com/steam/apps/2694490/logo.png" alt="Path of Exile 2">
+  <div class="meta" id="meta">&nbsp;</div>
+</header>
+<div class="wrap">
+  <div class="stack">
+    <section class="card">
+      <h3>Who's playing <span>from the game's log</span></h3>
+      <div id="players"><div class="empty">Loading…</div></div>
+    </section>
+    <section class="card">
+      <h3>Milestones <span>level-ups and deaths</span></h3>
+      <div class="feed" id="feed"><div class="empty">Loading…</div></div>
+    </section>
+  </div>
+  <div class="stack">
+    <section class="card">
+      <h3>Currency <span id="cur-unit">in Exalted Orbs</span></h3>
+      <table id="cur"><tr><td class="empty">Loading…</td></tr></table>
+      <button class="more" id="cur-more" style="display:none">Show all</button>
+    </section>
+  </div>
+  <div class="foot">Prices from <a href="https://poe.ninja/poe2/economy" target="_blank" rel="noopener">poe.ninja</a>, hourly. Player data comes from each player's own Client.txt while GamezNET runs. This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</div>
+</div>
+<script>
+  // Players only: mobile sends the login token from localStorage; the desktop
+  // app's local proxy adds its own. Same pattern as zomboid.html.
+  const GZN_TOKEN = (() => { try { return localStorage.getItem('gzn_token') || ''; } catch { return ''; } })();
+  const API = /(^|\.)gameznet\.looknet\.ca$|\.pages\.dev$/.test(location.hostname) ? 'https://api-gamez.looknet.ca' : '';
+  const get = async p => {
+    const r = await fetch(API + p, { headers: GZN_TOKEN ? { 'X-Token': GZN_TOKEN } : {} });
+    if (r.status === 401) throw new Error('auth');
+    if (!r.ok) throw new Error(String(r.status));
+    return r.json();
+  };
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  const PORTRAITS = { warrior:1, ranger:1, witch:1, sorceress:1, mercenary:1 };
+  const cls = c => String(c || '').toLowerCase().replace(/[^a-z]/g, '');
+  const ago = t => { const s = Math.floor(Date.now() / 1000) - t; if (s < 90) return 'just now'; if (s < 3600) return `${Math.round(s / 60)} min ago`; if (s < 86400) return `${Math.round(s / 3600)} h ago`; return `${Math.round(s / 86400)} d ago`; };
+  const clock = t => new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const fmt = v => v == null ? '–' : v >= 100 ? Math.round(v).toLocaleString() : v >= 1 ? v.toFixed(1) : v >= 0.01 ? v.toFixed(2) : v.toFixed(4);
+
+  function renderPlayers(list) {
+    const el = document.getElementById('players');
+    if (!list.length) { el.innerHTML = '<div class="empty">Nobody has played yet. Start POE2 with GamezNET running and you show up here.</div>'; return 0; }
+    list.sort((a, b) => (b.running - a.running) || (b.updatedAt - a.updatedAt));
+    el.innerHTML = list.map(p => {
+      const c = cls(p.class);
+      const av = PORTRAITS[c] ? `<div class="av" style="background-image:url(poe2-art/${c}.jpg)"></div>` : `<div class="av">${esc((p.class || p.player || '?')[0])}</div>`;
+      const where = p.running
+        ? `${esc(p.zone || 'Loading…')}${p.areaLevel ? ` (area ${p.areaLevel})` : ''}${p.afk ? '<span class="pill afk">AFK</span>' : '<span class="pill on">in game</span>'}`
+        : `last seen ${ago(p.updatedAt)}${p.zone ? `, ${esc(p.zone)}` : ''}`;
+      const pct = p.level ? Math.min(100, p.level) : 0;
+      return `<div class="player ${c}${p.running ? '' : ' off'}">${av}
+        <div><div class="name">${esc(p.player)}${p.character ? ` · ${esc(p.character)}` : ''}</div>
+        <div class="sub">${esc(p.class || 'Unknown class')} · ${where}</div>
+        ${p.level ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}</div>
+        <div class="lvl">${p.level ?? '?'}<small>level</small></div></div>`;
+    }).join('');
+    return list.filter(p => p.running).length;
+  }
+
+  function renderFeed(events) {
+    const el = document.getElementById('feed');
+    if (!events.length) { el.innerHTML = '<div class="empty">No level-ups or deaths yet.</div>'; return; }
+    events = [...events].sort((a, b) => (b.time || 0) - (a.time || 0));
+    el.innerHTML = events.slice(0, 15).map(e => e.event === 'death'
+      ? `<div><span class="ic"><img src="poe2-art/death.jpg" alt=""></span>${esc(e.name)} died${e.zone ? ` in ${esc(e.zone)}` : ''}<span class="when">${clock(e.time)}</span></div>`
+      : `<div><span class="ic">&#9650;</span>${esc(e.name)} reached level ${esc(e.level)}<span class="when">${clock(e.time)}</span></div>`).join('');
+  }
+
+  let curAll = false, econ = null;
+  function renderEconomy() {
+    const t = document.getElementById('cur'), more = document.getElementById('cur-more');
+    if (!econ) { t.innerHTML = '<tr><td class="empty">Prices aren\'t in yet. They update hourly.</td></tr>'; return; }
+    const rows = econ.items.filter(i => i.id !== 'exalted');
+    const shown = curAll ? rows : rows.slice(0, 10);
+    t.innerHTML = shown.map(i => {
+      const ch = i.change7d;
+      const chs = ch == null ? '–' : `${ch > 0 ? '+' : ''}${ch.toFixed(1)}%`;
+      return `<tr><td class="n">${i.image ? `<img src="${esc(i.image)}" alt="" loading="lazy">` : ''}${esc(i.name)}</td>
+        <td class="num">${fmt(i.exalted)}</td><td class="num ${ch > 0 ? 'up' : ch < 0 ? 'down' : ''}" title="7 days">${chs}</td></tr>`;
+    }).join('');
+    more.style.display = rows.length > 10 ? '' : 'none';
+    more.textContent = curAll ? 'Show fewer' : `Show all ${rows.length}`;
+  }
+  document.getElementById('cur-more').onclick = () => { curAll = !curAll; renderEconomy(); };
+
+  async function load() {
+    let inGame = 0;
+    try { inGame = renderPlayers((await get('/api/poe2/presence')).players || []); }
+    catch (e) { document.getElementById('players').innerHTML = `<div class="empty">${e.message === 'auth' ? 'Sign in to GamezNET to see players.' : 'Couldn\'t load players.'}</div>`; }
+    try { renderFeed((await get('/api/poe2/feed?limit=30')).events || []); } catch {}
+    try { econ = await get('/api/poe2/economy'); } catch { }
+    renderEconomy();
+    const m = [];
+    if (econ) m.push(`League <b>${esc(econ.league)}</b>`, `1 Divine = ${fmt(econ.exaltedPerDivine)} Exalted`, `prices ${ago(econ.fetchedAt)}`);
+    document.getElementById('meta').innerHTML = (m.length ? m.join(' · ') + '<br>' : '') + `${inGame} in game now`;
+  }
+  load();
+  setInterval(() => { if (!document.hidden) load(); }, 30000);
+</script>
+</body>
+</html>

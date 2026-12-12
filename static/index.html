@@ -283,7 +283,7 @@
   import { h, render } from '/vendor/preact.mjs';
   import { useState, useEffect, useRef } from '/vendor/hooks.mjs';
   import htm from '/vendor/htm.mjs';
-  import { WowTab } from '/wow.js?v=1.20.1';
+  import { WowTab } from '/wow.js?v=1.21.0';
   const html = htm.bind(h);
 
   // Direct to the API host, not via the CF Pages worker (Workers quota).
@@ -1096,6 +1096,15 @@
     `;
   }
 
+  // Path of Exile 2 (static/poe2.html): presence from Client.txt, poe.ninja prices.
+  function Poe2Tab() {
+    return html`
+      <div style="display:flex; flex-direction:column; flex:1; overflow:hidden; min-height:0; height:100%;">
+        <iframe src="/poe2" style="flex:1; border:none; width:100%; height:100%; min-height:600px;"></iframe>
+      </div>
+    `;
+  }
+
   // ── Files Tab (Drop Folder) ──────────────────────────────────────────────────
   function FilesTab({ me }) {
     const [filesView, setFilesView] = useState('general');
@@ -1545,7 +1554,7 @@
   // Same hash routes as the desktop app: #zomboid, #factory/power, #wow. A refresh
   // or a shared link opens that tab, and the game iframes (Factory, Zomboid) report
   // their own page through gznGameRoute so it lands in the route too.
-  const MOBILE_TABS = ['home', 'chat', 'discord', 'dms', 'files', 'conan', 'zomboid', 'map', 'wow'];
+  const MOBILE_TABS = ['home', 'chat', 'discord', 'dms', 'files', 'conan', 'zomboid', 'map', 'poe2', 'wow'];
   const TAB_TO_ROUTE = { map: 'factory' }, ROUTE_TO_TAB = { factory: 'map' };
   window.GZN_GAME_VIEW = window.GZN_GAME_VIEW || {};
   function gznGameViewQuery(route) {
@@ -1637,6 +1646,7 @@
       { id: 'conan',   icon: html`<img src="/conan.png" style="height:18px; ${tab === 'conan' ? '' : 'opacity:0.5; filter:grayscale(1);'}" alt="Conan" />`, label: 'Conan' },
       { id: 'zomboid', icon: '🧟', label: 'Zomboid' },
       { id: 'map',     icon: html`<img src="/satisfactory.png" style="height:18px; ${tab === 'map' ? '' : 'opacity:0.5; filter:grayscale(1);'}" alt="Satisfactory" />`, label: 'Factory' },
+      { id: 'poe2',    icon: html`<img src="https://cdn.cloudflare.steamstatic.com/steam/apps/2694490/capsule_sm_120.jpg" style="height:18px; border-radius:2px; ${tab === 'poe2' ? '' : 'opacity:0.5; filter:grayscale(1);'}" alt="POE2" />`, label: 'POE2' },
       { id: 'wow',     icon: html`<img src="/WoW_icon.svg" class="wow-tab-logo" alt="WoW" />`,  label: 'WoW' },
     ];
 
@@ -1657,6 +1667,7 @@
           ${tab === 'conan'   && html`<${ConanTab} />`}
           ${tab === 'zomboid' && html`<${ZomboidTab} />`}
           ${tab === 'map'     && html`<${MapTab} />`}
+          ${tab === 'poe2'    && html`<${Poe2Tab} />`}
           ${tab === 'wow'     && html`<${WowTab}     me=${me} />`}
         </div>
         <nav class="tabbar">
