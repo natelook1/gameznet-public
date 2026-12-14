@@ -274,7 +274,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.21.3"
+VERSION = "1.21.4"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -287,6 +287,8 @@ def _write_config(data):
 SERVER_PUBLIC_KEY = "SLG8saonFoQ+B8x59SBeHCXouLTpVhyEYPqiUZoGqgI="
 SERVER_ENDPOINT = "vpn.looknet.ca:51820"  # DNS-only, kept on the home WAN IP by the swarm ddns stack
 ALLOWED_IPS = "192.168.8.0/24, 192.168.30.0/24"
+PING_TARGET = "192.168.30.58"  # gamez-vm; the router (.30.1) is closed to guests since 2026-12-14. Server can override via pingTarget.
+_IPV4_RE = re.compile(r"^(?:\d{1,3}\.){3}\d{1,3}$")
 PORT = 7734
 # Random per-process secret, only ever known to the page Flask itself rendered
 # (passed into the template, read from a JS global). Without this, any other
@@ -453,6 +455,10 @@ def fetch_server_config():
             raw = resp.read().decode()
             log.debug("fetch_server_config raw response: %s", raw)
             data = json.loads(raw)
+            global PING_TARGET
+            pt = str(data.get("pingTarget") or "").strip()
+            if _IPV4_RE.match(pt):
+                PING_TARGET = pt
             return {
                 "endpoint":   data.get("endpoint",  SERVER_ENDPOINT),
                 "public_key": data.get("publicKey", SERVER_PUBLIC_KEY),
@@ -601,9 +607,9 @@ def update_telemetry():
         if _connected:
             # 2. Ping Latency (Targeting internal VPN Gateway to prove tunnel works)
             try:
-                # Ping gateway (.1 of last subnet in AllowedIPs = server-side LAN)
-                matches = re.findall(r"(\d+\.\d+\.\d+)\.", ALLOWED_IPS)
-                target = f"{matches[-1]}.1" if matches else SERVER_ENDPOINT.split(":")[0]
+                # Ping the game server (gamez-vm). Guests may not reach the router, so the
+                # old ".1 of the last AllowedIPs subnet" target timed out for them.
+                target = PING_TARGET
 
                 CREATE_NO_WINDOW = 0x08000000
                 output = subprocess.check_output(
