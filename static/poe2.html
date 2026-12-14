@@ -28,6 +28,7 @@
   .pill { font-size:11px; padding:1px 8px; border-radius:99px; margin-left:4px; }
   .pill.afk { background:#3a3122; color:#e0bf7a; }
   .pill.on { background:#1e3326; color:#8fd6a6; }
+  .pill.guess { background:#2a2f3a; color:#9aa6b8; font-weight:400; }
   .lvl { font-size:22px; font-weight:600; text-align:right; color:var(--cls, var(--text)); }
   .lvl small { display:block; font-size:11px; color:var(--muted); font-weight:400; }
   .bar { height:4px; background:var(--card2); border-radius:2px; margin-top:6px; overflow:hidden; }
@@ -98,16 +99,19 @@
   function renderPlayers(list) {
     const el = document.getElementById('players');
     if (!list.length) { el.innerHTML = '<div class="empty">Nobody has played yet. Start POE2 with GamezNET running and you show up here.</div>'; return 0; }
-    list.sort((a, b) => (b.running - a.running) || (b.updatedAt - a.updatedAt));
+    list.sort((a, b) => (b.running - a.running) || ((b.playedAt || 0) - (a.playedAt || 0)));
     el.innerHTML = list.map(p => {
       const c = cls(p.class);
       const av = PORTRAITS[c] ? `<div class="av" style="background-image:url(poe2-art/${c}.jpg)"></div>` : `<div class="av">${esc((p.class || p.player || '?')[0])}</div>`;
       const where = p.running
         ? `${esc(p.zone || 'Loading…')}${p.areaLevel ? ` (area ${p.areaLevel})` : ''}${p.afk ? '<span class="pill afk">AFK</span>' : '<span class="pill on">in game</span>'}`
-        : `last seen ${ago(p.updatedAt)}${p.zone ? `, ${esc(p.zone)}` : ''}`;
+        : `${p.playedAt ? `last played ${ago(p.playedAt)}` : 'not played since the last update'}${p.zone ? `, ${esc(p.zone)}` : ''}`;
+      // The log names the character only on a level-up or death, so early in a
+      // session (or a short one) it is still last session's: say so.
+      const guess = p.character && p.characterConfirmed === false;
       const pct = p.level ? Math.min(100, p.level) : 0;
       return `<div class="player ${c}${p.running ? '' : ' off'}">${av}
-        <div><div class="name">${esc(p.player)}${p.character ? ` · ${esc(p.character)}` : ''}</div>
+        <div><div class="name">${esc(p.player)}${p.character ? ` · ${esc(p.character)}` : ''}${guess ? '<span class="pill guess" title="The game log names your character only on a level-up or a death. None since this session started, so this is the last one seen.">last seen character</span>' : ''}</div>
         <div class="sub">${esc(p.class || 'Unknown class')} · ${where}</div>
         ${p.level ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}</div>
         <div class="lvl">${p.level ?? '?'}<small>level</small></div></div>`;
