@@ -47,6 +47,13 @@
   .up { color:var(--good); } .down { color:var(--bad); }
   .empty { color:var(--muted); font-size:13px; padding:8px 0; }
   .more { background:none; border:1px solid var(--border); color:var(--muted); border-radius:8px; padding:4px 10px; font-size:12px; cursor:pointer; margin-top:8px; }
+  .pt { display:grid; grid-template-columns:1fr auto; gap:2px 12px; padding:9px 0; border-top:1px solid var(--border); }
+  .pt:first-of-type { border-top:none; }
+  .pt .h { font-size:18px; font-weight:600; text-align:right; color:var(--cls, var(--text)); font-variant-numeric:tabular-nums; }
+  .pt .acts { grid-column:1 / -1; display:flex; gap:4px; flex-wrap:wrap; }
+  .pt .acts span { font-size:11px; color:var(--muted); background:var(--card2); border-radius:6px; padding:1px 7px; }
+  #runs td { font-size:12px; }
+  #runs td.n small { display:block; color:var(--muted); }
   .foot { grid-column:1 / -1; color:var(--muted); font-size:11px; }
   .foot a { color:var(--muted); }
   .warrior { --cls:#e07a32; } .ranger { --cls:#6fbf4a; } .witch { --cls:#c75bd6; } .sorceress { --cls:#7fb6ff; }
@@ -68,12 +75,21 @@
       <h3>Milestones <span>level-ups and deaths</span></h3>
       <div class="feed" id="feed"><div class="empty">Loading…</div></div>
     </section>
+    <section class="card">
+      <h3>Playtime <span>per character, from the game's log</span></h3>
+      <div id="playtime"><div class="empty">Loading…</div></div>
+    </section>
   </div>
   <div class="stack">
     <section class="card">
       <h3>Currency <span id="cur-unit">in Exalted Orbs</span></h3>
       <table id="cur"><tr><td class="empty">Loading…</td></tr></table>
       <button class="more" id="cur-more" style="display:none">Show all</button>
+    </section>
+    <section class="card">
+      <h3>Recent runs <span>time in each area, towns left out</span></h3>
+      <table id="runs"><tr><td class="empty">Loading…</td></tr></table>
+      <button class="more" id="runs-more" style="display:none">Show more</button>
     </section>
   </div>
   <div class="foot">Prices from <a href="https://poe.ninja/poe2/economy" target="_blank" rel="noopener">poe.ninja</a>, hourly. Player data comes from each player's own Client.txt while GamezNET runs. This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</div>
@@ -128,6 +144,36 @@
       : `<div><span class="ic">&#9650;</span>${esc(e.name)} reached level ${esc(e.level)}<span class="when">${clock(e.time)}</span></div>`).join('');
   }
 
+  const dur = s => s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s` : `${Math.floor(s / 3600)}h ${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}m`;
+  const hrs = s => s < 3600 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`;
+  const UNKNOWN_TIP = 'Sessions with no level-up or death: the game log never names the character, so this time could not be assigned.';
+  let stats = null, runsAll = false;
+  function renderStats() {
+    const pt = document.getElementById('playtime'), rt = document.getElementById('runs'), more = document.getElementById('runs-more');
+    const players = stats?.players || [];
+    const many = players.length > 1;
+    const chars = players.flatMap(p => p.characters.map(c => ({ ...c, player: p.player })));
+    pt.innerHTML = chars.length ? chars.map(c => {
+      const unk = c.character === 'Unknown';
+      return `<div class="pt ${cls(c.class)}"${unk ? ` title="${esc(UNKNOWN_TIP)}"` : ''}>
+        <div><div class="name">${many ? `${esc(c.player)} · ` : ''}${unk ? 'Unknown character' : esc(c.character)}</div>
+        <div class="sub">${unk ? 'no level-up or death in those sessions' : `${esc(c.class || '?')} ${esc(c.level ?? '?')}`} · ${c.sessions} session${c.sessions === 1 ? '' : 's'} · ${c.deaths} death${c.deaths === 1 ? '' : 's'}${c.lastPlayed ? ` · ${ago(c.lastPlayed)}` : ''}</div></div>
+        <div class="h">${hrs(c.secs)}</div>
+        ${c.acts?.length ? `<div class="acts">${c.acts.map(a => `<span>${esc(a.act)} ${hrs(a.secs)}</span>`).join('')}</div>` : ''}</div>`;
+    }).join('') : '<div class="empty">No play time recorded yet.</div>';
+    const runs = players.flatMap(p => p.runs.map(r => ({ ...r, player: p.player }))).sort((a, b) => b.start - a.start);
+    const shown = runsAll ? runs : runs.slice(0, 10);
+    rt.innerHTML = shown.length ? shown.map(r => `<tr class="${cls(r.character === 'Unknown' ? '' : (players.find(p => p.player === r.player)?.characters.find(c => c.character === r.character)?.class))}">
+      <td class="n">${esc(r.zone)}<small>${[r.act, r.areaLevel ? `area ${r.areaLevel}` : '', `${many ? esc(r.player) + ' · ' : ''}${r.character === 'Unknown' ? 'unknown character' : esc(r.character)}`].filter(Boolean).join(' · ')}</small></td>
+      <td class="num">${dur(r.secs)}</td>
+      <td class="num" title="Deaths">${r.deaths ? `<span class="down">${r.deaths}&#10013;</span>` : ''}</td>
+      <td class="num" title="Levels gained">${r.levels ? `<span class="up">+${r.levels}</span>` : ''}</td>
+      <td class="num" style="color:var(--muted)">${ago(r.start)}</td></tr>`).join('') : '<tr><td class="empty">No runs yet.</td></tr>';
+    more.style.display = runs.length > 10 ? '' : 'none';
+    more.textContent = runsAll ? 'Show fewer' : `Show all ${runs.length}`;
+  }
+  document.getElementById('runs-more').onclick = () => { runsAll = !runsAll; renderStats(); };
+
   let curAll = false, econ = null;
   function renderEconomy() {
     const t = document.getElementById('cur'), more = document.getElementById('cur-more');
@@ -150,6 +196,8 @@
     try { inGame = renderPlayers((await get('/api/poe2/presence')).players || []); }
     catch (e) { document.getElementById('players').innerHTML = `<div class="empty">${e.message === 'auth' ? 'Sign in to GamezNET to see players.' : 'Couldn\'t load players.'}</div>`; }
     try { renderFeed((await get('/api/poe2/feed?limit=30')).events || []); } catch {}
+    try { stats = await get('/api/poe2/stats'); } catch { }
+    renderStats();
     try { econ = await get('/api/poe2/economy'); } catch { }
     renderEconomy();
     const m = [];
