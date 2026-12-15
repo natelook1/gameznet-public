@@ -8,9 +8,20 @@
   :root { --bg:#0d0f13; --card:#161a21; --card2:#1c212a; --border:#262c36; --text:#e6e8eb; --muted:#8b93a1; --accent:#c8a45c; --good:#5fbf7f; --bad:#d9645a; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 "Segoe UI", system-ui, sans-serif; }
-  .hero { position:relative; height:240px; background:#000 url('poe2-art/hero.jpg') center 30%/cover no-repeat; }
-  .hero::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg, rgba(13,15,19,0) 35%, var(--bg)); }
-  .hero .logo { position:absolute; left:28px; bottom:18px; height:120px; z-index:1; filter:drop-shadow(0 4px 14px rgba(0,0,0,.85)); }
+  .hero { position:relative; height:240px; overflow:hidden; background:#000; isolation:isolate; }
+  .hero .bg { position:absolute; inset:-6%; background:url('poe2-art/hero.jpg') center 30%/cover no-repeat; will-change:transform; }
+  .hero .bg { animation:drift 38s ease-in-out infinite alternate; }
+  @keyframes drift { 0% { transform:scale(1.00) translate(0,0); } 50% { transform:scale(1.06) translate(-1.5%,-1%); } 100% { transform:scale(1.03) translate(1.5%,.5%); } }
+  .hero canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; mix-blend-mode:screen; }
+  .hero::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg, rgba(13,15,19,0) 35%, var(--bg)); pointer-events:none; }
+  .hero .glow { position:absolute; left:-40px; bottom:-30px; width:440px; height:220px; z-index:1; pointer-events:none; opacity:0;
+    background:radial-gradient(ellipse at 45% 60%, rgba(255,140,50,.38), rgba(200,80,20,.12) 45%, transparent 70%); }
+  .hero .glow { opacity:1; animation:flicker 4.2s infinite; }
+  @keyframes flicker { 0%,100% { opacity:.75; } 8% { opacity:.9; } 13% { opacity:.62; } 22% { opacity:.95; } 37% { opacity:.7; } 49% { opacity:1; } 58% { opacity:.68; } 71% { opacity:.88; } 84% { opacity:.6; } }
+  .hero .logo { position:absolute; left:28px; bottom:18px; height:120px; z-index:2; filter:drop-shadow(0 4px 14px rgba(0,0,0,.85)); }
+  .hero .logo { animation:logoglow 4.2s infinite; }
+  @keyframes logoglow { 0%,100% { filter:drop-shadow(0 4px 14px rgba(0,0,0,.85)) drop-shadow(0 0 10px rgba(255,130,40,.25)); } 49% { filter:drop-shadow(0 4px 14px rgba(0,0,0,.85)) drop-shadow(0 0 18px rgba(255,140,50,.45)); } 84% { filter:drop-shadow(0 4px 14px rgba(0,0,0,.85)) drop-shadow(0 0 8px rgba(255,120,40,.2)); } }
+  @media (prefers-reduced-motion: reduce) { .hero .bg, .hero .fog, .hero .glow, .hero .logo { animation:none !important; } }
   .hero .meta { position:absolute; right:28px; bottom:22px; z-index:1; text-align:right; color:#c9ced6; font-size:12px; text-shadow:0 1px 4px #000; }
   .hero .meta b { color:#fff; font-weight:600; }
   .wrap { max-width:1280px; margin:0 auto; padding:8px 28px 40px; display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:18px; }
@@ -110,6 +121,9 @@
 </head>
 <body>
 <header class="hero">
+  <div class="bg"></div>
+  <canvas id="embers"></canvas>
+  <div class="glow"></div>
   <img class="logo" src="https://cdn.cloudflare.steamstatic.com/steam/apps/2694490/logo.png" alt="Path of Exile 2">
   <div class="meta" id="meta">&nbsp;</div>
 </header>
@@ -170,6 +184,38 @@
 </div>
 <div class="wrap"><div class="foot">Prices from <a href="https://poe.ninja/poe2/economy" target="_blank" rel="noopener">poe.ninja</a>, hourly. Player data comes from each player's own Client.txt while GamezNET runs. This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</div></div>
 <script>
+  // Banner embers: ~60 sparks on a canvas, 30 fps, paused while hidden, off with reduced motion.
+  (() => {
+    const cv = document.getElementById('embers'), ctx = cv.getContext('2d');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let W = 0, H = 0, dpr = 1, parts = [], last = 0;
+    const size = () => { dpr = Math.min(2, devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
+    const spawn = (p = {}) => Object.assign(p, {
+      x: Math.random() * W, y: H + Math.random() * 40, r: 0.6 + Math.random() * 1.8,
+      vy: 12 + Math.random() * 28, vx: -6 + Math.random() * 12, sway: Math.random() * 6.28, sw: 0.6 + Math.random() * 1.4,
+      life: 0, max: 4 + Math.random() * 5, hue: 18 + Math.random() * 22 });
+    const N = () => Math.round(Math.min(70, W / 16));
+    function frame(t) {
+      requestAnimationFrame(frame);
+      if (document.hidden) { ctx.clearRect(0, 0, W, H); last = t; return; }
+      if (t - last < 33) return;   // ~30 fps is plenty for drifting sparks
+      const dt = Math.min(0.1, (t - last) / 1000); last = t;
+      while (parts.length < N()) parts.push(spawn({}));
+      ctx.clearRect(0, 0, W, H);
+      for (const p of parts) {
+        p.life += dt; p.sway += dt * p.sw;
+        p.y -= p.vy * dt; p.x += (p.vx + Math.sin(p.sway) * 10) * dt;
+        const k = p.life / p.max;
+        if (k >= 1 || p.y < -10) { spawn(p); continue; }
+        const a = Math.sin(Math.PI * k) * (0.55 + 0.45 * Math.sin(p.sway * 3));
+        const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 4);
+        g.addColorStop(0, `hsla(${p.hue + 20},100%,75%,${a})`); g.addColorStop(0.35, `hsla(${p.hue},100%,55%,${a * 0.5})`); g.addColorStop(1, 'hsla(0,100%,40%,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 4, 0, 6.29); ctx.fill();
+      }
+    }
+    size(); addEventListener('resize', size);
+    if (!reduce) { for (let i = 0; i < N(); i++) { const p = spawn({}); p.y = Math.random() * H; p.life = Math.random() * p.max; parts.push(p); } requestAnimationFrame(frame); }
+  })();
   // Players only: mobile sends the login token from localStorage; the desktop
   // app's local proxy adds its own. Same pattern as zomboid.html.
   const GZN_TOKEN = (() => { try { return localStorage.getItem('gzn_token') || ''; } catch { return ''; } })();
