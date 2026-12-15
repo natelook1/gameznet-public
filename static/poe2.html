@@ -16,6 +16,15 @@
   .wrap { max-width:1280px; margin:0 auto; padding:8px 28px 40px; display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:18px; }
   @media (max-width: 820px) { .wrap { grid-template-columns:1fr; padding:8px 12px 30px; } .hero { height:180px; } .hero .logo { height:80px; left:14px; } .hero .meta { right:12px; left:12px; top:10px; bottom:auto; font-size:11px; } }
   .stack { display:flex; flex-direction:column; gap:18px; min-width:0; }
+  /* One column on phones: flatten both stacks and order by importance
+     (who's playing, playtime, progression, builds, milestones, runs, currency). */
+  @media (max-width: 820px) {
+    .stack { display:contents; }
+    .stack:first-child > :nth-child(1) { order:1; } .stack:nth-child(2) > :nth-child(1) { order:2; }
+    .stack:first-child > :nth-child(2) { order:3; } .stack:first-child > :nth-child(3) { order:4; }
+    .stack:nth-child(2) > :nth-child(2) { order:5; } .stack:nth-child(2) > :nth-child(3) { order:6; }
+    .stack:nth-child(2) > :nth-child(4) { order:7; } .foot { order:8; }
+  }
   .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px 18px; }
   .card h3 { margin:0 0 12px; font-size:12px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); display:flex; justify-content:space-between; gap:8px; }
   .card h3 span { text-transform:none; letter-spacing:0; font-weight:400; }
