@@ -45,6 +45,11 @@
   .pill { font-size:11px; padding:1px 8px; border-radius:99px; margin-left:4px; }
   .pill.afk { background:#3a3122; color:#e0bf7a; }
   .pill.on { background:#1e3326; color:#8fd6a6; }
+  .pill.grp { background:#2b2440; color:#c4b2f0; }
+  .feed .boss { color:var(--bad); font-size:12px; }
+  .tg { padding:8px 0; border-top:1px solid var(--border); } .tg:first-child { border-top:0; padding-top:0; }
+  .tg .name { font-weight:600; } .tg .sub { color:var(--muted); font-size:12px; margin-top:2px; }
+  .gz-catch { font-size:12px; color:#c4b2f0; margin:0 0 8px; }
   .pill.guess { background:#2a2f3a; color:#9aa6b8; font-weight:400; }
   .lvl { font-size:22px; font-weight:600; text-align:right; color:var(--cls, var(--text)); }
   .lvl small { display:block; font-size:11px; color:var(--muted); font-weight:400; }
@@ -133,6 +138,10 @@
     <section class="card">
       <h3>Who's playing <span>from the game's log</span></h3>
       <div id="players"><div class="empty">Loading…</div></div>
+    </section>
+    <section class="card">
+      <h3>Playing together <span>same zone at the same time</span></h3>
+      <div id="together"><div class="empty">Loading…</div></div>
     </section>
   </div>
   <div class="stack">
@@ -253,19 +262,34 @@
       const pct = p.level ? Math.min(100, p.level) : 0;
       return `<div class="player ${c}${p.running ? '' : ' off'}">${av}
         <div><div class="name">${esc(p.player)}${p.character ? ` · ${esc(p.character)}` : ''}${guess ? '<span class="pill guess" title="The game log names your character only on a level-up or a death. None since this session started, so this is the last one seen.">last seen character</span>' : ''}</div>
-        <div class="sub">${esc(p.class || 'Unknown class')} · ${where}</div>
+        <div class="sub">${esc(p.class || 'Unknown class')} · ${where}${(p.with || []).map(o => `<span class="pill grp" title="${o.party ? 'In the same instance (party)' : 'In the same zone; maybe separate instances'}">${o.party ? 'in party with' : 'same zone as'} ${esc(o.player)}</span>`).join('')}</div>
         ${p.level ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}</div>
         <div class="lvl">${p.level ?? '?'}<small>level</small></div></div>`;
     }).join('');
     return list.filter(p => p.running).length;
   }
 
+  // The log doesn't name the killer. If the death's area has a single boss in
+  // the route (a side area's boss, or the zone's only boss), name it as likely.
+  function likelyBoss(zone) {
+    if (!route || !zone) return null;
+    const k = zkey(zone), bossOf = t => (t.text.match(/\{boss:([^}]+)\}/) || [])[1];
+    const tasks = flatZones.flatMap(z => z.tasks);
+    const side = tasks.filter(t => /\{boss:/.test(t.text) && (t.text.match(/\{loc:([^}]+)\}/g) || []).some(m => zkey(m.slice(5, -1)) === k));
+    if (side.length === 1) return bossOf(side[0]);
+    const z = flatZones.find(z => zkey(z.name) === k);
+    const own = z ? z.tasks.filter(t => /\{boss:/.test(t.text) && !/\{loc:/.test(t.text)) : [];
+    return own.length === 1 ? bossOf(own[0]) : null;
+  }
+  let lastFeed = [];
   function renderFeed(events) {
+    lastFeed = events;
     const el = document.getElementById('feed');
     if (!events.length) { el.innerHTML = '<div class="empty">No level-ups or deaths yet.</div>'; return; }
     events = [...events].sort((a, b) => (b.time || 0) - (a.time || 0));
     el.innerHTML = events.slice(0, 15).map(e => e.event === 'death'
-      ? `<div><span class="ic"><img src="poe2-art/death.jpg" alt=""></span>${esc(e.name)} died${e.zone ? ` in ${esc(e.zone)}` : ''}<span class="when">${clock(e.time)}</span></div>`
+      ? (() => { const b = likelyBoss(e.zone);
+          return `<div${b ? ` title="The game log doesn't say what killed you; this is the boss of that area."` : ''}><span class="ic"><img src="poe2-art/death.jpg" alt=""></span>${esc(e.name)} died${e.zone ? ` in ${esc(e.zone)}` : ''}${b ? ` <span class="boss">· likely ${esc(b)}</span>` : ''}<span class="when">${clock(e.time)}</span></div>`; })()
       : `<div><span class="ic">&#9650;</span>${esc(e.name)} reached level ${esc(e.level)}<span class="when">${clock(e.time)}</span></div>`).join('');
   }
 
@@ -295,8 +319,17 @@
     more.style.display = runs.length > 10 ? '' : 'none';
     more.textContent = runsAll ? 'Show fewer' : `Show all ${runs.length}`;
     renderProgression(chars, many);
+    renderTogether(stats?.together || []);
     lastChars = chars;
     if (pasting === null) renderBuilds(chars);   // don't wipe a half-pasted code on the 30 s refresh
+  }
+
+  function renderTogether(pairs) {
+    const el = document.getElementById('together');
+    if (!pairs.length) { el.innerHTML = '<div class="empty">No time together yet. Party up and it shows here.</div>'; return; }
+    el.innerHTML = pairs.map(t => `<div class="tg"><div class="name">${esc(t.players[0])} + ${esc(t.players[1])} · ${hrs(t.secs)}</div>
+      <div class="sub">last ${ago(t.last)} · deaths together: ${esc(t.players[0])} ${t.deaths[0]}, ${esc(t.players[1])} ${t.deaths[1]}</div>
+      <div class="sub">${t.zones.map(z => `${esc(z.zone)} ${hrs(z.secs)}`).join(' · ')}</div></div>`).join('');
   }
 
   // Level against played hours (every character starts at 0), or against the
@@ -411,7 +444,16 @@
     const where = live == null
       ? (p.zone ? `${esc(p.zone)} isn't in the route (it may be new in 1.0). Showing the last step that matched.` : 'Showing the start of the route.')
       : (guideAt === live ? (p.running ? 'You are here now.' : 'Where you were last.') : 'Browsing; not your current zone.');
-    el.innerHTML = `<div class="gz-head"><div class="zn">${esc(z.name)}</div><div class="zl">${esc(z.act.label)}${z.level ? ` · area ${esc(z.level)}` : ''}</div></div>
+    // Where the others are on the route, relative to this player.
+    const catchup = people.filter(o => o.player !== p.player && o.zone).map(o => {
+      const oi = findZone(o.zone, null); if (oi == null || live == null) return null;
+      const dz = oi - live, dl = (o.level || 0) - (p.level || 0);
+      if (!dz && !dl) return `${esc(o.player)} is at the same point.`;
+      const zs = dz ? `${Math.abs(dz)} zone${Math.abs(dz) === 1 ? '' : 's'} ${dz > 0 ? 'ahead' : 'behind'} (${esc(flatZones[oi].name)})` : `in the same zone`;
+      const ls = dl ? `, ${Math.abs(dl)} level${Math.abs(dl) === 1 ? '' : 's'} ${dl > 0 ? 'higher' : 'lower'}` : '';
+      return `${esc(o.player)}'s ${esc(o.character)} is ${zs}${ls}.`;
+    }).filter(Boolean);
+    el.innerHTML = `${catchup.length ? `<div class="gz-catch">${catchup.join(' ')}</div>` : ''}<div class="gz-head"><div class="zn">${esc(z.name)}</div><div class="zl">${esc(z.act.label)}${z.level ? ` · area ${esc(z.level)}` : ''}</div></div>
       <div class="gz-sub">${where}</div>${warn}
       <ul class="gz-tasks">${z.tasks.map(t => `<li class="${ticks.has(t.id) ? 'done' : ''}${t.optional ? ' opt' : ''}"><input type="checkbox" data-t="${esc(t.id)}"${ticks.has(t.id) ? ' checked' : ''}>
         <span><span class="t">${tok(t.text)}</span>${(t.rewards || []).map(r => `<span class="rw ${esc(r.kind || '')}">${esc(r.text)}</span>`).join('')}${t.note ? `<span class="sub2">${tok(t.note)}</span>` : ''}</span></li>`).join('')}</ul>
@@ -528,11 +570,12 @@
     let inGame = 0;
     try { lastPresence = (await get('/api/poe2/presence')).players || []; inGame = renderPlayers([...lastPresence]); }
     catch (e) { document.getElementById('players').innerHTML = `<div class="empty">${e.message === 'auth' ? 'Sign in to GamezNET to see players.' : 'Couldn\'t load players.'}</div>`; }
-    try { renderFeed((await get('/api/poe2/feed?limit=30')).events || []); } catch {}
+    try { lastFeed = (await get('/api/poe2/feed?limit=30')).events || []; } catch {}
     try { stats = await get('/api/poe2/stats'); } catch { }
     try { builds = await get('/api/poe2/builds'); } catch { }
     if (!route) { try { route = await get('/api/poe2/route'); buildZoneIndex(); } catch { } }
     renderGuide();
+    renderFeed(lastFeed);   // after the route, for likely bosses
     renderStats();
     try { econ = await get('/api/poe2/economy'); } catch { }
     renderEconomy();
