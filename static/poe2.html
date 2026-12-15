@@ -16,15 +16,12 @@
   .wrap { max-width:1280px; margin:0 auto; padding:8px 28px 40px; display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:18px; }
   @media (max-width: 820px) { .wrap { grid-template-columns:1fr; padding:8px 12px 30px; } .hero { height:180px; } .hero .logo { height:80px; left:14px; } .hero .meta { right:12px; left:12px; top:10px; bottom:auto; font-size:11px; } }
   .stack { display:flex; flex-direction:column; gap:18px; min-width:0; }
-  /* One column on phones: flatten both stacks and order by importance
-     (who's playing, playtime, progression, builds, milestones, runs, currency). */
-  @media (max-width: 820px) {
-    .stack { display:contents; }
-    .stack:first-child > :nth-child(1) { order:1; } .stack:nth-child(2) > :nth-child(1) { order:2; }
-    .stack:first-child > :nth-child(2) { order:3; } .stack:first-child > :nth-child(3) { order:4; }
-    .stack:nth-child(2) > :nth-child(2) { order:5; } .stack:nth-child(2) > :nth-child(3) { order:6; }
-    .stack:nth-child(2) > :nth-child(4) { order:7; } .foot { order:8; }
-  }
+  .tabs { max-width:1280px; margin:0 auto; padding:10px 28px 0; display:flex; gap:4px; overflow-x:auto; }
+  .tabs button { background:none; border:0; border-bottom:2px solid transparent; color:var(--muted); font:inherit; font-size:14px; font-weight:600; padding:8px 14px; cursor:pointer; white-space:nowrap; }
+  .tabs button.on { color:var(--text); border-bottom-color:var(--accent); }
+  .pane { display:none; } .pane.on { display:grid; }
+  .wrap.one { grid-template-columns:minmax(0,1fr); max-width:860px; }
+  @media (max-width: 820px) { .tabs { padding:8px 8px 0; } .tabs button { padding:8px 10px; font-size:13px; } }
   .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px 18px; }
   .card h3 { margin:0 0 12px; font-size:12px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); display:flex; justify-content:space-between; gap:8px; }
   .card h3 span { text-transform:none; letter-spacing:0; font-weight:400; }
@@ -77,6 +74,26 @@
   .bd .act button, .bd .paste button { background:var(--card2); color:var(--text); border:1px solid var(--border); border-radius:6px; font:inherit; font-size:12px; padding:3px 10px; cursor:pointer; }
   .bd .paste { margin-top:6px; } .bd .paste textarea { width:100%; box-sizing:border-box; height:60px; background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:6px; font:11px monospace; padding:6px; }
   .bd .err { color:var(--bad); font-size:12px; margin-top:4px; }
+  #guide-who select { background:var(--card2); color:var(--text); border:1px solid var(--border); border-radius:6px; font:inherit; font-size:11px; padding:1px 4px; text-transform:none; }
+  .gz-head { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  .gz-head .zn { font-size:16px; font-weight:600; } .gz-head .zl { color:var(--muted); font-size:12px; white-space:nowrap; }
+  .gz-sub { color:var(--muted); font-size:12px; margin:2px 0 8px; }
+  .gz-warn { color:var(--bad); font-size:12px; margin:0 0 8px; }
+  .gz-tasks { list-style:none; margin:0; padding:0; }
+  .gz-tasks li { display:flex; gap:8px; align-items:flex-start; padding:5px 0; border-top:1px solid var(--border); font-size:13px; }
+  .gz-tasks li:first-child { border-top:0; }
+  .gz-tasks input { margin-top:3px; accent-color:var(--accent); }
+  .gz-tasks li.done span.t { color:var(--muted); text-decoration:line-through; }
+  .gz-tasks li.opt span.t::after { content:' (optional)'; color:var(--muted); font-size:11px; }
+  .gz-tasks .rw { display:inline-block; font-size:11px; border-radius:6px; padding:0 6px; margin-left:6px; background:var(--card2); color:var(--muted); }
+  .gz-tasks .rw.gem { color:#7fb6ff; } .gz-tasks .rw.perm { color:var(--good); } .gz-tasks .rw.craft { color:var(--accent); }
+  .gz-tasks .sub2 { display:block; font-size:11px; color:var(--muted); margin-top:2px; }
+  .tk-npc { color:#e6c87a; } .tk-boss { color:var(--bad); font-weight:600; } .tk-loc { color:#7fd0c8; } .tk-item { color:#c8a0e8; }
+  .gz-note { font-size:12px; color:var(--muted); background:var(--card2); border-radius:6px; padding:5px 8px; margin-top:6px; }
+  .gz-nav { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:10px; font-size:12px; color:var(--muted); }
+  .gz-nav button { background:var(--card2); color:var(--text); border:1px solid var(--border); border-radius:6px; font:inherit; font-size:12px; padding:3px 10px; cursor:pointer; }
+  .gz-nav button:disabled { opacity:.4; cursor:default; }
+  .gz-foot { font-size:10px; color:var(--muted); margin-top:8px; }
   #prog svg { width:100%; height:auto; display:block; }
   #prog .axis { stroke:var(--border); } #prog .tick { fill:var(--muted); font-size:10px; }
   #prog .legend { display:flex; flex-wrap:wrap; gap:6px 14px; margin-top:8px; font-size:12px; }
@@ -96,19 +113,12 @@
   <img class="logo" src="https://cdn.cloudflare.steamstatic.com/steam/apps/2694490/logo.png" alt="Path of Exile 2">
   <div class="meta" id="meta">&nbsp;</div>
 </header>
-<div class="wrap">
+<nav class="tabs" id="tabs"><button data-tab="overview">Overview</button><button data-tab="leveling">Leveling</button><button data-tab="builds">Builds</button><button data-tab="economy">Economy</button></nav>
+<div class="wrap pane" data-pane="overview">
   <div class="stack">
     <section class="card">
       <h3>Who's playing <span>from the game's log</span></h3>
       <div id="players"><div class="empty">Loading…</div></div>
-    </section>
-    <section class="card">
-      <h3>Progression <span class="seg" id="prog-mode"><button data-m="played" class="on">Hours played</button><button data-m="time">Timeline</button></span></h3>
-      <div id="prog"><div class="empty">Loading…</div></div>
-    </section>
-    <section class="card">
-      <h3>Builds <span>from Path of Building</span></h3>
-      <div id="builds"><div class="empty">Loading…</div></div>
     </section>
   </div>
   <div class="stack">
@@ -120,19 +130,45 @@
       <h3>Milestones <span>level-ups and deaths</span></h3>
       <div class="feed" id="feed"><div class="empty">Loading…</div></div>
     </section>
+  </div>
+</div>
+<div class="wrap pane" data-pane="leveling">
+  <div class="stack">
+    <section class="card">
+      <h3>Leveling guide <span id="guide-who"></span></h3>
+      <div id="guide"><div class="empty">Loading…</div></div>
+    </section>
+  </div>
+  <div class="stack">
+    <section class="card">
+      <h3>Progression <span class="seg" id="prog-mode"><button data-m="played" class="on">Hours played</button><button data-m="time">Timeline</button></span></h3>
+      <div id="prog"><div class="empty">Loading…</div></div>
+    </section>
     <section class="card">
       <h3>Recent runs <span>time in each area, towns left out</span></h3>
       <table id="runs"><tr><td class="empty">Loading…</td></tr></table>
       <button class="more" id="runs-more" style="display:none">Show more</button>
     </section>
+  </div>
+</div>
+<div class="wrap pane one" data-pane="builds">
+  <div class="stack">
+    <section class="card">
+      <h3>Builds <span>from Path of Building</span></h3>
+      <div id="builds"><div class="empty">Loading…</div></div>
+    </section>
+  </div>
+</div>
+<div class="wrap pane one" data-pane="economy">
+  <div class="stack">
     <section class="card">
       <h3>Currency <span id="cur-unit">in Exalted Orbs</span></h3>
       <table id="cur"><tr><td class="empty">Loading…</td></tr></table>
       <button class="more" id="cur-more" style="display:none">Show all</button>
     </section>
   </div>
-  <div class="foot">Prices from <a href="https://poe.ninja/poe2/economy" target="_blank" rel="noopener">poe.ninja</a>, hourly. Player data comes from each player's own Client.txt while GamezNET runs. This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</div>
 </div>
+<div class="wrap"><div class="foot">Prices from <a href="https://poe.ninja/poe2/economy" target="_blank" rel="noopener">poe.ninja</a>, hourly. Player data comes from each player's own Client.txt while GamezNET runs. This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</div></div>
 <script>
   // Players only: mobile sends the login token from localStorage; the desktop
   // app's local proxy adds its own. Same pattern as zomboid.html.
@@ -281,6 +317,76 @@
       <div class="acts2">${actRows || 'Circles mark reaching a new act.'}</div>`;
   }
 
+  // Leveling guide: the campaign route (static/poe2-route.json, from ExileXP,
+  // itself from Domistae's guide, both MIT) at the zone a player is in. The
+  // log gives zone names; a side area named in a zone's tasks ({loc:Mud Burrow})
+  // maps to that zone. Ticks are kept per character in localStorage.
+  let route = null, guideFor = null, guideAt = null, guidePinned = false, lastPresence = [];
+  const zkey = s => String(s || '').toLowerCase().replace(/^the\s+/, '').replace(/[^a-z0-9]/g, '');
+  let zoneIdx = null, flatZones = [];
+  function buildZoneIndex() {
+    flatZones = route.acts.flatMap(a => a.zones.map(z => ({ ...z, act: a })));
+    zoneIdx = new Map();
+    flatZones.forEach((z, i) => { const k = zkey(z.name); if (!zoneIdx.has(k)) zoneIdx.set(k, []); zoneIdx.get(k).push(i); });
+    flatZones.forEach((z, i) => z.tasks.forEach(t => (t.text.match(/\{loc:([^}]+)\}/g) || []).forEach(m => {
+      const k = zkey(m.slice(5, -1)); if (!zoneIdx.has(k)) zoneIdx.set(k, [i]);   // side area -> parent zone
+    })));
+  }
+  // A town or zone can appear more than once (return visits): take the first
+  // match at or after where this player was last, else the first.
+  function findZone(name, after) {
+    const hits = zoneIdx?.get(zkey(name)); if (!hits) return null;
+    return hits.find(i => i >= (after ?? -1)) ?? hits[0];
+  }
+  const tok = s => esc(s).replace(/\{(npc|boss|loc|item):([^}]+)\}/g, (m, k, v) => `<span class="tk-${k}">${v}</span>`);
+  const ticksKey = who => 'poe2_guide_ticks:' + who;
+  const getTicks = who => { try { return new Set(JSON.parse(localStorage.getItem(ticksKey(who)) || '[]')); } catch { return new Set(); } };
+  const setTicks = (who, set) => { try { localStorage.setItem(ticksKey(who), JSON.stringify([...set])); } catch {} };
+  const lastAtKey = who => 'poe2_guide_at:' + who;
+  function renderGuide() {
+    const el = document.getElementById('guide'), whoEl = document.getElementById('guide-who');
+    if (!route) { el.innerHTML = '<div class="empty">Couldn\'t load the route.</div>'; return; }
+    const people = lastPresence.filter(p => p.character);
+    if (!people.length) { el.innerHTML = '<div class="empty">Start POE2 with GamezNET running and the guide follows your zone.</div>'; whoEl.innerHTML = ''; return; }
+    if (!guideFor || !people.some(p => p.player === guideFor)) guideFor = (people.find(p => p.player === builds?.me) || people[0]).player;
+    const p = people.find(x => x.player === guideFor);
+    const who = p.player + ':' + p.character;
+    whoEl.innerHTML = people.length > 1
+      ? `<select id="guide-sel">${people.map(x => `<option value="${esc(x.player)}"${x.player === guideFor ? ' selected' : ''}>${esc(x.player)} · ${esc(x.character)}</option>`).join('')}</select>`
+      : `${esc(p.player)} · ${esc(p.character)}`;
+    let prev = null; try { prev = Number(localStorage.getItem(lastAtKey(who))); } catch {}
+    const live = p.zone ? findZone(p.zone, Number.isFinite(prev) ? prev : null) : null;
+    if (live != null) { try { localStorage.setItem(lastAtKey(who), String(live)); } catch {} }
+    if (!guidePinned || guideAt == null) guideAt = live ?? (Number.isFinite(prev) && prev > 0 ? prev : 0);
+    const z = flatZones[guideAt];
+    const ticks = getTicks(who);
+    const lvMin = parseInt(z.level, 10);
+    const warn = p.level && lvMin && p.level < lvMin - 2 ? `<div class="gz-warn">${esc(p.character)} is level ${esc(p.level)}; this zone is ${esc(z.level)}. Consider clearing a bit more first.</div>` : '';
+    const where = live == null
+      ? (p.zone ? `${esc(p.zone)} isn't in the route (it may be new in 1.0). Showing the last step that matched.` : 'Showing the start of the route.')
+      : (guideAt === live ? (p.running ? 'You are here now.' : 'Where you were last.') : 'Browsing; not your current zone.');
+    el.innerHTML = `<div class="gz-head"><div class="zn">${esc(z.name)}</div><div class="zl">${esc(z.act.label)}${z.level ? ` · area ${esc(z.level)}` : ''}</div></div>
+      <div class="gz-sub">${where}</div>${warn}
+      <ul class="gz-tasks">${z.tasks.map(t => `<li class="${ticks.has(t.id) ? 'done' : ''}${t.optional ? ' opt' : ''}"><input type="checkbox" data-t="${esc(t.id)}"${ticks.has(t.id) ? ' checked' : ''}>
+        <span><span class="t">${tok(t.text)}</span>${(t.rewards || []).map(r => `<span class="rw ${esc(r.kind || '')}">${esc(r.text)}</span>`).join('')}${t.note ? `<span class="sub2">${tok(t.note)}</span>` : ''}</span></li>`).join('')}</ul>
+      ${(z.notes || []).map(n => `<div class="gz-note">${tok(n.text)}</div>`).join('')}
+      <div class="gz-nav"><button data-nav="-1"${guideAt <= 0 ? ' disabled' : ''}>◀ ${esc(flatZones[guideAt - 1]?.name || '')}</button>
+        ${guideAt !== live && live != null ? '<button data-nav="live">Back to current</button>' : ''}
+        <button data-nav="1"${guideAt >= flatZones.length - 1 ? ' disabled' : ''}>${esc(flatZones[guideAt + 1]?.name || '')} ▶</button></div>
+      <div class="gz-foot">Route written for patch ${esc(route.patch)}: Acts I–IV, from <a href="https://github.com/andreins/ExileXP" target="_blank" rel="noopener">ExileXP</a> and <a href="https://domistae.github.io/poe2-leveling/" target="_blank" rel="noopener">Domistae's guide</a> (MIT). Acts V–VI (1.0) aren't in it yet.</div>`;
+    el._who = who; el._live = live;
+  }
+  document.getElementById('guide').onclick = e => {
+    const el = document.getElementById('guide');
+    const cb = e.target.closest('input[data-t]');
+    if (cb) { const t = getTicks(el._who); cb.checked ? t.add(cb.dataset.t) : t.delete(cb.dataset.t); setTicks(el._who, t); renderGuide(); return; }
+    const b = e.target.closest('button[data-nav]'); if (!b) return;
+    if (b.dataset.nav === 'live') { guidePinned = false; }
+    else { guidePinned = true; guideAt = Math.max(0, Math.min(flatZones.length - 1, guideAt + Number(b.dataset.nav))); }
+    renderGuide();
+  };
+  document.getElementById('guide-who').onchange = e => { if (e.target.id === 'guide-sel') { guideFor = e.target.value; guidePinned = false; renderGuide(); } };
+
   // Builds: one per character, pasted by its owner as a Path of Building code
   // or pobb.in link. Everyone sees the summary; only the owner can change it.
   let builds = null, pasting = null, buildErr = {}, lastChars = [];
@@ -361,13 +467,26 @@
   }
   document.getElementById('cur-more').onclick = () => { curAll = !curAll; renderEconomy(); };
 
+  const TABS = ['overview', 'leveling', 'builds', 'economy'];
+  function showTab(t) {
+    if (!TABS.includes(t)) t = 'overview';
+    document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+    document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.dataset.pane === t));
+    if (location.hash.slice(1) !== t) history.replaceState(null, '', '#' + t);
+  }
+  document.getElementById('tabs').onclick = e => { const t = e.target.closest('button')?.dataset.tab; if (t) showTab(t); };
+  window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
+  showTab(location.hash.slice(1));
+
   async function load() {
     let inGame = 0;
-    try { inGame = renderPlayers((await get('/api/poe2/presence')).players || []); }
+    try { lastPresence = (await get('/api/poe2/presence')).players || []; inGame = renderPlayers([...lastPresence]); }
     catch (e) { document.getElementById('players').innerHTML = `<div class="empty">${e.message === 'auth' ? 'Sign in to GamezNET to see players.' : 'Couldn\'t load players.'}</div>`; }
     try { renderFeed((await get('/api/poe2/feed?limit=30')).events || []); } catch {}
     try { stats = await get('/api/poe2/stats'); } catch { }
     try { builds = await get('/api/poe2/builds'); } catch { }
+    if (!route) { try { route = await get('/api/poe2/route'); buildZoneIndex(); } catch { } }
+    renderGuide();
     renderStats();
     try { econ = await get('/api/poe2/economy'); } catch { }
     renderEconomy();
