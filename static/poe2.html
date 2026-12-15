@@ -274,6 +274,8 @@
   function likelyBoss(zone) {
     if (!route || !zone) return null;
     const k = zkey(zone), bossOf = t => (t.text.match(/\{boss:([^}]+)\}/) || [])[1];
+    const zz = flatZones.find(z => zkey(z.name) === k);
+    if (zz?.bosses?.length === 1) return zz.bosses[0];   // exiled's per-zone boss list
     const tasks = flatZones.flatMap(z => z.tasks);
     const side = tasks.filter(t => /\{boss:/.test(t.text) && (t.text.match(/\{loc:([^}]+)\}/g) || []).some(m => zkey(m.slice(5, -1)) === k));
     if (side.length === 1) return bossOf(side[0]);
@@ -442,7 +444,7 @@
     const lvMin = parseInt(z.level, 10);
     const warn = p.level && lvMin && p.level < lvMin - 2 ? `<div class="gz-warn">${esc(p.character)} is level ${esc(p.level)}; this zone is ${esc(z.level)}. Consider clearing a bit more first.</div>` : '';
     const where = live == null
-      ? (p.zone ? `${esc(p.zone)} isn't in the route (it may be new in 1.0). Showing the last step that matched.` : 'Showing the start of the route.')
+      ? (p.zone ? `${esc(p.zone)} isn't in the route. Showing the last step that matched.` : 'Showing the start of the route.')
       : (guideAt === live ? (p.running ? 'You are here now.' : 'Where you were last.') : 'Browsing; not your current zone.');
     // Where the others are on the route, relative to this player.
     const catchup = people.filter(o => o.player !== p.player && o.zone).map(o => {
@@ -458,10 +460,11 @@
       <ul class="gz-tasks">${z.tasks.map(t => `<li class="${ticks.has(t.id) ? 'done' : ''}${t.optional ? ' opt' : ''}"><input type="checkbox" data-t="${esc(t.id)}"${ticks.has(t.id) ? ' checked' : ''}>
         <span><span class="t">${tok(t.text)}</span>${(t.rewards || []).map(r => `<span class="rw ${esc(r.kind || '')}">${esc(r.text)}</span>`).join('')}${t.note ? `<span class="sub2">${tok(t.note)}</span>` : ''}</span></li>`).join('')}</ul>
       ${(z.notes || []).map(n => `<div class="gz-note">${tok(n.text)}</div>`).join('')}
+      ${z.next && z.source !== 'exiled' ? `<div class="gz-note">Next: ${esc(z.next)}</div>` : ''}
       <div class="gz-nav"><button data-nav="-1"${guideAt <= 0 ? ' disabled' : ''}>◀ ${esc(flatZones[guideAt - 1]?.name || '')}</button>
         ${guideAt !== live && live != null ? '<button data-nav="live">Back to current</button>' : ''}
         <button data-nav="1"${guideAt >= flatZones.length - 1 ? ' disabled' : ''}>${esc(flatZones[guideAt + 1]?.name || '')} ▶</button></div>
-      <div class="gz-foot">Route written for patch ${esc(route.patch)}: Acts I–IV, from <a href="https://github.com/andreins/ExileXP" target="_blank" rel="noopener">ExileXP</a> and <a href="https://domistae.github.io/poe2-leveling/" target="_blank" rel="noopener">Domistae's guide</a> (MIT). Acts V–VI (1.0) aren't in it yet.</div>`;
+      <div class="gz-foot">Route for PoE2 ${esc(route.patch)}: zones, bosses and exits from <a href="https://github.com/delehner/exiled" target="_blank" rel="noopener">exiled</a>; Act I–IV steps from <a href="https://github.com/andreins/ExileXP" target="_blank" rel="noopener">ExileXP</a> and <a href="https://domistae.github.io/poe2-leveling/" target="_blank" rel="noopener">Domistae's guide</a> (all MIT). ${z.verify ? 'Acts V–VI are new and not yet checked in game.' : ''}</div>`;
     el._who = who; el._live = live;
   }
   document.getElementById('guide').onclick = e => {
