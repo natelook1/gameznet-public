@@ -79,6 +79,26 @@
   .stats td.best { color:#5fe0c6; } .cmp-sel { background:var(--card2); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:3px 8px; font:inherit; font-size:12px; margin-left:8px; }
   .topc { display:flex; gap:10px; flex-wrap:wrap; margin-top:8px; } .topc div { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); } .topc img { width:26px; height:26px; border-radius:5px; }
   .aug { width:18px !important; height:18px !important; border-radius:50% !important; background:#1a2230; }
+  /* Banner, styled after the POE2 page: slow drift, rising hextech sparks, a glow behind the logo.
+     lol-art/hero.jpg is Nate's banner; until it exists the gradient underneath shows. */
+  .hero { position:relative; height:clamp(190px, 31vw, 400px); overflow:hidden; background:#04080d; isolation:isolate; margin-bottom:4px; }
+  .hero .bg { position:absolute; inset:-6%; background:url('lol-art/hero.jpg') center top/cover no-repeat,
+    radial-gradient(ellipse at 22% 70%, rgba(10,200,185,.28), transparent 55%), radial-gradient(ellipse at 80% 10%, rgba(200,155,60,.18), transparent 50%),
+    linear-gradient(160deg, #0a1a24 0%, #05101a 45%, #020509 100%); will-change:transform; animation:drift 40s ease-in-out infinite alternate; }
+  @keyframes drift { 0% { transform:scale(1) translate(0,0); } 50% { transform:scale(1.06) translate(-1.5%,-1%); } 100% { transform:scale(1.03) translate(1.5%,.5%); } }
+  .hero canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; mix-blend-mode:screen; }
+  .hero::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg, rgba(10,14,20,0) 55%, rgba(10,14,20,.75) 82%, var(--bg)); pointer-events:none; z-index:1; }
+  .hero .glow { position:absolute; left:-30px; bottom:-40px; width:380px; height:240px; z-index:1; pointer-events:none;
+    background:radial-gradient(ellipse at 40% 55%, rgba(10,200,185,.32), rgba(10,150,170,.1) 45%, transparent 70%); animation:pulse 5s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { opacity:.7; } 50% { opacity:1; } }
+  .hero .logo { position:absolute; left:26px; bottom:58px; height:104px; z-index:2; animation:logoglow 5s ease-in-out infinite; }
+  @keyframes logoglow { 0%,100% { filter:drop-shadow(0 4px 14px rgba(0,0,0,.85)) drop-shadow(0 0 8px rgba(10,200,185,.25)); } 50% { filter:drop-shadow(0 4px 14px rgba(0,0,0,.85)) drop-shadow(0 0 18px rgba(10,200,185,.5)); } }
+  .hero .title { position:absolute; left:144px; bottom:84px; z-index:2; font-size:28px; font-weight:700; letter-spacing:.04em; color:#f0e6d2;
+    text-shadow:0 2px 10px #000, 0 0 18px rgba(200,155,60,.35); font-family:Beaufort, 'Cinzel', Georgia, serif; text-transform:uppercase; }
+  .hero .meta { position:absolute; right:26px; bottom:86px; z-index:2; text-align:right; color:#c9ced6; font-size:12px; text-shadow:0 1px 4px #000; }
+  .hero .meta b { color:#fff; font-weight:600; } .hero .meta .live { color:#5fe0c6; }
+  @media (prefers-reduced-motion: reduce) { .hero .bg, .hero .glow, .hero .logo { animation:none !important; } }
+  @media (max-width: 820px) { .hero { height:clamp(140px, 38vw, 260px); } .hero .logo { height:60px; left:14px; bottom:40px; } .hero .title { left:84px; bottom:56px; font-size:18px; } .hero .meta { left:12px; right:12px; top:10px; bottom:auto; font-size:11px; } }
   /* Dark scrollbars to match the app shell (tabs load in iframes, which default to white). */
   html { color-scheme: dark; scrollbar-color: #2a3746 transparent; scrollbar-width: thin; }
   ::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-track { background: transparent; }
@@ -87,7 +107,14 @@
 </style>
 </head>
 <body>
-<div class="top"><h1>League of Legends</h1><div class="meta" id="meta"></div></div>
+<header class="hero">
+  <div class="bg"></div>
+  <canvas id="sparks"></canvas>
+  <div class="glow"></div>
+  <img class="logo" src="lol-art/logo.png" alt="League of Legends">
+  <div class="title">League of Legends</div>
+  <div class="meta" id="meta">&nbsp;</div>
+</header>
 <div class="wrap">
   <div class="stack">
     <div class="card" id="linkcard"><h3>Your Riot account</h3><div id="link"></div></div>
@@ -203,8 +230,13 @@
     $('lnk').onclick = go; $('rid').onkeydown = e => { if (e.key === 'Enter') go(); };
   }
 
+  function heroMeta() {
+    const live = PLAYERS.filter(p => p.inGame).length;
+    $('meta').innerHTML = [DD ? `Patch <b>${esc(DD.version)}</b>` : '', PLAYERS.length ? `<b>${PLAYERS.length}</b> linked` : '',
+      live ? `<span class="live"><b>${live}</b> in game now</span>` : ''].filter(Boolean).join(' · ') || '&nbsp;';
+  }
   async function loadPlayers() {
-    const { players } = await call('/api/lol/players'); PLAYERS = players;
+    const { players } = await call('/api/lol/players'); PLAYERS = players; heroMeta();
     $('pcount').textContent = players.length ? `${players.length} linked` : '';
     $('players').innerHTML = players.length ? players.map(p => `
       <div class="pl ${SEL === p.player ? 'sel' : ''}" data-p="${esc(p.player)}">
@@ -373,12 +405,42 @@
   async function boot() {
     try { [STATUS, DD] = await Promise.all([call('/api/lol/status'), call('/api/lol/static').catch(() => null)]); }
     catch (x) { $('link').innerHTML = `<div class="err">${x.message === '401' || /token/i.test(x.message) ? 'Sign in to GamezNET to see this page.' : esc(x.message)}</div>`; return; }
-    $('meta').textContent = DD ? `Patch data ${DD.version}` : '';
+    heroMeta();
     renderLink();
     if (STATUS.key) loadPlayers().catch(x => { $('players').innerHTML = `<div class="err">${esc(x.message)}</div>`; });
     else $('players').innerHTML = '<div class="empty">Waiting for the Riot API key.</div>';
   }
   boot();
+  // Banner sparks: hextech blue-teal motes drifting up, with a few gold ones. ~30 fps,
+  // paused while hidden, off with reduced motion (same budget as the POE2 embers).
+  (() => {
+    const cv = document.getElementById('sparks'); if (!cv || !cv.getContext) return;
+    const ctx = cv.getContext('2d'), reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let W = 0, H = 0, parts = [], last = 0;
+    const size = () => { const dpr = Math.min(2, devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
+    const spawn = (p = {}) => Object.assign(p, { x: Math.random() * W, y: H + Math.random() * 30, r: 0.5 + Math.random() * 1.6,
+      vy: 8 + Math.random() * 20, vx: -4 + Math.random() * 8, sway: Math.random() * 6.28, sw: 0.5 + Math.random() * 1.2,
+      life: 0, max: 5 + Math.random() * 6, hue: Math.random() < 0.15 ? 42 : 172 + Math.random() * 22 });
+    const N = () => Math.round(Math.min(60, W / 18));
+    function frame(t) {
+      requestAnimationFrame(frame);
+      if (document.hidden) { last = t; return; }
+      if (t - last < 33) return;
+      const dt = Math.min(0.1, (t - last) / 1000); last = t;
+      while (parts.length < N()) parts.push(spawn({}));
+      ctx.clearRect(0, 0, W, H);
+      for (const p of parts) {
+        p.life += dt; p.sway += dt * p.sw; p.y -= p.vy * dt; p.x += (p.vx + Math.sin(p.sway) * 8) * dt;
+        const k = p.life / p.max; if (k >= 1 || p.y < -10) { spawn(p); continue; }
+        const a = Math.sin(Math.PI * k) * (0.5 + 0.5 * Math.sin(p.sway * 2.5));
+        const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 4);
+        g.addColorStop(0, `hsla(${p.hue},100%,80%,${a})`); g.addColorStop(0.35, `hsla(${p.hue},90%,55%,${a * 0.45})`); g.addColorStop(1, `hsla(${p.hue},90%,40%,0)`);
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 4, 0, 6.29); ctx.fill();
+      }
+    }
+    size(); addEventListener('resize', size);
+    if (!reduce) { for (let i = 0; i < N(); i++) { const p = spawn({}); p.y = Math.random() * H; p.life = Math.random() * p.max; parts.push(p); } requestAnimationFrame(frame); }
+  })();
   // Clocks count locally from a start time: the server sends it once, not every second.
   setInterval(() => { for (const el of document.querySelectorAll('[data-since]')) el.textContent = dur(Math.max(0, (Date.now() - +el.dataset.since) / 1000)); }, 1000);
   // Live presence: the desktop shell relays /api/events/stream on 'gzn-bus'. When a League
