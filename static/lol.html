@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>League of Legends · GamezNET</title>
+<style>
+  :root { --bg:#0a0e14; --card:#121821; --card2:#18202b; --border:#24303d; --text:#e6e8eb; --muted:#8b96a5; --accent:#c8aa6e; --blue:#0ac8b9; --good:#4fb8e8; --bad:#e2565c; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 "Segoe UI", system-ui, sans-serif; }
+  a { color:var(--accent); }
+  .top { background:linear-gradient(180deg,#101a26,#0a0e14); border-bottom:1px solid #1d2a38; padding:18px 28px 14px; display:flex; align-items:center; gap:14px; }
+  .top h1 { margin:0; font-size:20px; font-weight:600; letter-spacing:.04em; color:var(--accent); }
+  .top .meta { margin-left:auto; color:var(--muted); font-size:12px; text-align:right; }
+  .wrap { max-width:1280px; margin:0 auto; padding:16px 28px 40px; display:grid; grid-template-columns:320px minmax(0,1fr); gap:18px; }
+  @media (max-width: 860px) { .wrap { grid-template-columns:1fr; padding:12px; } .top { padding:14px 12px; } }
+  .stack { display:flex; flex-direction:column; gap:18px; min-width:0; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px 18px; }
+  .card h3 { margin:0 0 12px; font-size:12px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); display:flex; justify-content:space-between; gap:8px; }
+  .card h3 span { text-transform:none; letter-spacing:0; font-weight:400; }
+  input[type=text] { width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:7px 10px; font:inherit; }
+  button.b { background:var(--card2); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:6px 12px; font:inherit; font-size:13px; cursor:pointer; }
+  button.b.pri { border-color:var(--accent); color:var(--accent); }
+  button.b:disabled { opacity:.5; cursor:default; }
+  .row { display:flex; gap:8px; margin-top:8px; align-items:center; flex-wrap:wrap; }
+  .err { color:var(--bad); font-size:12px; margin-top:6px; } .ok { color:var(--good); font-size:12px; margin-top:6px; }
+  .muted { color:var(--muted); font-size:12px; }
+  .pl { display:grid; grid-template-columns:40px 1fr auto; gap:10px; align-items:center; padding:8px; border-radius:8px; cursor:pointer; }
+  .pl:hover, .pl.sel { background:var(--card2); }
+  .pl img, .ic { width:40px; height:40px; border-radius:50%; border:2px solid var(--border); background:var(--card2); }
+  .pl .nm { font-weight:600; } .pl .sub { color:var(--muted); font-size:12px; }
+  .pill { font-size:11px; padding:1px 8px; border-radius:99px; white-space:nowrap; }
+  .pill.live { background:#123a33; color:#5fe0c6; } .pill.gz { background:#1e2836; color:#8fb3d9; }
+  .hdr { display:flex; gap:14px; align-items:center; }
+  .hdr img { width:64px; height:64px; border-radius:50%; border:2px solid var(--accent); }
+  .hdr .nm { font-size:20px; font-weight:600; } .hdr .nm small { color:var(--muted); font-weight:400; }
+  .ranks { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:10px; margin-top:14px; }
+  .rk { background:var(--card2); border-radius:10px; padding:10px 12px; }
+  .rk .q { color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.06em; }
+  .rk .t { font-size:17px; font-weight:600; } .rk .s { color:var(--muted); font-size:12px; }
+  .tier-IRON{color:#8c8079}.tier-BRONZE{color:#b9825d}.tier-SILVER{color:#a9b4bd}.tier-GOLD{color:#e0b85a}.tier-PLATINUM{color:#4fc6b4}.tier-EMERALD{color:#3fcf7a}.tier-DIAMOND{color:#7fa7ff}.tier-MASTER{color:#c47cf0}.tier-GRANDMASTER{color:#ef6b6b}.tier-CHALLENGER{color:#f4d37a}
+  .filters { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+  .filters button { background:var(--card2); border:1px solid var(--border); border-radius:999px; color:var(--muted); font:inherit; font-size:12px; padding:3px 11px; cursor:pointer; }
+  .filters button.on { color:var(--text); border-color:var(--accent); }
+  .filters button small { color:var(--muted); margin-left:4px; }
+  .modes { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+  .modes span { background:var(--card2); border-radius:8px; padding:3px 9px; font-size:12px; color:var(--muted); }
+  .modes b { color:var(--text); font-weight:600; }
+  .m { display:grid; grid-template-columns:6px 44px minmax(0,1fr) auto; gap:10px; align-items:center; padding:8px 8px 8px 0; border-top:1px solid var(--border); cursor:pointer; }
+  .m:first-child { border-top:none; } .m:hover { background:#141c26; }
+  .m .bar { align-self:stretch; border-radius:3px; background:var(--muted); } .m.win .bar { background:var(--good); } .m.loss .bar { background:var(--bad); } .m.remake .bar { background:#555; }
+  .m .champ { width:44px; height:44px; border-radius:8px; }
+  .m .l1 { font-weight:600; } .m .l1 .res { margin-right:6px; } .m.win .res { color:var(--good); } .m.loss .res { color:var(--bad); }
+  .m .l2 { color:var(--muted); font-size:12px; }
+  .items { display:flex; gap:2px; margin-top:3px; } .items img, .items i { width:22px; height:22px; border-radius:4px; background:var(--card2); display:block; }
+  .m .r { text-align:right; font-size:12px; color:var(--muted); white-space:nowrap; } .m .r b { color:var(--text); font-size:14px; }
+  .sb { margin:6px 0 10px 16px; font-size:12px; }
+  .sb table { width:100%; border-collapse:collapse; } .sb td { padding:3px 4px; border-top:1px solid var(--border); white-space:nowrap; }
+  .sb td.n { width:100%; white-space:normal; } .sb img { width:22px; height:22px; border-radius:4px; vertical-align:middle; }
+  .sb .team { color:var(--muted); text-transform:uppercase; font-size:11px; letter-spacing:.06em; padding-top:8px; }
+  .sb tr.me td { color:var(--accent); } .sb .gz { color:#8fb3d9; }
+  .live { border-color:#1f5d52; } .live h3 { color:#5fe0c6; }
+  .lv { display:grid; grid-template-columns:1fr 1fr; gap:10px; } @media (max-width:600px){ .lv { grid-template-columns:1fr; } }
+  .lv .p { display:flex; gap:6px; align-items:center; padding:3px 0; font-size:13px; } .lv .p img { width:26px; height:26px; border-radius:5px; }
+  .lv .p .sp { width:16px; height:16px; border-radius:3px; } .lv .p.me { color:var(--accent); font-weight:600; }
+  .mast { display:flex; gap:10px; flex-wrap:wrap; } .mast div { text-align:center; font-size:11px; color:var(--muted); width:58px; }
+  .mast img { width:46px; height:46px; border-radius:50%; border:2px solid var(--border); display:block; margin:0 auto 2px; }
+  .mast b { color:var(--text); display:block; font-size:12px; }
+  .empty { color:var(--muted); font-size:13px; padding:8px 0; }
+  .foot { grid-column:1 / -1; color:var(--muted); font-size:11px; }
+</style>
+</head>
+<body>
+<div class="top"><h1>League of Legends</h1><div class="meta" id="meta"></div></div>
+<div class="wrap">
+  <div class="stack">
+    <div class="card" id="linkcard"><h3>Your Riot account</h3><div id="link"></div></div>
+    <div class="card"><h3>Players <span id="pcount"></span></h3><div id="players"><div class="empty">Loading…</div></div></div>
+  </div>
+  <div class="stack" id="main"><div class="card"><div class="empty">Pick a player.</div></div></div>
+  <div class="foot">GamezNET isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc. Champion, item and icon art from Data Dragon. NA accounts only.</div>
+</div>
+<script>
+  // Players only: mobile sends the login token from localStorage; the desktop
+  // app's local proxy adds its own. Same pattern as poe2.html.
+  const GZN_TOKEN = (() => { try { return localStorage.getItem('gzn_token') || ''; } catch { return ''; } })();
+  const API = /(^|\.)gameznet\.looknet\.ca$|\.pages\.dev$/.test(location.hostname) ? 'https://api-gamez.looknet.ca' : '';
+  const hdrs = GZN_TOKEN ? { 'X-Token': GZN_TOKEN } : {};
+  async function call(p, body) {
+    const r = await fetch(API + p, body === undefined ? { headers: hdrs } : { method: 'POST', headers: { 'Content-Type': 'application/json', ...hdrs }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || String(r.status));
+    return j;
+  }
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  let DD = null, STATUS = null, SEL = null, PROFILE = null, FILTER = 'all';
+  const DDR = 'https://ddragon.leagueoflegends.com/cdn';
+  const champImg = id => DD && DD.champions[id] ? `${DDR}/${DD.version}/img/champion/${DD.champions[id].id}.png` : '';
+  const champName = id => DD && DD.champions[id] ? DD.champions[id].name : '?';
+  const iconImg = id => DD ? `${DDR}/${DD.version}/img/profileicon/${id}.png` : '';
+  const itemImg = id => id ? `${DDR}/${DD.version}/img/item/${id}.png` : '';
+  const spellImg = id => DD && DD.spells[id] ? `${DDR}/${DD.version}/img/spell/${DD.spells[id].id}.png` : '';
+  const ago = ms => { const s = (Date.now() - ms) / 1000; return s < 3600 ? `${Math.max(1, Math.round(s / 60))}m ago` : s < 86400 ? `${Math.round(s / 3600)}h ago` : `${Math.round(s / 86400)}d ago`; };
+  const dur = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  const TIERS = { IRON:'Iron', BRONZE:'Bronze', SILVER:'Silver', GOLD:'Gold', PLATINUM:'Platinum', EMERALD:'Emerald', DIAMOND:'Diamond', MASTER:'Master', GRANDMASTER:'Grandmaster', CHALLENGER:'Challenger' };
+  const tierTxt = r => r ? `${TIERS[r.tier] || r.tier}${['MASTER','GRANDMASTER','CHALLENGER'].includes(r.tier) ? '' : ' ' + r.rank} · ${r.lp} LP` : 'Unranked';
+  const QNAME = { RANKED_SOLO_5x5: 'Ranked Solo/Duo', RANKED_FLEX_SR: 'Ranked Flex', RANKED_TFT: 'TFT' };
+  // Mode groups for the filter chips: both boys play a bit of everything.
+  const GROUPS = [
+    ['all', 'All', () => true],
+    ['ranked', 'Ranked', q => q === 420 || q === 440],
+    ['normal', 'Normal', q => [400, 430, 480, 490, 700].includes(q)],
+    ['aram', 'ARAM', q => [450, 720, 2400, 100].includes(q)],
+    ['arena', 'Arena', q => q === 1700 || q === 1710],
+    ['other', 'Other', q => ![420, 440, 400, 430, 480, 490, 700, 450, 720, 2400, 100, 1700, 1710].includes(q)],
+  ];
+  const arena = q => q === 1700 || q === 1710;
+
+  function renderLink() {
+    const el = $('link');
+    if (!STATUS.key) { el.innerHTML = `<div class="muted">The Riot API key isn't set on the server yet, so linking is off for now.</div>`; return; }
+    const warn = STATUS.keyError ? `<div class="err">${esc(STATUS.keyError)}</div>` : '';
+    if (STATUS.me) {
+      el.innerHTML = `<div class="hdr"><img class="ic" src="${iconImg(STATUS.me.icon)}" alt=""><div><div style="font-weight:600">${esc(STATUS.me.riotId)}</div><div class="muted">Level ${STATUS.me.level ?? '?'} · NA</div></div></div>
+        <label class="row muted"><input type="checkbox" id="sc" ${STATUS.me.shareCustom ? 'checked' : ''}> Show my custom games to other players</label>
+        <div class="row"><button class="b" id="unl">Unlink</button></div>${warn}`;
+      $('sc').onchange = async e => { try { STATUS.me = (await call('/api/lol/settings', { shareCustom: e.target.checked })).me; } catch (x) { alert(x.message); } };
+      $('unl').onclick = async () => { if (!confirm('Unlink your Riot account?')) return; await call('/api/lol/unlink', {}); await boot(); };
+    } else {
+      el.innerHTML = `<div class="muted">Enter your Riot ID to show your rank, games and mastery here.</div>
+        <div class="row"><input type="text" id="rid" placeholder="Name#TAG" maxlength="24"><button class="b pri" id="lnk">Link</button></div><div id="lmsg"></div>${warn}`;
+      const go = async () => {
+        $('lnk').disabled = true; $('lmsg').innerHTML = '<div class="muted">Looking it up…</div>';
+        try { await call('/api/lol/link', { riotId: $('rid').value }); await boot(); }
+        catch (x) { $('lmsg').innerHTML = `<div class="err">${esc(x.message)}</div>`; $('lnk').disabled = false; }
+      };
+      $('lnk').onclick = go; $('rid').onkeydown = e => { if (e.key === 'Enter') go(); };
+    }
+  }
+
+  async function loadPlayers() {
+    const { players } = await call('/api/lol/players');
+    $('pcount').textContent = players.length ? `${players.length} linked` : '';
+    $('players').innerHTML = players.length ? players.map(p => `
+      <div class="pl ${SEL === p.player ? 'sel' : ''}" data-p="${esc(p.player)}">
+        <img src="${iconImg(p.icon)}" alt="">
+        <div><div class="nm">${esc(p.player)}</div><div class="sub">${esc(p.riotId)} · ${p.solo ? `<span class="tier-${p.solo.tier}">${esc(tierTxt(p.solo))}</span>` : `Lv ${p.level ?? '?'}`}</div></div>
+        <div>${p.inGame ? '<span class="pill live">In game</span>' : p.gzOnline ? '<span class="pill gz">Online</span>' : ''}</div>
+      </div>`).join('') : '<div class="empty">Nobody has linked a Riot account yet.</div>';
+    document.querySelectorAll('.pl').forEach(d => d.onclick = () => { SEL = d.dataset.p; loadPlayers(); loadProfile(); });
+    if (!SEL && players.length) { SEL = (STATUS.me && STATUS.me.player) || players[0].player; loadPlayers(); loadProfile(); }
+  }
+
+  async function loadProfile() {
+    const name = SEL;
+    $('main').innerHTML = '<div class="card"><div class="empty">Loading…</div></div>';
+    try { PROFILE = await call('/api/lol/player/' + encodeURIComponent(name)); }
+    catch (x) { $('main').innerHTML = `<div class="card"><div class="err">${esc(x.message)}</div></div>`; return; }
+    if (SEL === name) renderProfile();
+  }
+
+  function renderProfile() {
+    const p = PROFILE, a = p.account;
+    const ranks = ['RANKED_SOLO_5x5', 'RANKED_FLEX_SR'].map(q => {
+      const r = p.ranked.find(x => x.queue === q);
+      return `<div class="rk"><div class="q">${QNAME[q]}</div><div class="t ${r ? 'tier-' + r.tier : ''}">${esc(tierTxt(r))}</div>
+        <div class="s">${r ? `${r.wins}W ${r.losses}L · ${Math.round(100 * r.wins / Math.max(1, r.wins + r.losses))}%${r.hotStreak ? ' · on a streak' : ''}` : 'No games this split'}</div></div>`;
+    }).join('');
+    let html = `<div class="card"><div class="hdr"><img src="${iconImg(a.icon)}" alt=""><div><div class="nm">${esc(a.gameName)} <small>#${esc(a.tagLine)}</small></div>
+      <div class="muted">${esc(a.player)} · Level ${a.level ?? '?'}</div></div></div><div class="ranks">${ranks}</div></div>`;
+    if (p.live) html += liveCard(p.live);
+    if (p.mastery.length) html += `<div class="card"><h3>Champion mastery</h3><div class="mast">${p.mastery.map(m => `<div><img src="${champImg(m.champId)}" alt="" title="${esc(champName(m.champId))}"><b>${m.points >= 1000 ? Math.round(m.points / 1000) + 'k' : m.points}</b>M${m.level}</div>`).join('')}</div></div>`;
+    html += `<div class="card"><h3>Recent games <span>last ${p.matches.length}</span></h3><div id="mfilt"></div><div id="mlist"></div></div>`;
+    $('main').innerHTML = html;
+    renderMatches();
+  }
+
+  function renderMatches() {
+    const ms = PROFILE.matches;
+    const counts = Object.fromEntries(GROUPS.map(([k, , f]) => [k, ms.filter(m => f(m.queueId)).length]));
+    $('mfilt').innerHTML = `<div class="filters">${GROUPS.filter(([k]) => k === 'all' || counts[k]).map(([k, l]) => `<button data-f="${k}" class="${FILTER === k ? 'on' : ''}">${l}<small>${counts[k]}</small></button>`).join('')}</div>`
+      + `<div class="modes">${modeSummary(ms.filter(m => GROUPS.find(g => g[0] === FILTER)[2](m.queueId)))}</div>`;
+    document.querySelectorAll('#mfilt button').forEach(b => b.onclick = () => { FILTER = b.dataset.f; renderMatches(); });
+    const list = ms.filter(m => GROUPS.find(g => g[0] === FILTER)[2](m.queueId));
+    $('mlist').innerHTML = list.length ? list.map(m => {
+      const cls = m.remake ? 'remake' : m.win ? 'win' : 'loss';
+      const res = m.remake ? 'Remake' : arena(m.queueId) && m.placement ? `#${m.placement}` : m.win ? 'Win' : 'Loss';
+      const kda = m.d ? ((m.k + m.a) / m.d).toFixed(1) : 'Perfect';
+      return `<div class="m ${cls}" data-id="${m.id}"><div class="bar"></div><img class="champ" src="${champImg(m.champId)}" alt="">
+        <div><div class="l1"><span class="res">${res}</span>${esc(champName(m.champId))} <span class="muted">${esc(m.queue)}${m.custom ? ' · custom' : ''}</span></div>
+        <div class="items">${m.items.map(i => i ? `<img src="${itemImg(i)}" alt="">` : '<i></i>').join('')}</div></div>
+        <div class="r"><b>${m.k}/${m.d}/${m.a}</b><br>${kda} KDA · ${m.cs} CS (${(m.cs / Math.max(1, m.duration / 60)).toFixed(1)}/m)<br>${dur(m.duration)} · ${ago(m.gameStart + m.duration * 1000)}</div></div>
+        <div class="sb" id="sb-${m.id}" hidden></div>`;
+    }).join('') : '<div class="empty">No games in this mode lately.</div>';
+    document.querySelectorAll('.m').forEach(d => d.onclick = () => toggleBoard(d.dataset.id));
+  }
+
+  // The player's own record per mode in the shown games (no champion or item win rates).
+  function modeSummary(ms) {
+    const by = {};
+    for (const m of ms) { if (m.remake) continue; const k = m.queue; (by[k] = by[k] || { w: 0, l: 0, top: 0, n: 0, q: m.queueId }); by[k].n++; if (arena(m.queueId)) { if (m.placement && m.placement <= 4) by[k].top++; } else m.win ? by[k].w++ : by[k].l++; }
+    return Object.entries(by).sort((a, b) => b[1].n - a[1].n).map(([k, v]) => arena(v.q) ? `<span>${esc(k)} <b>${v.top}/${v.n}</b> top 4</span>` : `<span>${esc(k)} <b>${v.w}W ${v.l}L</b></span>`).join('');
+  }
+
+  async function toggleBoard(id) {
+    const el = $('sb-' + id);
+    if (!el.hidden) { el.hidden = true; return; }
+    el.hidden = false; el.innerHTML = '<div class="muted">Loading…</div>';
+    try {
+      const m = await call('/api/lol/match/' + encodeURIComponent(id));
+      const teams = {}; for (const p of m.participants) (teams[arena(m.queueId) ? 'p' + (p.placement || 0) : p.team] = teams[arena(m.queueId) ? 'p' + (p.placement || 0) : p.team] || []).push(p);
+      const keys = Object.keys(teams).sort();
+      el.innerHTML = `<table>${keys.map(k => {
+        const ps = teams[k], w = ps[0].win;
+        const label = arena(m.queueId) ? `Place ${k.slice(1)}` : `${k === '100' ? 'Blue' : 'Red'} side · ${w ? 'Victory' : 'Defeat'}`;
+        return `<tr><td colspan="6" class="team">${label}</td></tr>` + ps.map(p => `<tr class="${p.player === PROFILE.account.player ? 'me' : ''}">
+          <td><img src="${champImg(p.champId)}" alt=""></td><td class="n">${esc(p.riotId)}${p.player && p.player !== PROFILE.account.player ? ` <span class="gz">(${esc(p.player)})</span>` : ''}</td>
+          <td>${p.k}/${p.d}/${p.a}</td><td>${p.cs} CS</td><td>${(p.dmg / 1000).toFixed(1)}k dmg</td>
+          <td>${p.items.map(i => i ? `<img src="${itemImg(i)}" alt="">` : '').join('')}</td></tr>`).join('');
+      }).join('')}</table>`;
+    } catch (x) { el.innerHTML = `<div class="err">${esc(x.message)}</div>`; }
+  }
+
+  function liveCard(g) {
+    const since = g.start ? Math.max(0, (Date.now() - g.start) / 1000) : g.length;
+    const teams = [100, 200].map(t => g.participants.filter(p => p.team === t));
+    const others = g.participants.filter(p => p.team !== 100 && p.team !== 200);
+    const row = p => `<div class="p ${p.puuid && PROFILE && g.me && p.team === g.me && p.riotId && PROFILE.account.riotId === p.riotId ? 'me' : ''}"><img src="${champImg(p.champId)}" alt=""><img class="sp" src="${spellImg(p.spells[0])}" alt=""><img class="sp" src="${spellImg(p.spells[1])}" alt=""> ${esc(p.riotId || (p.bot ? 'Bot' : 'Hidden'))} <span class="muted">${esc(champName(p.champId))}</span></div>`;
+    return `<div class="card live"><h3>In game now <span>${esc((DD && DD.queues[g.queueId]) || g.gameMode)} · ${dur(since)}</span></h3>
+      ${others.length ? `<div>${g.participants.map(row).join('')}</div>` : `<div class="lv"><div>${teams[0].map(row).join('')}</div><div>${teams[1].map(row).join('')}</div></div>`}</div>`;
+  }
+
+  async function boot() {
+    try { [STATUS, DD] = await Promise.all([call('/api/lol/status'), call('/api/lol/static').catch(() => null)]); }
+    catch (x) { $('link').innerHTML = `<div class="err">${x.message === '401' || /token/i.test(x.message) ? 'Sign in to GamezNET to see this page.' : esc(x.message)}</div>`; return; }
+    $('meta').textContent = DD ? `Patch data ${DD.version}` : '';
+    renderLink();
+    if (STATUS.key) loadPlayers().catch(x => { $('players').innerHTML = `<div class="err">${esc(x.message)}</div>`; });
+    else $('players').innerHTML = '<div class="empty">Waiting for the Riot API key.</div>';
+  }
+  boot();
+  setInterval(() => { if (STATUS && STATUS.key && document.visibilityState === 'visible') loadPlayers().catch(() => {}); }, 120000);
+</script>
+</body>
+</html>
