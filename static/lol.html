@@ -366,7 +366,7 @@
     const others = g.participants.filter(p => p.team !== 100 && p.team !== 200);
     const row = p => `<div class="p ${p.puuid && PROFILE && g.me && p.team === g.me && p.riotId && PROFILE.account.riotId === p.riotId ? 'me' : ''}"><img src="${champImg(p.champId)}" alt=""><img class="sp" src="${spellImg(p.spells[0])}" alt=""><img class="sp" src="${spellImg(p.spells[1])}" alt=""> ${esc(p.riotId || (p.bot ? 'Bot' : 'Hidden'))} <span class="muted">${esc(champName(p.champId))}</span></div>`;
     const on = g.account && PROFILE && g.account !== PROFILE.account.riotId ? ` on ${esc(g.account)}` : '';
-    return `<div class="card live"><h3>In game now${on} <span>${esc((DD && DD.queues[g.queueId]) || g.gameMode)} · ${dur(since)}</span></h3>
+    return `<div class="card live"><h3>In game now${on} <span>${esc((DD && DD.queues[g.queueId]) || g.gameMode)} · <b data-since="${g.start ? g.start : Date.now() - g.length * 1000}">${dur(since)}</b></span></h3>
       ${others.length ? `<div>${g.participants.map(row).join('')}</div>` : `<div class="lv"><div>${teams[0].map(row).join('')}</div><div>${teams[1].map(row).join('')}</div></div>`}</div>`;
   }
 
@@ -379,7 +379,25 @@
     else $('players').innerHTML = '<div class="empty">Waiting for the Riot API key.</div>';
   }
   boot();
-  setInterval(() => { if (STATUS && STATUS.key && document.visibilityState === 'visible') loadPlayers().catch(() => {}); }, 120000);
+  // Clocks count locally from a start time: the server sends it once, not every second.
+  setInterval(() => { for (const el of document.querySelectorAll('[data-since]')) el.textContent = dur(Math.max(0, (Date.now() - +el.dataset.since) / 1000)); }, 1000);
+  // Live presence: the desktop shell relays /api/events/stream on 'gzn-bus'. When a League
+  // player's state changes (lobby, queue, in game, closed), reload the list within ~1 s, and
+  // the open profile if it's that player. The 120 s poll stays as the fallback (and mobile).
+  let lolSig = '', lolBusAt = 0, lolT = null;
+  if (window.BroadcastChannel) new BroadcastChannel('gzn-bus').onmessage = e => {
+    if (!e.data || e.data.topic !== 'players' || !STATUS || !STATUS.key) return;
+    lolBusAt = Date.now();
+    const rows = (e.data.data || []).filter(p => p.online !== false && /league of legends/i.test(p.game || '')).map(p => p.name + '=' + (p.game_detail || ''));
+    const sig = rows.sort().join('|'); if (sig === lolSig) return;
+    const changed = new Set([...lolSig.split('|'), ...rows].filter(x => x && !(lolSig.split('|').includes(x) && rows.includes(x))).map(x => x.split('=')[0]));
+    lolSig = sig;
+    clearTimeout(lolT); lolT = setTimeout(() => {
+      loadPlayers().catch(() => {});
+      if (SEL && changed.has(SEL)) loadProfile();
+    }, 800);
+  };
+  setInterval(() => { if (STATUS && STATUS.key && document.visibilityState === 'visible' && Date.now() - lolBusAt > 180000) loadPlayers().catch(() => {}); }, 120000);
 </script>
 </body>
 </html>

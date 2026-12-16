@@ -275,7 +275,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.21.32"
+VERSION = "1.21.33"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -3708,6 +3708,7 @@ def api_chat_stream():
 @app.route("/api/pz/stream")
 @app.route("/api/conan-exiles/stream")
 @app.route("/api/satisfactory/live/stream")
+@app.route("/api/events/stream")
 def api_pz_stream():
     """SSE proxy for the Zomboid and Conan pages' live updates. The backend needs
     the player token (game data is players-only since 2026-11-25), and

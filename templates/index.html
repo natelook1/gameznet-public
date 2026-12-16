@@ -4066,11 +4066,31 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     </span>`;
   }
 
-  async function refreshOnline() {
+  // Players list: pushed by /api/events/stream (topic 'players'), with the 30 s poll as the
+  // fallback while the stream is down. The stream's events are relayed to the tab iframes
+  // on the 'gzn-bus' BroadcastChannel (the LoL page listens there).
+  let _evStream = null, _evLastAt = 0;
+  const _gznBus = window.BroadcastChannel ? new BroadcastChannel('gzn-bus') : null;
+  function startEventStream() {
+    if (_evStream || !window.EventSource) return;
+    _evStream = new SharedEventSource('/api/events/stream');
+    _evStream.addEventListener('players', e => {
+      _evLastAt = Date.now();
+      try { const list = JSON.parse(e.data); renderOnline(list); if (_gznBus) _gznBus.postMessage({ topic: 'players', data: list }); } catch {}
+    });
+  }
+  async function refreshOnline(force) {
+    if (!state.provisioned) return;
+    startEventStream();
+    if (!force && Date.now() - _evLastAt < 60000) return;
+    try {
+      const res = await fetch('/api/online');
+      if (res.ok) renderOnline(await res.json());
+    } catch {}
+  }
+  function renderOnline(online) {
     if (!state.provisioned) return;
     try {
-      const res    = await fetch('/api/online');
-      const online = res.ok ? await res.json() : [];
       // Fallback: if steam isn't loaded yet, pull our own data from the list
       if (!state.steam_id && state.name) {
         const self = online.find(p => p.name === state.name);
@@ -4191,7 +4211,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
               ${pingHtml}
               ${!isOffline ? `<div class="op-ip" style="text-align:right;">${p.vpn_ip}</div>` : ''}
             </div>
-            ${!isOffline && p.connected_at ? `<div style="font-size:10px;color:var(--muted);font-family:monospace;">${fmtOnlineFor(p.connected_at)}</div>` : ''}
+            ${!isOffline && p.connected_at ? `<div style="font-size:10px;color:var(--muted);font-family:monospace;" data-online-since="${esc(p.connected_at)}">${fmtOnlineFor(p.connected_at)}</div>` : ''}
           </div>
         </div>`;
       }
@@ -4201,6 +4221,13 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     } catch {}
   }
   setInterval(refreshOnline, 30000);
+  // "Online for" counts locally between list updates (the stream only sends connected_at).
+  setInterval(() => { for (const el of document.querySelectorAll('[data-online-since]')) { const t = fmtOnlineForTxt(el.dataset.onlineSince); if (t && el.textContent !== t) el.textContent = t; } }, 15000);
+  function fmtOnlineForTxt(iso) {
+    const s = Math.floor((Date.now() - new Date(iso).getTime()) / 1000); if (!(s >= 0)) return null;
+    if (s < 60) return `${s}s`; if (s < 3600) return `${Math.floor(s / 60)}m`;
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return m ? `${h}h ${m}m` : `${h}h`;
+  }
   var _remoteStream = null;
   startRemoteStream();
   setInterval(async () => {
