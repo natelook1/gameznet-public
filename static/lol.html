@@ -30,7 +30,7 @@
   .pl img, .ic { width:40px; height:40px; border-radius:50%; border:2px solid var(--border); background:var(--card2); }
   .pl .nm { font-weight:600; } .pl .sub { color:var(--muted); font-size:12px; }
   .pill { font-size:11px; padding:1px 8px; border-radius:99px; white-space:nowrap; }
-  .pill.live { background:#123a33; color:#5fe0c6; } .pill.gz { background:#1e2836; color:#8fb3d9; }
+  .pill.live { background:#123a33; color:#5fe0c6; } .pill.lobby { background:#2b2a17; color:#e8d27a; } .pill.cs { background:#2c1f3d; color:#c9a5f0; } .pill.gz { background:#1e2836; color:#8fb3d9; }
   .hdr { display:flex; gap:14px; align-items:center; }
   .hdr img { width:64px; height:64px; border-radius:50%; border:2px solid var(--accent); }
   .hdr .nm { font-size:20px; font-weight:600; } .hdr .nm small { color:var(--muted); font-weight:400; }
@@ -116,6 +116,12 @@
     ['other', 'Other', q => ![420, 440, 400, 430, 480, 490, 700, 450, 720, 2400, 100, 1700, 1710].includes(q)],
   ];
   const arena = q => q === 1700 || q === 1710;
+  // League client phase (from the player's own desktop app) -> label + pill class.
+  const PHASE = { Lobby: ['In lobby', 'lobby'], Matchmaking: ['In queue', 'lobby'], ReadyCheck: ['Match found', 'lobby'], CheckedIntoTournament: ['Clash lobby', 'lobby'],
+    ChampSelect: ['Champ select', 'cs'], GameStart: ['Loading in', 'live'], InProgress: ['In game', 'live'], Reconnect: ['Reconnecting', 'live'],
+    WaitingForStats: ['Post-game', 'gz'], PreEndOfGame: ['Post-game', 'gz'], EndOfGame: ['Post-game', 'gz'] };
+  const qLabel = q => q ? ((DD && DD.queues[q.id]) || q.name || q.mode || '') : '';
+  const clientPill = c => { const p = c && PHASE[c.phase]; return p ? `<span class="pill ${p[1]}">${p[0]}${qLabel(c.queue) ? ' · ' + esc(qLabel(c.queue)) : ''}</span>` : ''; };
 
   function renderLink() {
     const el = $('link');
@@ -124,12 +130,14 @@
     if (STATUS.me) {
       el.innerHTML = `<div class="hdr"><img class="ic" src="${iconImg(STATUS.me.icon)}" alt=""><div><div style="font-weight:600">${esc(STATUS.me.riotId)}</div><div class="muted">Level ${STATUS.me.level ?? '?'} · NA</div></div></div>
         <label class="row muted"><input type="checkbox" id="sc" ${STATUS.me.shareCustom ? 'checked' : ''}> Show my custom games to other players</label>
+        ${STATUS.clientRiotId && STATUS.clientRiotId !== STATUS.me.riotId ? `<div class="row muted">Your League client is signed in as <b>${esc(STATUS.clientRiotId)}</b>. <button class="b pri" id="relink">Link that one</button></div>` : ''}
         <div class="row"><button class="b" id="unl">Unlink</button></div>${warn}`;
       $('sc').onchange = async e => { try { STATUS.me = (await call('/api/lol/settings', { shareCustom: e.target.checked })).me; } catch (x) { alert(x.message); } };
+      if ($('relink')) $('relink').onclick = async () => { try { await call('/api/lol/link', { riotId: STATUS.clientRiotId }); await boot(); } catch (x) { alert(x.message); } };
       $('unl').onclick = async () => { if (!confirm('Unlink your Riot account?')) return; await call('/api/lol/unlink', {}); await boot(); };
     } else {
       el.innerHTML = `<div class="muted">Enter your Riot ID to show your rank, games and mastery here.</div>
-        <div class="row"><input type="text" id="rid" placeholder="Name#TAG" maxlength="24"><button class="b pri" id="lnk">Link</button></div><div id="lmsg"></div>${warn}`;
+        <div class="row"><input type="text" id="rid" placeholder="Name#TAG" maxlength="24" value="${esc(STATUS.clientRiotId || '')}"><button class="b pri" id="lnk">Link</button></div><div id="lmsg"></div>${warn}`;
       const go = async () => {
         $('lnk').disabled = true; $('lmsg').innerHTML = '<div class="muted">Looking it up…</div>';
         try { await call('/api/lol/link', { riotId: $('rid').value }); await boot(); }
@@ -146,7 +154,7 @@
       <div class="pl ${SEL === p.player ? 'sel' : ''}" data-p="${esc(p.player)}">
         <img src="${iconImg(p.icon)}" alt="">
         <div><div class="nm">${esc(p.player)}</div><div class="sub">${esc(p.riotId)} · ${p.solo ? `<span class="tier-${p.solo.tier}">${esc(tierTxt(p.solo))}</span>` : `Lv ${p.level ?? '?'}`}</div></div>
-        <div>${p.inGame ? '<span class="pill live">In game</span>' : p.gzOnline ? '<span class="pill gz">Online</span>' : ''}</div>
+        <div>${clientPill(p.client) || (p.inGame ? '<span class="pill live">In game</span>' : p.client ? '<span class="pill gz">League open</span>' : p.gzOnline ? '<span class="pill gz">Online</span>' : '')}</div>
       </div>`).join('') : '<div class="empty">Nobody has linked a Riot account yet.</div>';
     document.querySelectorAll('.pl').forEach(d => d.onclick = () => { SEL = d.dataset.p; loadPlayers(); loadProfile(); });
     if (!SEL && players.length) { SEL = (STATUS.me && STATUS.me.player) || players[0].player; loadPlayers(); loadProfile(); }
@@ -169,6 +177,12 @@
     }).join('');
     let html = `<div class="card"><div class="hdr"><img src="${iconImg(a.icon)}" alt=""><div><div class="nm">${esc(a.gameName)} <small>#${esc(a.tagLine)}</small></div>
       <div class="muted">${esc(a.player)} · Level ${a.level ?? '?'}</div></div></div><div class="ranks">${ranks}</div></div>`;
+    if (p.client && PHASE[p.client.phase] && !p.live) {
+      const c = p.client;
+      html += `<div class="card live"><h3>League client <span>${esc(PHASE[c.phase][0])}${qLabel(c.queue) ? ' · ' + esc(qLabel(c.queue)) : ''}</span></h3>
+        ${c.champId ? `<div class="lv"><div class="p me"><img src="${champImg(c.champId)}" alt=""> ${esc(champName(c.champId))}</div></div>` : ''}
+        ${c.party && c.party.length > 1 ? `<div class="muted" style="margin-top:6px">Party: ${c.party.map(m => esc(m.riotId) + (m.leader ? ' (leader)' : '')).join(', ')}</div>` : ''}</div>`;
+    }
     if (p.live) html += liveCard(p.live);
     if (p.mastery.length) html += `<div class="card"><h3>Champion mastery</h3><div class="mast">${p.mastery.map(m => `<div><img src="${champImg(m.champId)}" alt="" title="${esc(champName(m.champId))}"><b>${m.points >= 1000 ? Math.round(m.points / 1000) + 'k' : m.points}</b>M${m.level}</div>`).join('')}</div></div>`;
     html += `<div class="card"><h3>Recent games <span>last ${p.matches.length}</span></h3><div id="mfilt"></div><div id="mlist"></div></div>`;
