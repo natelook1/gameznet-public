@@ -447,12 +447,23 @@
     const el = document.getElementById('guide'), whoEl = document.getElementById('guide-who');
     if (!route) { el.innerHTML = '<div class="empty">Couldn\'t load the route.</div>'; return; }
     const people = lastPresence.filter(p => p.character);
-    if (!people.length) { el.innerHTML = '<div class="empty">Start POE2 with GamezNET running and the guide follows your zone.</div>'; whoEl.innerHTML = ''; return; }
-    if (!guideFor || !people.some(p => p.player === guideFor)) guideFor = (people.find(p => p.player === builds?.me) || people[0]).player;
-    const p = people.find(x => x.player === guideFor);
-    const who = p.player + ':' + p.character;
-    whoEl.innerHTML = people.length > 1
-      ? `<select id="guide-sel">${people.map(x => `<option value="${esc(x.player)}"${x.player === guideFor ? ' selected' : ''}>${esc(x.player)} · ${esc(x.character)}</option>`).join('')}</select>`
+    // Every character from the stats; the current one per player takes its live presence,
+    // the others their last logged zone (the zone key matches the route's key).
+    const chars = [];
+    for (const pl of stats?.players || []) for (const c of pl.characters || []) {
+      const live = people.find(x => x.player === pl.player && x.character === c.character);
+      const last = Object.entries(c.visits || {}).sort((a, b) => b[1][1] - a[1][1])[0]?.[0] || null;
+      chars.push(live || { player: pl.player, character: c.character, level: c.level, zone: last, running: false });
+    }
+    for (const x of people) if (!chars.some(c => c.player === x.player && c.character === x.character)) chars.push(x);
+    if (!chars.length) { el.innerHTML = '<div class="empty">Start POE2 with GamezNET running and the guide follows your zone.</div>'; whoEl.innerHTML = ''; return; }
+    const ckey = x => x.player + ':' + x.character;
+    if (!guideFor || !chars.some(c => ckey(c) === guideFor)) guideFor = ckey(people.find(x => x.player === builds?.me) || chars.find(x => x.player === builds?.me) || chars[0]);
+    const p = chars.find(x => ckey(x) === guideFor);
+    const who = ckey(p);
+    const mine = !!builds?.me && p.player === builds.me;
+    whoEl.innerHTML = chars.length > 1
+      ? `<select id="guide-sel">${chars.map(x => `<option value="${esc(ckey(x))}"${ckey(x) === guideFor ? ' selected' : ''}>${esc(x.player)} · ${esc(x.character)}</option>`).join('')}</select>`
       : `${esc(p.player)} · ${esc(p.character)}`;
     let prev = null; try { prev = Number(localStorage.getItem(lastAtKey(who))); } catch {}
     const live = p.zone ? findZone(p.zone, Number.isFinite(prev) ? prev : null) : null;
@@ -467,7 +478,7 @@
       ? (p.zone ? `${esc(p.zone)} isn't in the route. Showing the last step that matched.` : 'Showing the start of the route.')
       : (guideAt === live ? (p.running ? 'You are here now.' : 'Where you were last.') : 'Browsing; not your current zone.');
     // Where the others are on the route, relative to this player.
-    const catchup = people.filter(o => o.player !== p.player && o.zone).map(o => {
+    const catchup = (people.includes(p) ? people : []).filter(o => o.player !== p.player && o.zone).map(o => {
       const oi = findZone(o.zone, null); if (oi == null || live == null) return null;
       const dz = oi - live, dl = (o.level || 0) - (p.level || 0);
       if (!dz && !dl) return `${esc(o.player)} is at the same point.`;
@@ -477,7 +488,7 @@
     }).filter(Boolean);
     el.innerHTML = `${catchup.length ? `<div class="gz-catch">${catchup.join(' ')}</div>` : ''}<div class="gz-head"><div class="zn">${esc(z.name)}</div><div class="zl">${esc(z.act.label)}${z.level ? ` · area ${esc(z.level)}` : ''}</div></div>
       <div class="gz-sub">${where}</div>${warn}
-      <ul class="gz-tasks">${z.tasks.map(t => `<li class="${ticks.has(t.id) ? 'done' : ''}${t.optional ? ' opt' : ''}"${auto.has(t.id) && !manual.has(t.id) && !unticks.has(t.id) ? ' title="Ticked from the game log"' : ''}><input type="checkbox" data-t="${esc(t.id)}"${ticks.has(t.id) ? ' checked' : ''}>
+      <ul class="gz-tasks">${z.tasks.map(t => `<li class="${ticks.has(t.id) ? 'done' : ''}${t.optional ? ' opt' : ''}"${auto.has(t.id) && !manual.has(t.id) && !unticks.has(t.id) ? ' title="Ticked from the game log"' : ''}><input type="checkbox" data-t="${esc(t.id)}"${ticks.has(t.id) ? ' checked' : ''}${mine ? '' : ' disabled title="Only the player can tick their own guide"'}>
         <span><span class="t">${tok(t.text)}</span>${(t.rewards || []).map(r => `<span class="rw ${esc(r.kind || '')}">${esc(r.text)}</span>`).join('')}${t.note ? `<span class="sub2">${tok(t.note)}</span>` : ''}</span></li>`).join('')}</ul>
       ${(z.notes || []).map(n => `<div class="gz-note">${tok(n.text)}</div>`).join('')}
       ${z.next && z.source !== 'exiled' ? `<div class="gz-note">Next: ${esc(z.next)}</div>` : ''}
@@ -485,11 +496,12 @@
         ${guideAt !== live && live != null ? '<button data-nav="live">Back to current</button>' : ''}
         <button data-nav="1"${guideAt >= flatZones.length - 1 ? ' disabled' : ''}>${esc(flatZones[guideAt + 1]?.name || '')} ▶</button></div>
       <div class="gz-foot">Route for PoE2 ${esc(route.patch)}: zones, bosses and exits from <a href="https://github.com/delehner/exiled" target="_blank" rel="noopener">exiled</a>; Act I–IV steps from <a href="https://github.com/andreins/ExileXP" target="_blank" rel="noopener">ExileXP</a> and <a href="https://domistae.github.io/poe2-leveling/" target="_blank" rel="noopener">Domistae's guide</a> (all MIT). ${z.verify ? 'Acts V–VI are new and not yet checked in game.' : ''}</div>`;
-    el._who = who; el._live = live; el._auto = auto;
+    el._who = who; el._live = live; el._auto = auto; el._mine = mine;
   }
   document.getElementById('guide').onclick = e => {
     const el = document.getElementById('guide');
     const cb = e.target.closest('input[data-t]');
+    if (cb && !el._mine) { renderGuide(); return; }
     if (cb) {
       const id = cb.dataset.t, t = getTicks(el._who), u = getUnticks(el._who);
       if (cb.checked) { t.add(id); u.delete(id); } else { t.delete(id); if (el._auto?.has(id)) u.add(id); }
