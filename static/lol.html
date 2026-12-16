@@ -25,10 +25,10 @@
   .row { display:flex; gap:8px; margin-top:8px; align-items:center; flex-wrap:wrap; }
   .err { color:var(--bad); font-size:12px; margin-top:6px; } .ok { color:var(--good); font-size:12px; margin-top:6px; }
   .muted { color:var(--muted); font-size:12px; }
-  .pl { display:grid; grid-template-columns:40px 1fr auto; gap:10px; align-items:center; padding:8px; border-radius:8px; cursor:pointer; }
+  .pl { display:grid; grid-template-columns:40px 1fr; gap:10px; align-items:center; padding:8px; border-radius:8px; cursor:pointer; }
   .pl:hover, .pl.sel { background:var(--card2); }
   .pl img, .ic { width:40px; height:40px; border-radius:50%; border:2px solid var(--border); background:var(--card2); }
-  .pl .nm { font-weight:600; } .pl .sub { color:var(--muted); font-size:12px; }
+  .pl .nm { font-weight:600; } .pl .st { margin-top:4px; display:flex; flex-wrap:wrap; gap:4px; align-items:center; } .pl .on { color:var(--text); font-size:12px; } .pl .sub { color:var(--muted); font-size:12px; }
   .pill { font-size:11px; padding:1px 8px; border-radius:99px; white-space:nowrap; }
   .pill.main { background:#2d2614; color:#e0c27a; } .pill.alt { background:#1e2836; color:#9fb4cc; }
   .accts .acct { display:grid; grid-template-columns:40px 1fr; gap:10px; align-items:center; padding:8px 0; border-top:1px solid var(--border); } .accts .acct:first-child { border-top:0; }
@@ -204,8 +204,10 @@
     $('players').innerHTML = players.length ? players.map(p => `
       <div class="pl ${SEL === p.player ? 'sel' : ''}" data-p="${esc(p.player)}">
         <img src="${iconImg(p.icon)}" alt="">
-        <div><div class="nm">${esc(p.player)}</div><div class="sub">${esc(p.riotId)}${p.alts && p.alts.length ? ` +${p.alts.length} alt${p.alts.length > 1 ? 's' : ''}` : ''} · ${p.solo ? `<span class="tier-${p.solo.tier}">${esc(tierTxt(p.solo))}</span>` : `Lv ${p.level ?? '?'}`}</div></div>
-        <div>${clientPill(p.client, p.riotId) || (p.inGame ? `<span class="pill live">In game${p.playingOn && p.playingOn !== p.riotId ? ' on ' + esc(p.playingOn) : ''}</span>` : p.client ? '<span class="pill gz">League open</span>' : p.gzOnline ? '<span class="pill gz">Online</span>' : '')}</div>
+        <div><div class="nm">${esc(p.player)}</div><div class="sub">${esc(p.riotId)}${p.alts && p.alts.length ? ` +${p.alts.length} alt${p.alts.length > 1 ? 's' : ''}` : ''} · ${p.solo ? `<span class="tier-${p.solo.tier}">${esc(tierTxt(p.solo))}</span>` : `Lv ${p.level ?? '?'}`}</div>
+        ${(() => { const st = clientPill(p.client) || (p.inGame ? '<span class="pill live">In game</span>' : p.client ? '<span class="pill gz">League open</span>' : p.gzOnline ? '<span class="pill gz">Online</span>' : '');
+          const as = (p.client && p.client.riotId) || (p.inGame && p.playingOn) || '';
+          return st ? `<div class="st">${st}${as ? `<span class="on">as ${esc(as)}${as.toLowerCase() === String(p.riotId).toLowerCase() ? ' (main)' : p.alts && p.alts.some(x => x.riotId.toLowerCase() === as.toLowerCase()) ? ' (alt)' : ''}</span>` : ''}</div>` : ''; })()}</div>
       </div>`).join('') : '<div class="empty">Nobody has linked a Riot account yet.</div>';
     document.querySelectorAll('.pl').forEach(d => d.onclick = () => { SEL = d.dataset.p; VIEW = null; loadPlayers(); loadProfile(); });
     if (!SEL && players.length) { SEL = (STATUS.me && STATUS.me.player) || players[0].player; loadPlayers(); loadProfile(); }
