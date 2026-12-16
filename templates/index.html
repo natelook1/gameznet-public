@@ -1262,6 +1262,10 @@
     .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
     .tab-btn.yt-tab.active { color: #ff4444; border-bottom-color: #ff4444; }
     .tab-btn.dc-tab.active { color: #5865f2; border-bottom-color: #5865f2; }
+    /* Players detected in a tab's game (process scan, Steam, or the game's own client), connected to our server or not. */
+    .tab-btn { position: relative; }
+    .game-tab-count { display: none; margin-left: 6px; min-width: 15px; padding: 0 4px; border-radius: 8px; background: #1f8f5f; color: #eafff4; font: 600 9px/15px 'Share Tech Mono', monospace; text-align: center; vertical-align: middle; letter-spacing: 0; }
+    .game-tab-count.on { display: inline-block; }
     .dc-tab-badge { display: inline-block; background: #5865f2; color: #fff; font-size: 9px; padding: 1px 5px; border-radius: 8px; margin-left: 5px; vertical-align: middle; line-height: 1.4; }
     .tab-btn.wow-tab.active { color: #f0b429; border-bottom-color: #f0b429; }
     .tab-nav.tabs-locked .tab-btn:not(.home-tab) { display: none; }
@@ -2359,14 +2363,14 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     <button class="tab-btn files-tab" onclick="switchTab('files', this)">📁 FILES</button>
     <!-- Conan tab hidden 2026-12-16 (server not running or updated); LoL sits in its place. Remove style="display:none" to bring it back. -->
     <button class="tab-btn conan-tab" onclick="switchTab('conan', this)" style="display:none">⚔️ CONAN</button>
-    <button class="tab-btn zomboid-tab lol-tab" onclick="switchTab('lol', this)"><img src="/static/lol-tab.png" class="factory-tab-logo" alt="League of Legends"> LoL</button>
-    <button class="tab-btn zomboid-tab" onclick="switchTab('zomboid', this)"><img src="/static/zomboid.jpg" class="factory-tab-logo" alt="Project Zomboid"> ZOMBOID</button>
+    <button class="tab-btn zomboid-tab lol-tab" onclick="switchTab('lol', this)"><img src="/static/lol-tab.png" class="factory-tab-logo" alt="League of Legends"> LoL<span class="game-tab-count" id="gtc-lol"></span></button>
+    <button class="tab-btn zomboid-tab" onclick="switchTab('zomboid', this)"><img src="/static/zomboid.jpg" class="factory-tab-logo" alt="Project Zomboid"> ZOMBOID<span class="game-tab-count" id="gtc-zomboid"></span></button>
     <button class="tab-btn factory-tab" onclick="switchTab('factory', this)">
-      <img src="/static/satisfactory.png" class="factory-tab-logo" alt="Satisfactory"> FACTORY
+      <img src="/static/satisfactory.png" class="factory-tab-logo" alt="Satisfactory"> FACTORY<span class="game-tab-count" id="gtc-factory"></span>
     </button>
-    <button class="tab-btn zomboid-tab poe2-tab" onclick="switchTab('poe2', this)"><img src="/static/poe2-tab.png" class="factory-tab-logo" alt="Path of Exile 2"> POE2</button>
+    <button class="tab-btn zomboid-tab poe2-tab" onclick="switchTab('poe2', this)"><img src="/static/poe2-tab.png" class="factory-tab-logo" alt="Path of Exile 2"> POE2<span class="game-tab-count" id="gtc-poe2"></span></button>
     <button class="tab-btn wow-tab" onclick="switchTab('wow', this)">
-      <img src="/static/WoW_icon.svg" class="wow-tab-logo" alt="WoW"> WOW
+      <img src="/static/WoW_icon.svg" class="wow-tab-logo" alt="WoW"> WOW<span class="game-tab-count" id="gtc-wow"></span>
     </button>
     <button class="tab-btn dressmaker-tab" id="addons-tab-btn" style="display:none" onclick="switchTab('dressmaker', this)"><img src="/static/dressmaker.jpg" class="factory-tab-logo" alt="Dressmaker"> DRESSMAKER</button>
     <div class="net-pill" id="net-pill" onclick="toggleNetDropdown()">
@@ -4193,6 +4197,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       }
       const offlineDivider = offlinePlayers.length ? `<div style="font-size:10px;color:#555;text-transform:uppercase;letter-spacing:1px;padding:4px 2px 2px;margin-top:4px;">Recently Online</div>` : '';
       el.innerHTML = onlinePlayers.map(renderPlayer).join('') + offlineDivider + offlinePlayers.map(renderPlayer).join('');
+      updateGameTabCounts(onlinePlayers);
     } catch {}
   }
   setInterval(refreshOnline, 30000);
@@ -6374,6 +6379,23 @@ window.SharedEventSource = window.SharedEventSource || (function () {
           dcTypingUsers.delete(name); clearTimeout(dcTypingTimers[name]); renderDcTyping();
         }
       }
+    }
+  }
+
+  // Tab counts: who is in each tab's game right now, by what their GamezNET app detects.
+  const GAME_TABS = {
+    lol: p => /league of legends/i.test(p.game || ''),
+    zomboid: p => Number(p.game_appid) === 108600 || /zomboid/i.test(p.game || ''),
+    factory: p => Number(p.game_appid) === 526870 || /satisfactory/i.test(p.game || ''),
+    poe2: p => Number(p.game_appid) === 2694490 || /path of exile 2/i.test(p.game || ''),
+    wow: p => /world of warcraft/i.test(p.game || ''),
+  };
+  function updateGameTabCounts(players) {
+    for (const [tab, test] of Object.entries(GAME_TABS)) {
+      const el = document.getElementById('gtc-' + tab); if (!el) continue;
+      const names = (players || []).filter(p => p.online !== false && !p.mobile && p.game && test(p)).map(p => p.name);
+      el.textContent = names.length; el.classList.toggle('on', names.length > 0);
+      el.title = names.length ? 'Playing now: ' + names.join(', ') : '';
     }
   }
 
