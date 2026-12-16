@@ -424,6 +424,25 @@
   const getTicks = who => { try { return new Set(JSON.parse(localStorage.getItem(ticksKey(who)) || '[]')); } catch { return new Set(); } };
   const setTicks = (who, set) => { try { localStorage.setItem(ticksKey(who), JSON.stringify([...set])); } catch {} };
   const lastAtKey = who => 'poe2_guide_at:' + who;
+  // Unticks of automatic ticks, so a manual change always wins.
+  const untickKey = who => 'poe2_guide_unticks:' + who;
+  const getUnticks = who => { try { return new Set(JSON.parse(localStorage.getItem(untickKey(who)) || '[]')); } catch { return new Set(); } };
+  const setUnticks = (who, set) => { try { localStorage.setItem(untickKey(who), JSON.stringify([...set])); } catch {} };
+  // Ticks the log proves: required bosses once the zone's exit was entered
+  // after it, and "Enter X" once X was entered after it. Nothing else is guessed.
+  function autoTicks(player, character, z) {
+    const c = stats?.players?.find(x => x.player === player)?.characters?.find(x => x.character === character);
+    const v = c?.visits, out = new Set();
+    const here = v?.[zkey(z.name)];
+    if (!here) return out;
+    const nextV = z.next ? v[zkey(z.next)] : null;
+    for (const t of z.tasks || []) {
+      const enter = /^Enter \{loc:([^}]+)\}/.exec(t.text || '');
+      if (enter) { const e = v[zkey(enter[1])]; if (e && e[1] >= here[0]) out.add(t.id); }
+      else if (t.boss && t.required && !t.optional && nextV && nextV[1] > here[0]) out.add(t.id);
+    }
+    return out;
+  }
   function renderGuide() {
     const el = document.getElementById('guide'), whoEl = document.getElementById('guide-who');
     if (!route) { el.innerHTML = '<div class="empty">Couldn\'t load the route.</div>'; return; }
@@ -440,7 +459,8 @@
     if (live != null) { try { localStorage.setItem(lastAtKey(who), String(live)); } catch {} }
     if (!guidePinned || guideAt == null) guideAt = live ?? (Number.isFinite(prev) && prev > 0 ? prev : 0);
     const z = flatZones[guideAt];
-    const ticks = getTicks(who);
+    const manual = getTicks(who), unticks = getUnticks(who), auto = autoTicks(p.player, p.character, z);
+    const ticks = new Set([...manual, ...[...auto].filter(id => !unticks.has(id))]);
     const lvMin = parseInt(z.level, 10);
     const warn = p.level && lvMin && p.level < lvMin - 2 ? `<div class="gz-warn">${esc(p.character)} is level ${esc(p.level)}; this zone is ${esc(z.level)}. Consider clearing a bit more first.</div>` : '';
     const where = live == null
@@ -457,7 +477,7 @@
     }).filter(Boolean);
     el.innerHTML = `${catchup.length ? `<div class="gz-catch">${catchup.join(' ')}</div>` : ''}<div class="gz-head"><div class="zn">${esc(z.name)}</div><div class="zl">${esc(z.act.label)}${z.level ? ` · area ${esc(z.level)}` : ''}</div></div>
       <div class="gz-sub">${where}</div>${warn}
-      <ul class="gz-tasks">${z.tasks.map(t => `<li class="${ticks.has(t.id) ? 'done' : ''}${t.optional ? ' opt' : ''}"><input type="checkbox" data-t="${esc(t.id)}"${ticks.has(t.id) ? ' checked' : ''}>
+      <ul class="gz-tasks">${z.tasks.map(t => `<li class="${ticks.has(t.id) ? 'done' : ''}${t.optional ? ' opt' : ''}"${auto.has(t.id) && !manual.has(t.id) && !unticks.has(t.id) ? ' title="Ticked from the game log"' : ''}><input type="checkbox" data-t="${esc(t.id)}"${ticks.has(t.id) ? ' checked' : ''}>
         <span><span class="t">${tok(t.text)}</span>${(t.rewards || []).map(r => `<span class="rw ${esc(r.kind || '')}">${esc(r.text)}</span>`).join('')}${t.note ? `<span class="sub2">${tok(t.note)}</span>` : ''}</span></li>`).join('')}</ul>
       ${(z.notes || []).map(n => `<div class="gz-note">${tok(n.text)}</div>`).join('')}
       ${z.next && z.source !== 'exiled' ? `<div class="gz-note">Next: ${esc(z.next)}</div>` : ''}
@@ -465,12 +485,16 @@
         ${guideAt !== live && live != null ? '<button data-nav="live">Back to current</button>' : ''}
         <button data-nav="1"${guideAt >= flatZones.length - 1 ? ' disabled' : ''}>${esc(flatZones[guideAt + 1]?.name || '')} ▶</button></div>
       <div class="gz-foot">Route for PoE2 ${esc(route.patch)}: zones, bosses and exits from <a href="https://github.com/delehner/exiled" target="_blank" rel="noopener">exiled</a>; Act I–IV steps from <a href="https://github.com/andreins/ExileXP" target="_blank" rel="noopener">ExileXP</a> and <a href="https://domistae.github.io/poe2-leveling/" target="_blank" rel="noopener">Domistae's guide</a> (all MIT). ${z.verify ? 'Acts V–VI are new and not yet checked in game.' : ''}</div>`;
-    el._who = who; el._live = live;
+    el._who = who; el._live = live; el._auto = auto;
   }
   document.getElementById('guide').onclick = e => {
     const el = document.getElementById('guide');
     const cb = e.target.closest('input[data-t]');
-    if (cb) { const t = getTicks(el._who); cb.checked ? t.add(cb.dataset.t) : t.delete(cb.dataset.t); setTicks(el._who, t); renderGuide(); return; }
+    if (cb) {
+      const id = cb.dataset.t, t = getTicks(el._who), u = getUnticks(el._who);
+      if (cb.checked) { t.add(id); u.delete(id); } else { t.delete(id); if (el._auto?.has(id)) u.add(id); }
+      setTicks(el._who, t); setUnticks(el._who, u); renderGuide(); return;
+    }
     const b = e.target.closest('button[data-nav]'); if (!b) return;
     if (b.dataset.nav === 'live') { guidePinned = false; }
     else { guidePinned = true; guideAt = Math.max(0, Math.min(flatZones.length - 1, guideAt + Number(b.dataset.nav))); }
