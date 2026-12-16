@@ -274,7 +274,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.21.21"
+VERSION = "1.21.22"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -4134,7 +4134,7 @@ def run_tray(flask_thread):
                         my_name = json.load(f).get("name", "")
                 req = _ur.Request(f"{_backend_url()}/api/online", headers={"User-Agent": "GamezNET", "X-Token": _player_token()})
                 with _ur.urlopen(req, timeout=5) as resp:
-                    online = {p["name"] for p in json.loads(resp.read()) if p.get("name") != my_name and not p.get("mobile")}
+                    online = {p["name"] for p in json.loads(resp.read()) if p.get("name") != my_name and p.get("online") and not p.get("mobile")}
                 if known is None:
                     known = online
                 else:
