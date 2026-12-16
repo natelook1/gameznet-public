@@ -2357,13 +2357,14 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       <img src="/static/discord-logo-old.png" class="dc-tab-logo" alt="Discord"><span class="dc-tab-badge" id="tab-dc-online" style="display:none;"></span>
     </button>
     <button class="tab-btn files-tab" onclick="switchTab('files', this)">📁 FILES</button>
-    <button class="tab-btn conan-tab" onclick="switchTab('conan', this)">⚔️ CONAN</button>
+    <!-- Conan tab hidden 2026-12-16 (server not running or updated); LoL sits in its place. Remove style="display:none" to bring it back. -->
+    <button class="tab-btn conan-tab" onclick="switchTab('conan', this)" style="display:none">⚔️ CONAN</button>
+    <button class="tab-btn zomboid-tab lol-tab" onclick="switchTab('lol', this)"><img src="/static/lol-tab.png" class="factory-tab-logo" alt="League of Legends"> LoL</button>
     <button class="tab-btn zomboid-tab" onclick="switchTab('zomboid', this)"><img src="/static/zomboid.jpg" class="factory-tab-logo" alt="Project Zomboid"> ZOMBOID</button>
     <button class="tab-btn factory-tab" onclick="switchTab('factory', this)">
       <img src="/static/satisfactory.png" class="factory-tab-logo" alt="Satisfactory"> FACTORY
     </button>
     <button class="tab-btn zomboid-tab poe2-tab" onclick="switchTab('poe2', this)"><img src="https://cdn.cloudflare.steamstatic.com/steam/apps/2694490/capsule_sm_120.jpg" class="factory-tab-logo" alt="Path of Exile 2"> POE2</button>
-    <button class="tab-btn zomboid-tab lol-tab" onclick="switchTab('lol', this)"><img src="https://ddragon.leagueoflegends.com/cdn/img/champion/tiles/Ahri_0.jpg" class="factory-tab-logo" alt="League of Legends"> LoL</button>
     <button class="tab-btn wow-tab" onclick="switchTab('wow', this)">
       <img src="/static/WoW_icon.svg" class="wow-tab-logo" alt="WoW"> WOW
     </button>
