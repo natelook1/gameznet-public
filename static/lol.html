@@ -72,6 +72,13 @@
   .mast b { color:var(--text); display:block; font-size:12px; }
   .empty { color:var(--muted); font-size:13px; padding:8px 0; }
   .foot { grid-column:1 / -1; color:var(--muted); font-size:11px; }
+  #tip { position:fixed; z-index:50; max-width:300px; background:#0b1016; border:1px solid #2a3746; border-radius:8px; padding:8px 10px; font-size:12px; line-height:1.45; color:var(--text); pointer-events:none; box-shadow:0 6px 24px rgba(0,0,0,.5); white-space:pre-line; }
+  #tip b { display:block; font-size:13px; margin-bottom:2px; } #tip .g { color:#e0c27a; } #tip .d { color:var(--muted); }
+  .stats { width:100%; border-collapse:collapse; font-size:12.5px; } .stats th, .stats td { padding:5px 6px; text-align:right; border-top:1px solid var(--border); white-space:nowrap; }
+  .stats th:first-child, .stats td:first-child { text-align:left; } .stats th { color:var(--muted); font-weight:500; border-top:0; }
+  .stats td.best { color:#5fe0c6; } .cmp-sel { background:var(--card2); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:3px 8px; font:inherit; font-size:12px; margin-left:8px; }
+  .topc { display:flex; gap:10px; flex-wrap:wrap; margin-top:8px; } .topc div { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); } .topc img { width:26px; height:26px; border-radius:5px; }
+  .aug { width:18px !important; height:18px !important; border-radius:50% !important; background:#1a2230; }
 </style>
 </head>
 <body>
@@ -98,7 +105,7 @@
   }
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
-  let DD = null, STATUS = null, SEL = null, PROFILE = null, FILTER = 'all', VIEW = null;
+  let DD = null, STATUS = null, SEL = null, PROFILE = null, FILTER = 'all', VIEW = null, PLAYERS = [], CMP = null, CMPP = null;
   const DDR = 'https://ddragon.leagueoflegends.com/cdn';
   const champImg = id => DD && DD.champions[id] ? `${DDR}/${DD.version}/img/champion/${DD.champions[id].id}.png` : '';
   const champName = id => DD && DD.champions[id] ? DD.champions[id].name : '?';
@@ -111,15 +118,50 @@
   const tierTxt = r => r ? `${TIERS[r.tier] || r.tier}${['MASTER','GRANDMASTER','CHALLENGER'].includes(r.tier) ? '' : ' ' + r.rank} · ${r.lp} LP` : 'Unranked';
   const QNAME = { RANKED_SOLO_5x5: 'Ranked Solo/Duo', RANKED_FLEX_SR: 'Ranked Flex', RANKED_TFT: 'TFT' };
   // Mode groups for the filter chips: both boys play a bit of everything.
+  // Arena keeps moving queue ids (1700, 1710, 1750); the server also flags m.arena from gameMode CHERRY.
+  const ARENA_Q = [1700, 1710, 1750];
+  const arenaM = m => !!(m && (m.arena || m.mode === 'CHERRY' || m.gameMode === 'CHERRY' || ARENA_Q.includes(m.queueId)));
+  const arena = q => ARENA_Q.includes(q);
+  const KNOWN = [420, 440, 400, 430, 480, 490, 700, 450, 720, 2400, 100];
   const GROUPS = [
     ['all', 'All', () => true],
-    ['ranked', 'Ranked', q => q === 420 || q === 440],
-    ['normal', 'Normal', q => [400, 430, 480, 490, 700].includes(q)],
-    ['aram', 'ARAM', q => [450, 720, 2400, 100].includes(q)],
-    ['arena', 'Arena', q => q === 1700 || q === 1710],
-    ['other', 'Other', q => ![420, 440, 400, 430, 480, 490, 700, 450, 720, 2400, 100, 1700, 1710].includes(q)],
+    ['ranked', 'Ranked', m => m.queueId === 420 || m.queueId === 440],
+    ['normal', 'Normal', m => [400, 430, 480, 490, 700].includes(m.queueId)],
+    ['aram', 'ARAM', m => [450, 720, 2400, 100].includes(m.queueId)],
+    ['arena', 'Arena', m => arenaM(m)],
+    ['other', 'Other', m => !arenaM(m) && !KNOWN.includes(m.queueId)],
   ];
-  const arena = q => q === 1700 || q === 1710;
+  const inGroup = (k, m) => GROUPS.find(g => g[0] === k)[2](m);
+  const qName = m => arenaM(m) ? 'Arena' : m.queue;
+
+  // ── Hover tooltips: data-tip="i:<item>", "c:<champ>", "s:<spell>", "a:<augment>" or "t:<text>" ──
+  const tipEl = document.createElement('div'); tipEl.id = 'tip'; tipEl.hidden = true; document.body.appendChild(tipEl);
+  function tipHtml(t) {
+    const [k, v] = [t.slice(0, 1), t.slice(2)];
+    if (k === 't') return esc(v);
+    if (!DD) return '';
+    if (k === 'i') { const it = DD.items && DD.items[v]; return it ? `<b>${esc(it.name)}</b>${it.gold ? `<span class="g">${it.gold} gold</span>\n` : ''}${esc(it.desc || it.plain)}` : ''; }
+    if (k === 'c') { const c = DD.champions[v]; return c ? `<b>${esc(c.name)}</b><span class="d">${esc(c.title || '')}${c.tags ? ' · ' + esc(c.tags.join(', ')) : ''}</span>` : ''; }
+    if (k === 's') { const sp = DD.spells[v]; return sp ? `<b>${esc(sp.name)}</b>${esc(sp.desc || '')}` : ''; }
+    if (k === 'a') { const a = DD.augments && DD.augments[v]; return a ? `<b>${esc(a.name)}</b><span class="d">${['Silver', 'Gold', 'Prismatic'][a.rarity] || ''} augment</span>\n${esc(a.desc)}` : ''; }
+    return '';
+  }
+  document.addEventListener('mouseover', e => {
+    const el = e.target.closest && e.target.closest('[data-tip]');
+    if (!el) { tipEl.hidden = true; return; }
+    const h = tipHtml(el.dataset.tip); if (!h) { tipEl.hidden = true; return; }
+    tipEl.innerHTML = h; tipEl.hidden = false;
+  });
+  document.addEventListener('mousemove', e => {
+    if (tipEl.hidden) return;
+    const w = tipEl.offsetWidth, hh = tipEl.offsetHeight;
+    tipEl.style.left = Math.min(e.clientX + 14, innerWidth - w - 8) + 'px';
+    tipEl.style.top = (e.clientY + 16 + hh > innerHeight ? e.clientY - hh - 10 : e.clientY + 16) + 'px';
+  });
+  const itemTag = i => i ? `<img src="${itemImg(i)}" alt="" data-tip="i:${i}">` : '<i></i>';
+  const augImg = id => { const a = DD && DD.augments && DD.augments[id]; return a && a.icon ? 'https://raw.communitydragon.org/latest/game/' + a.icon.toLowerCase() : ''; };
+  const augTag = id => augImg(id) ? `<img class="aug" src="${augImg(id)}" alt="" data-tip="a:${id}">` : '';
+
   // League client phase (from the player's own desktop app) -> label + pill class.
   const PHASE = { Lobby: ['In lobby', 'lobby'], Matchmaking: ['In queue', 'lobby'], ReadyCheck: ['Match found', 'lobby'], CheckedIntoTournament: ['Clash lobby', 'lobby'],
     ChampSelect: ['Champ select', 'cs'], GameStart: ['Loading in', 'live'], InProgress: ['In game', 'live'], Reconnect: ['Reconnecting', 'live'],
@@ -157,7 +199,7 @@
   }
 
   async function loadPlayers() {
-    const { players } = await call('/api/lol/players');
+    const { players } = await call('/api/lol/players'); PLAYERS = players;
     $('pcount').textContent = players.length ? `${players.length} linked` : '';
     $('players').innerHTML = players.length ? players.map(p => `
       <div class="pl ${SEL === p.player ? 'sel' : ''}" data-p="${esc(p.player)}">
@@ -195,28 +237,34 @@
         ${c.party && c.party.length > 1 ? `<div class="muted" style="margin-top:6px">Party: ${c.party.map(m => esc(m.riotId) + (m.leader ? ' (leader)' : '')).join(', ')}</div>` : ''}</div>`;
     }
     if (p.live) html += liveCard(p.live);
-    if (p.mastery.length) html += `<div class="card"><h3>Champion mastery</h3><div class="mast">${p.mastery.map(m => `<div><img src="${champImg(m.champId)}" alt="" title="${esc(champName(m.champId))}"><b>${m.points >= 1000 ? Math.round(m.points / 1000) + 'k' : m.points}</b>M${m.level}</div>`).join('')}</div></div>`;
+    if (p.mastery.length) html += `<div class="card"><h3>Champion mastery</h3><div class="mast">${p.mastery.map(m => `<div><img src="${champImg(m.champId)}" alt="" data-tip="c:${m.champId}"><b>${m.points >= 1000 ? Math.round(m.points / 1000) + 'k' : m.points}</b>M${m.level}</div>`).join('')}</div></div>`;
+    html += `<div class="card"><h3>Stats by mode <span>last ${p.matches.length} games</span></h3><div id="mstats"></div></div>`;
+    const others = PLAYERS.filter(x => x.player !== a.player);
+    if (others.length) html += `<div class="card"><h3>Compare <select class="cmp-sel" id="cmpsel"><option value="">pick a player…</option>${others.map(x => `<option ${CMP === x.player ? 'selected' : ''}>${esc(x.player)}</option>`).join('')}</select></h3><div id="cmp"><div class="muted">Side by side with another linked player, over each one's last 20 games.</div></div></div>`;
     html += `<div class="card"><h3>Recent games <span>last ${p.matches.length}</span></h3><div id="mfilt"></div><div id="mlist"></div></div>`;
     $('main').innerHTML = html;
     document.querySelectorAll('[data-acct]').forEach(b => b.onclick = () => { VIEW = b.dataset.acct; FILTER = 'all'; loadProfile(); });
     renderMatches();
+    $('mstats').innerHTML = statsTable(p.matches) + topChamps(p.matches);
+    if ($('cmpsel')) { $('cmpsel').onchange = e => { CMP = e.target.value || null; CMPP = null; loadCompare(); }; if (CMP) loadCompare(); }
   }
 
   function renderMatches() {
     const ms = PROFILE.matches;
-    const counts = Object.fromEntries(GROUPS.map(([k, , f]) => [k, ms.filter(m => f(m.queueId)).length]));
+    const counts = Object.fromEntries(GROUPS.map(([k, , f]) => [k, ms.filter(f).length]));
     $('mfilt').innerHTML = `<div class="filters">${GROUPS.filter(([k]) => k === 'all' || counts[k]).map(([k, l]) => `<button data-f="${k}" class="${FILTER === k ? 'on' : ''}">${l}<small>${counts[k]}</small></button>`).join('')}</div>`
-      + `<div class="modes">${modeSummary(ms.filter(m => GROUPS.find(g => g[0] === FILTER)[2](m.queueId)))}</div>`;
+      + `<div class="modes">${modeSummary(ms.filter(m => inGroup(FILTER, m)))}</div>`;
     document.querySelectorAll('#mfilt button').forEach(b => b.onclick = () => { FILTER = b.dataset.f; renderMatches(); });
-    const list = ms.filter(m => GROUPS.find(g => g[0] === FILTER)[2](m.queueId));
+    const list = ms.filter(m => inGroup(FILTER, m));
     $('mlist').innerHTML = list.length ? list.map(m => {
       const cls = m.remake ? 'remake' : m.win ? 'win' : 'loss';
-      const res = m.remake ? 'Remake' : arena(m.queueId) && m.placement ? `#${m.placement}` : m.win ? 'Win' : 'Loss';
+      const res = m.remake ? 'Remake' : arenaM(m) && m.placement ? `#${m.placement}` : m.win ? 'Win' : 'Loss';
       const kda = m.d ? ((m.k + m.a) / m.d).toFixed(1) : 'Perfect';
-      return `<div class="m ${cls}" data-id="${m.id}"><div class="bar"></div><img class="champ" src="${champImg(m.champId)}" alt="">
-        <div><div class="l1"><span class="res">${res}</span>${esc(champName(m.champId))} <span class="muted">${esc(m.queue)}${m.custom ? ' · custom' : ''}</span></div>
-        <div class="items">${m.items.map(i => i ? `<img src="${itemImg(i)}" alt="">` : '<i></i>').join('')}</div></div>
-        <div class="r"><b>${m.k}/${m.d}/${m.a}</b><br>${kda} KDA · ${m.cs} CS (${(m.cs / Math.max(1, m.duration / 60)).toFixed(1)}/m)<br>${dur(m.duration)} · ${ago(m.gameStart + m.duration * 1000)}</div></div>
+      const kp = m.teamKills ? Math.round(100 * (m.k + m.a) / m.teamKills) : null;
+      return `<div class="m ${cls}" data-id="${m.id}"><div class="bar"></div><img class="champ" src="${champImg(m.champId)}" alt="" data-tip="c:${m.champId}">
+        <div><div class="l1"><span class="res">${res}</span>${esc(champName(m.champId))} <span class="muted">${esc(qName(m))}${m.custom ? ' · custom' : ''}</span></div>
+        <div class="items">${(m.spells || []).map(sp => spellImg(sp) ? `<img src="${spellImg(sp)}" alt="" data-tip="s:${sp}">` : '').join('')}${m.items.map(itemTag).join('')}${(m.augments || []).map(augTag).join('')}</div></div>
+        <div class="r"><b>${m.k}/${m.d}/${m.a}</b><br><span data-tip="t:${esc(`Damage to champions ${m.dmg.toLocaleString()}\nGold ${m.gold.toLocaleString()}\nVision score ${m.vision}${kp != null ? `\nKill participation ${kp}%` : ''}${m.multikill > 1 ? `\nBest multikill ${['', '', 'Double', 'Triple', 'Quadra', 'Penta'][m.multikill] || m.multikill}` : ''}`)}">${kda} KDA · ${m.cs} CS (${(m.cs / Math.max(1, m.duration / 60)).toFixed(1)}/m)${kp != null && !arenaM(m) ? ` · ${kp}% KP` : ''}</span><br>${dur(m.duration)} · ${ago(m.gameStart + m.duration * 1000)}</div></div>
         <div class="sb" id="sb-${m.id}" hidden></div>`;
     }).join('') : '<div class="empty">No games in this mode lately.</div>';
     document.querySelectorAll('.m').forEach(d => d.onclick = () => toggleBoard(d.dataset.id));
@@ -225,8 +273,63 @@
   // The player's own record per mode in the shown games (no champion or item win rates).
   function modeSummary(ms) {
     const by = {};
-    for (const m of ms) { if (m.remake) continue; const k = m.queue; (by[k] = by[k] || { w: 0, l: 0, top: 0, n: 0, q: m.queueId }); by[k].n++; if (arena(m.queueId)) { if (m.placement && m.placement <= 4) by[k].top++; } else m.win ? by[k].w++ : by[k].l++; }
-    return Object.entries(by).sort((a, b) => b[1].n - a[1].n).map(([k, v]) => arena(v.q) ? `<span>${esc(k)} <b>${v.top}/${v.n}</b> top 4</span>` : `<span>${esc(k)} <b>${v.w}W ${v.l}L</b></span>`).join('');
+    for (const m of ms) { if (m.remake) continue; const k = qName(m); (by[k] = by[k] || { w: 0, l: 0, top: 0, n: 0, a: arenaM(m) }); by[k].n++; if (arenaM(m)) { if (m.placement && m.placement <= 4) by[k].top++; } else m.win ? by[k].w++ : by[k].l++; }
+    return Object.entries(by).sort((a, b) => b[1].n - a[1].n).map(([k, v]) => v.a ? `<span>${esc(k)} <b>${v.top}/${v.n}</b> top 4</span>` : `<span>${esc(k)} <b>${v.w}W ${v.l}L</b></span>`).join('');
+  }
+
+  // The player's own averages per mode. Their own numbers only: no champion/item/augment win rates.
+  function agg(ms) {
+    const g = ms.filter(m => !m.remake), n = g.length; if (!n) return null;
+    const sum = f => g.reduce((t, m) => t + f(m), 0), mins = sum(m => m.duration) / 60;
+    const ar = g.every(arenaM);
+    return { n, ar, w: g.filter(m => m.win).length, place: ar ? sum(m => m.placement || 0) / n : null, top: g.filter(m => (m.placement || 9) <= 4).length,
+      k: sum(m => m.k) / n, d: sum(m => m.d) / n, a: sum(m => m.a) / n, kda: sum(m => m.k + m.a) / Math.max(1, sum(m => m.d)),
+      csm: sum(m => m.cs) / Math.max(1, mins), dpm: sum(m => m.dmg) / Math.max(1, mins), vis: sum(m => m.vision) / n,
+      kp: g.some(m => m.teamKills) ? 100 * sum(m => m.teamKills ? m.k + m.a : 0) / Math.max(1, sum(m => m.teamKills || 0)) : null };
+  }
+  const modesOf = ms => { const by = {}; for (const m of ms) (by[qName(m)] = by[qName(m)] || []).push(m); return by; };
+  const fmtRes = s => s.ar ? `avg #${s.place.toFixed(1)} · ${s.top}/${s.n} top 4` : `${s.w}W ${s.n - s.w}L (${Math.round(100 * s.w / s.n)}%)`;
+  function statsTable(ms) {
+    const by = modesOf(ms), rows = Object.entries(by).map(([k, v]) => [k, agg(v)]).filter(r => r[1]).sort((x, y) => y[1].n - x[1].n);
+    if (!rows.length) return '<div class="muted">No games yet.</div>';
+    return `<table class="stats"><tr><th>Mode</th><th>Games</th><th>Result</th><th>K / D / A</th><th>KDA</th><th>CS/min</th><th>Dmg/min</th><th>KP</th></tr>${rows.map(([k, s]) => `<tr><td>${esc(k)}</td><td>${s.n}</td><td>${fmtRes(s)}</td>
+      <td>${s.k.toFixed(1)} / ${s.d.toFixed(1)} / ${s.a.toFixed(1)}</td><td>${s.kda.toFixed(2)}</td><td>${s.ar ? '–' : s.csm.toFixed(1)}</td><td>${Math.round(s.dpm)}</td><td>${s.kp != null && !s.ar ? Math.round(s.kp) + '%' : '–'}</td></tr>`).join('')}</table>`;
+  }
+  function topChamps(ms) {
+    const by = {}; for (const m of ms) { if (m.remake) continue; const c = by[m.champId] = by[m.champId] || { n: 0, w: 0, k: 0, d: 0, a: 0 }; c.n++; c.w += m.win ? 1 : 0; c.k += m.k; c.d += m.d; c.a += m.a; }
+    const top = Object.entries(by).sort((x, y) => y[1].n - x[1].n).slice(0, 5);
+    return top.length ? `<div class="topc">${top.map(([id, c]) => `<div><img src="${champImg(id)}" alt="" data-tip="c:${id}"><span><b style="color:var(--text)">${esc(champName(id))}</b><br>${c.n} games · ${((c.k + c.a) / Math.max(1, c.d)).toFixed(1)} KDA</span></div>`).join('')}</div>` : '';
+  }
+  async function loadCompare() {
+    const box = $('cmp'); if (!box || !CMP) return;
+    if (!CMPP || CMPP.account.player !== CMP) {
+      box.innerHTML = '<div class="muted">Loading…</div>';
+      try { CMPP = await call('/api/lol/player/' + encodeURIComponent(CMP)); } catch (x) { box.innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }
+    }
+    const A = PROFILE, B = CMPP, an = A.account.player, bn = B.account.player;
+    const rk = (p, q) => tierTxt(p.ranked.find(r => r.queue === q));
+    const ma = modesOf(A.matches), mb = modesOf(B.matches);
+    const modes = [...new Set([...Object.keys(ma), ...Object.keys(mb)])].sort((x, y) => ((mb[y] || []).length + (ma[y] || []).length) - ((mb[x] || []).length + (ma[x] || []).length));
+    const cell = (v, o, hi, f) => v == null ? '<td>–</td>' : `<td class="${o != null && (hi ? v > o : v < o) ? 'best' : ''}">${f(v)}</td>`;
+    let h = `<table class="stats"><tr><th></th><th>${esc(an)}</th><th>${esc(bn)}</th></tr>
+      <tr><td>Account</td><td>${esc(A.account.riotId)}</td><td>${esc(B.account.riotId)}</td></tr>
+      <tr><td>Level</td>${cell(A.account.level, B.account.level, true, String)}${cell(B.account.level, A.account.level, true, String)}</tr>
+      <tr><td>Ranked Solo/Duo</td><td>${esc(rk(A, 'RANKED_SOLO_5x5'))}</td><td>${esc(rk(B, 'RANKED_SOLO_5x5'))}</td></tr>
+      <tr><td>Ranked Flex</td><td>${esc(rk(A, 'RANKED_FLEX_SR'))}</td><td>${esc(rk(B, 'RANKED_FLEX_SR'))}</td></tr>`;
+    for (const md of modes) {
+      const x = ma[md] ? agg(ma[md]) : null, y = mb[md] ? agg(mb[md]) : null;
+      if (!x && !y) continue;
+      const ar = (x || y).ar;
+      h += `<tr><td colspan="3" class="team" style="padding-top:12px;color:var(--muted);font-size:11px;letter-spacing:.08em;text-transform:uppercase">${esc(md)}</td></tr>
+        <tr><td>Games</td><td>${x ? x.n : 0}</td><td>${y ? y.n : 0}</td></tr>
+        <tr><td>${ar ? 'Avg place' : 'Win rate'}</td>${ar ? cell(x && x.place, y && y.place, false, v => '#' + v.toFixed(1)) + cell(y && y.place, x && x.place, false, v => '#' + v.toFixed(1))
+          : cell(x && 100 * x.w / x.n, y && 100 * y.w / y.n, true, v => Math.round(v) + '%') + cell(y && 100 * y.w / y.n, x && 100 * x.w / x.n, true, v => Math.round(v) + '%')}</tr>
+        <tr><td>KDA</td>${cell(x && x.kda, y && y.kda, true, v => v.toFixed(2))}${cell(y && y.kda, x && x.kda, true, v => v.toFixed(2))}</tr>
+        <tr><td>Dmg/min</td>${cell(x && x.dpm, y && y.dpm, true, v => Math.round(v))}${cell(y && y.dpm, x && x.dpm, true, v => Math.round(v))}</tr>
+        ${ar ? '' : `<tr><td>CS/min</td>${cell(x && x.csm, y && y.csm, true, v => v.toFixed(1))}${cell(y && y.csm, x && x.csm, true, v => v.toFixed(1))}</tr>
+        <tr><td>Vision/game</td>${cell(x && x.vis, y && y.vis, true, v => v.toFixed(1))}${cell(y && y.vis, x && x.vis, true, v => v.toFixed(1))}</tr>`}`;
+    }
+    box.innerHTML = h + '</table><div class="muted" style="margin-top:6px;font-size:11px">Last 20 games each. Green is the better of the two.</div>';
   }
 
   async function toggleBoard(id) {
@@ -235,15 +338,17 @@
     el.hidden = false; el.innerHTML = '<div class="muted">Loading…</div>';
     try {
       const m = await call('/api/lol/match/' + encodeURIComponent(id));
-      const teams = {}; for (const p of m.participants) (teams[arena(m.queueId) ? 'p' + (p.placement || 0) : p.team] = teams[arena(m.queueId) ? 'p' + (p.placement || 0) : p.team] || []).push(p);
+      const ar = arenaM(m);
+      const key = p => ar ? 'p' + String(p.placement || 9).padStart(2, '0') : String(p.team);
+      const teams = {}; for (const p of m.participants) (teams[key(p)] = teams[key(p)] || []).push(p);
       const keys = Object.keys(teams).sort();
       el.innerHTML = `<table>${keys.map(k => {
         const ps = teams[k], w = ps[0].win;
-        const label = arena(m.queueId) ? `Place ${k.slice(1)}` : `${k === '100' ? 'Blue' : 'Red'} side · ${w ? 'Victory' : 'Defeat'}`;
+        const label = ar ? `${['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'][+k.slice(1)] || '?'} place` : `${k === '100' ? 'Blue' : 'Red'} side · ${w ? 'Victory' : 'Defeat'}`;
         return `<tr><td colspan="6" class="team">${label}</td></tr>` + ps.map(p => `<tr class="${p.player === PROFILE.account.player ? 'me' : ''}">
-          <td><img src="${champImg(p.champId)}" alt=""></td><td class="n">${esc(p.riotId)}${p.player && p.player !== PROFILE.account.player ? ` <span class="gz">(${esc(p.player)})</span>` : ''}</td>
+          <td><img src="${champImg(p.champId)}" alt="" data-tip="c:${p.champId}"></td><td class="n" data-tip="t:${esc(`Level ${p.level}${p.position && !ar ? ' · ' + p.position.toLowerCase() : ''}\nGold ${(p.gold || 0).toLocaleString()} · vision ${p.vision ?? 0}${p.taken ? `\nDamage taken ${p.taken.toLocaleString()}` : ''}${p.heal || p.shield ? `\nHeal/shield on allies ${((p.heal || 0) + (p.shield || 0)).toLocaleString()}` : ''}`)}">${esc(p.riotId)}${p.player && p.player !== PROFILE.account.player ? ` <span class="gz">(${esc(p.player)})</span>` : ''}</td>
           <td>${p.k}/${p.d}/${p.a}</td><td>${p.cs} CS</td><td>${(p.dmg / 1000).toFixed(1)}k dmg</td>
-          <td>${p.items.map(i => i ? `<img src="${itemImg(i)}" alt="">` : '').join('')}</td></tr>`).join('');
+          <td>${(p.spells || []).map(sp => spellImg(sp) ? `<img src="${spellImg(sp)}" alt="" data-tip="s:${sp}">` : '').join('')}${p.items.map(i => i ? itemTag(i) : '').join('')}${(p.augments || []).map(augTag).join('')}</td></tr>`).join('');
       }).join('')}</table>`;
     } catch (x) { el.innerHTML = `<div class="err">${esc(x.message)}</div>`; }
   }
