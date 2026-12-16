@@ -206,7 +206,12 @@
       .side { width: auto; border-left: none; border-top: 1px solid var(--border); }
       .compare { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; height: 100%; }
     }
-  </style>
+    /* Dark scrollbars to match the app shell (tabs load in iframes, which default to white). */
+  html { color-scheme: dark; scrollbar-color: #2a3746 transparent; scrollbar-width: thin; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #2a3746; border-radius: 4px; } ::-webkit-scrollbar-thumb:hover { background: #3a4a5e; }
+  ::-webkit-scrollbar-corner { background: transparent; }
+</style>
 </head>
 <body>
   <div id="gate" class="notfound">Loading...</div>

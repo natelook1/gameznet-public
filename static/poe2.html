@@ -134,6 +134,11 @@
   .foot a { color:var(--muted); }
   .warrior { --cls:#e07a32; } .ranger { --cls:#6fbf4a; } .witch { --cls:#c75bd6; } .sorceress { --cls:#7fb6ff; }
   .mercenary { --cls:#b08a5a; } .monk { --cls:#5fc4b8; } .huntress { --cls:#d4b14a; } .druid { --cls:#8fae5a; }
+  /* Dark scrollbars to match the app shell (tabs load in iframes, which default to white). */
+  html { color-scheme: dark; scrollbar-color: #2a3746 transparent; scrollbar-width: thin; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #2a3746; border-radius: 4px; } ::-webkit-scrollbar-thumb:hover { background: #3a4a5e; }
+  ::-webkit-scrollbar-corner { background: transparent; }
 </style>
 </head>
 <body>

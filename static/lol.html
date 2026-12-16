@@ -79,6 +79,11 @@
   .stats td.best { color:#5fe0c6; } .cmp-sel { background:var(--card2); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:3px 8px; font:inherit; font-size:12px; margin-left:8px; }
   .topc { display:flex; gap:10px; flex-wrap:wrap; margin-top:8px; } .topc div { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); } .topc img { width:26px; height:26px; border-radius:5px; }
   .aug { width:18px !important; height:18px !important; border-radius:50% !important; background:#1a2230; }
+  /* Dark scrollbars to match the app shell (tabs load in iframes, which default to white). */
+  html { color-scheme: dark; scrollbar-color: #2a3746 transparent; scrollbar-width: thin; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #2a3746; border-radius: 4px; } ::-webkit-scrollbar-thumb:hover { background: #3a4a5e; }
+  ::-webkit-scrollbar-corner { background: transparent; }
 </style>
 </head>
 <body>

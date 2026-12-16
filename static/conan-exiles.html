@@ -571,7 +571,12 @@
         height: calc(58px + env(safe-area-inset-bottom, 0px));
       }
     }
-  </style>
+    /* Dark scrollbars to match the app shell (tabs load in iframes, which default to white). */
+  html { color-scheme: dark; scrollbar-color: #2a3746 transparent; scrollbar-width: thin; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #2a3746; border-radius: 4px; } ::-webkit-scrollbar-thumb:hover { background: #3a4a5e; }
+  ::-webkit-scrollbar-corner { background: transparent; }
+</style>
 <script>
 /* gzn-sse:begin - canonical copy is tools/gzn-sse.js; tools/inject-gzn-sse.js pastes it into
    templates/index.html and static/{satisfactory,zomboid,conan-exiles}.html, check-syntax compares.
