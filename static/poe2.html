@@ -29,6 +29,18 @@
   .stack { display:flex; flex-direction:column; gap:18px; min-width:0; }
   .tabs { position:relative; z-index:3; max-width:1280px; margin:-52px auto 0; padding:10px 28px 0; display:flex; gap:4px; overflow-x:auto; }
   .tabs button { background:none; border:0; border-bottom:2px solid transparent; color:var(--muted); font:inherit; font-size:14px; font-weight:600; padding:8px 14px; cursor:pointer; white-space:nowrap; }
+  .subtabs { display:flex; gap:6px; margin:0 0 10px; }
+  .subtabs button { background:var(--card, #161a21); border:1px solid #2a303a; border-radius:999px; color:var(--muted); font:inherit; font-size:13px; padding:5px 12px; cursor:pointer; }
+  .subtabs button.on { color:var(--text); border-color:var(--accent); }
+  .econ-intro { color:var(--muted); font-size:13px; line-height:1.5; margin:0 0 12px; }
+  .econ-intro b { color:var(--text); font-weight:600; }
+  .eg h4 { margin:14px 0 6px; font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+  .eg h4 span { text-transform:none; letter-spacing:0; font-weight:400; }
+  .er { display:flex; gap:10px; align-items:flex-start; padding:7px 0; border-top:1px solid #20252e; }
+  .er img { width:28px; height:28px; flex:none; }
+  .er .tx { flex:1; min-width:0; } .er .nm { font-weight:600; } .er .ds { color:var(--muted); font-size:13px; }
+  .er .vl { white-space:nowrap; color:var(--muted); font-size:13px; }
+  details.eg summary { cursor:pointer; color:var(--muted); font-size:13px; margin-top:12px; }
   .tabs button.on { color:var(--text); border-bottom-color:var(--accent); }
   .pane { display:none; } .pane.on { display:grid; }
   .wrap.one { grid-template-columns:minmax(0,1fr); max-width:860px; }
@@ -184,8 +196,17 @@
 </div>
 <div class="wrap pane one" data-pane="economy">
   <div class="stack">
-    <section class="card">
+    <nav class="subtabs" id="econ-sub"><button data-sub="guide" class="on">What to do with it</button><button data-sub="prices">Prices</button></nav>
+    <section class="card" id="econ-guide">
+      <h3>Your currency <span>while leveling</span></h3>
+      <div class="econ-intro">Currency drops as orbs. Most of them change items, and the same orbs are what players trade with.
+        <b>Exalted Orbs</b> are the everyday trade money; values below are in Exalted (Ex). A <b>Divine Orb</b> is worth about <b id="econ-div">?</b> Ex.</div>
+      <div id="econ-groups"><div class="empty">Loading…</div></div>
+    </section>
+    <section class="card" id="econ-prices" style="display:none">
       <h3>Currency <span id="cur-unit">in Exalted Orbs</span></h3>
+      <div class="econ-intro">What each orb trades for right now, from <a href="https://poe.ninja/poe2/economy" target="_blank" rel="noopener">poe.ninja</a>, and the change over the last 7 days.
+        Only matters once you trade with other players. Hover a row for what the orb does.</div>
       <table id="cur"><tr><td class="empty">Loading…</td></tr></table>
       <button class="more" id="cur-more" style="display:none">Show all</button>
     </section>
@@ -577,8 +598,74 @@
     redraw();
   };
 
+  // Plain-language notes per orb, written for GamezNET (not copied from a guide).
+  // use: spend while leveling. save: keep or trade. later: endgame crafting.
+  // Anything not listed is this league's mechanic and goes under "not described yet".
+  const ORBS = {
+    wisdom: ['use', 'Identifies an item. Use them freely.'],
+    transmute: ['use', 'Turns a plain (white) item into a magic (blue) one. Use on a new weapon.'],
+    'transmutation-shard': ['use', '10 shards make an Orb of Transmutation.'],
+    aug: ['use', 'Adds a second property to a magic item.'],
+    regal: ['use', 'Turns a magic item into a rare (yellow) one. Good on your weapon while leveling.'],
+    'regal-shard': ['use', '10 shards make a Regal Orb.'],
+    alch: ['use', 'Turns a plain item straight into a rare. Fine to use on a weapon upgrade.'],
+    scrap: ['use', 'Adds quality to armour. Use on pieces you keep for a while.'],
+    whetstone: ['use', 'Adds quality to a martial weapon (more damage). Use on your weapon.'],
+    etcher: ['use', 'Adds quality to a wand, staff or other caster weapon.'],
+    bauble: ['use', 'Adds quality to a flask or charm.'],
+    gcp: ['use', 'Adds quality to a skill gem. Use on your main skill.'],
+    artificers: ['use', 'Adds a socket to gear, for a rune or soul core. Use on weapon and body armour.'],
+    'artificers-shard': ['use', 'Shards combine into an Artificer\'s Orb.'],
+    'lesser-jewellers-orb': ['use', 'Adds a support gem socket to a skill. Use on your main skill.'],
+    'chance-shard': ['save', 'Shards combine into an Orb of Chance.'],
+    exalted: ['save', 'Adds a property to a rare item. Mostly kept as trade money.'],
+    chaos: ['save', 'Replaces one property on a rare item. Worth more traded than used now.'],
+    divine: ['save', 'Rerolls the numbers on an item\'s properties. Rare and valuable: keep it.'],
+    annul: ['save', 'Removes a random property from an item. Save or sell.'],
+    chance: ['save', 'Can turn a plain item into a unique, usually it doesn\'t. Save or sell.'],
+    vaal: ['save', 'Corrupts an item: random, can\'t be changed after. Don\'t use on gear you need.'],
+    'greater-jewellers-orb': ['save', 'Adds a support socket to a skill that already has a few. Worth trading.'],
+    'perfect-jewellers-orb': ['save', 'Adds a high support socket. Valuable, sell or save.'],
+    'greater-orb-of-transmutation': ['later', 'Stronger Transmutation for endgame crafting. Sell while leveling.'],
+    'perfect-orb-of-transmutation': ['later', 'Strongest Transmutation, endgame crafting. Sell.'],
+    'greater-orb-of-augmentation': ['later', 'Stronger Augmentation, endgame crafting. Sell.'],
+    'perfect-orb-of-augmentation': ['later', 'Strongest Augmentation, endgame crafting. Sell.'],
+    'greater-regal-orb': ['later', 'Stronger Regal, endgame crafting. Sell.'],
+    'perfect-regal-orb': ['later', 'Strongest Regal, endgame crafting. Sell.'],
+    'greater-exalted-orb': ['later', 'Stronger Exalted, endgame crafting. Sell.'],
+    'perfect-exalted-orb': ['later', 'Strongest Exalted, endgame crafting. Valuable.'],
+    'greater-chaos-orb': ['later', 'Stronger Chaos, endgame crafting. Sell.'],
+    'perfect-chaos-orb': ['later', 'Strongest Chaos, endgame crafting. Valuable.'],
+    'fracturing-orb': ['later', 'Locks a property on an item for crafting. Endgame, valuable.'],
+    'hinekoras-lock': ['later', 'Lets you see the result of the next orb before using it. Very valuable.'],
+    mirror: ['later', 'Copies an item. The most valuable currency in the game: sell it.'],
+  };
+  const ORB_GROUPS = [['use', 'Use while leveling', ''], ['save', 'Keep or trade', 'worth more later'],
+    ['later', 'Endgame crafting', 'sell these, or keep for maps'], ['league', 'League items', 'not described yet']];
+  const exFmt = v => v >= 0.1 ? `${fmt(v)} Ex` : v > 0 ? `${Math.round(1 / v)} per Ex` : "–";
+  function renderEconGuide() {
+    const el = document.getElementById('econ-groups');
+    if (!econ) { el.innerHTML = '<div class="empty">Prices aren\'t in yet. They update hourly.</div>'; return; }
+    document.getElementById('econ-div').textContent = fmt(econ.exaltedPerDivine);
+    const row = i => `<div class="er">${i.image ? `<img src="${esc(i.image)}" alt="" loading="lazy">` : ''}<div class="tx"><div class="nm">${esc(i.name)}</div>
+      <div class="ds">${esc(ORBS[i.id]?.[1] || 'Part of this league\'s mechanic. Check what it does in game before selling.')}</div></div><div class="vl">${i.id === 'exalted' ? 'trade money' : exFmt(i.exalted)}</div></div>`;
+    el.innerHTML = ORB_GROUPS.map(([g, title, sub]) => {
+      const items = econ.items.filter(i => (ORBS[i.id]?.[0] || 'league') === g);
+      if (!items.length) return '';
+      const body = `<h4>${esc(title)}${sub ? ` <span>· ${esc(sub)}</span>` : ''}</h4>${items.map(row).join('')}`;
+      return g === 'use' || g === 'save' ? `<div class="eg">${body}</div>` : `<details class="eg"><summary>${esc(title)} (${items.length})</summary>${body}</details>`;
+    }).join('');
+  }
+  document.getElementById('econ-sub').onclick = e => {
+    const b = e.target.closest('button[data-sub]'); if (!b) return;
+    document.querySelectorAll('#econ-sub button').forEach(x => x.classList.toggle('on', x === b));
+    document.getElementById('econ-guide').style.display = b.dataset.sub === 'guide' ? '' : 'none';
+    document.getElementById('econ-prices').style.display = b.dataset.sub === 'prices' ? '' : 'none';
+  };
+
   let curAll = false, econ = null;
   function renderEconomy() {
+    renderEconGuide();
     const t = document.getElementById('cur'), more = document.getElementById('cur-more');
     if (!econ) { t.innerHTML = '<tr><td class="empty">Prices aren\'t in yet. They update hourly.</td></tr>'; return; }
     const rows = econ.items.filter(i => i.id !== 'exalted');
@@ -586,7 +673,7 @@
     t.innerHTML = shown.map(i => {
       const ch = i.change7d;
       const chs = ch == null ? '–' : `${ch > 0 ? '+' : ''}${ch.toFixed(1)}%`;
-      return `<tr><td class="n">${i.image ? `<img src="${esc(i.image)}" alt="" loading="lazy">` : ''}${esc(i.name)}</td>
+      return `<tr title="${esc(ORBS[i.id]?.[1] || '')}"><td class="n">${i.image ? `<img src="${esc(i.image)}" alt="" loading="lazy">` : ''}${esc(i.name)}</td>
         <td class="num">${fmt(i.exalted)}</td><td class="num ${ch > 0 ? 'up' : ch < 0 ? 'down' : ''}" title="7 days">${chs}</td></tr>`;
     }).join('');
     more.style.display = rows.length > 10 ? '' : 'none';
