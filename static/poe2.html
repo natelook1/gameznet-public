@@ -236,7 +236,7 @@
     return r.json();
   };
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
-  const PORTRAITS = { warrior:1, ranger:1, witch:1, sorceress:1, mercenary:1 };
+  const PORTRAITS = { warrior:1, ranger:1, witch:1, sorceress:1, mercenary:1, druid:1, monk:1 };
   // The log shows the ascendancy in place of the class once one is picked.
   const ASCEND = { infernalist:'witch', bloodmage:'witch', lich:'witch', stormweaver:'sorceress', chronomancer:'sorceress', discipleofvarashta:'sorceress',
     titan:'warrior', warbringer:'warrior', smithofkitava:'warrior', deadeye:'ranger', pathfinder:'ranger', ritualist:'huntress', amazon:'huntress',
