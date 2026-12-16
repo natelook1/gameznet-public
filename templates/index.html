@@ -1266,6 +1266,7 @@
     .tab-btn { position: relative; }
     .game-tab-count { display: none; margin-left: 6px; min-width: 15px; padding: 0 4px; border-radius: 8px; background: #1f8f5f; color: #eafff4; font: 600 9px/15px 'Share Tech Mono', monospace; text-align: center; vertical-align: middle; letter-spacing: 0; }
     .game-tab-count.on { display: inline-block; }
+    .game-tab-count.home-count { background: #2a6fdb; color: #eef4ff; }  /* online on GamezNET; green = in that game */
     .dc-tab-badge { display: inline-block; background: #5865f2; color: #fff; font-size: 9px; padding: 1px 5px; border-radius: 8px; margin-left: 5px; vertical-align: middle; line-height: 1.4; }
     .tab-btn.wow-tab.active { color: #f0b429; border-bottom-color: #f0b429; }
     .tab-nav.tabs-locked .tab-btn:not(.home-tab) { display: none; }
@@ -2356,7 +2357,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
 
   <!-- Tab nav (shown once provisioned) -->
   <div class="tab-nav" id="tab-nav">
-    <button class="tab-btn home-tab active" onclick="switchTab('home', this)">HOME</button>
+    <button class="tab-btn home-tab active" onclick="switchTab('home', this)">HOME<span class="game-tab-count home-count" id="gtc-home"></span></button>
     <button class="tab-btn dc-tab" onclick="switchTab('discord', this)" style="position:relative;">
       <img src="/static/discord-logo-old.png" class="dc-tab-logo" alt="Discord"><span class="dc-tab-badge" id="tab-dc-online" style="display:none;"></span>
     </button>
@@ -6418,6 +6419,11 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     wow: p => /world of warcraft/i.test(p.game || ''),
   };
   function updateGameTabCounts(players) {
+    const home = document.getElementById('gtc-home');
+    if (home) {
+      const on = (players || []).filter(p => p.online !== false).map(p => p.name + (p.mobile ? ' (mobile)' : ''));
+      home.textContent = on.length; home.classList.toggle('on', on.length > 0); home.title = on.length ? 'Online now: ' + on.join(', ') : '';
+    }
     for (const [tab, test] of Object.entries(GAME_TABS)) {
       const el = document.getElementById('gtc-' + tab); if (!el) continue;
       const names = (players || []).filter(p => p.online !== false && !p.mobile && p.game && test(p)).map(p => p.name);
