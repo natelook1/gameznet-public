@@ -30,6 +30,10 @@
   .pl img, .ic { width:40px; height:40px; border-radius:50%; border:2px solid var(--border); background:var(--card2); }
   .pl .nm { font-weight:600; } .pl .sub { color:var(--muted); font-size:12px; }
   .pill { font-size:11px; padding:1px 8px; border-radius:99px; white-space:nowrap; }
+  .pill.main { background:#2d2614; color:#e0c27a; } .pill.alt { background:#1e2836; color:#9fb4cc; }
+  .accts .acct { display:grid; grid-template-columns:40px 1fr; gap:10px; align-items:center; padding:8px 0; border-top:1px solid var(--border); } .accts .acct:first-child { border-top:0; }
+  .acct .acts { grid-column:1 / -1; display:flex; gap:6px; } button.b.sm { padding:3px 9px; font-size:12px; }
+  .achips { display:flex; gap:6px; flex-wrap:wrap; margin-top:12px; } .achips button { background:var(--card2); border:1px solid var(--border); border-radius:999px; color:var(--muted); font:inherit; font-size:12px; padding:3px 11px; cursor:pointer; } .achips button.on { color:var(--text); border-color:var(--accent); }
   .pill.live { background:#123a33; color:#5fe0c6; } .pill.lobby { background:#2b2a17; color:#e8d27a; } .pill.cs { background:#2c1f3d; color:#c9a5f0; } .pill.gz { background:#1e2836; color:#8fb3d9; }
   .hdr { display:flex; gap:14px; align-items:center; }
   .hdr img { width:64px; height:64px; border-radius:50%; border:2px solid var(--accent); }
@@ -94,7 +98,7 @@
   }
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
-  let DD = null, STATUS = null, SEL = null, PROFILE = null, FILTER = 'all';
+  let DD = null, STATUS = null, SEL = null, PROFILE = null, FILTER = 'all', VIEW = null;
   const DDR = 'https://ddragon.leagueoflegends.com/cdn';
   const champImg = id => DD && DD.champions[id] ? `${DDR}/${DD.version}/img/champion/${DD.champions[id].id}.png` : '';
   const champName = id => DD && DD.champions[id] ? DD.champions[id].name : '?';
@@ -121,30 +125,35 @@
     ChampSelect: ['Champ select', 'cs'], GameStart: ['Loading in', 'live'], InProgress: ['In game', 'live'], Reconnect: ['Reconnecting', 'live'],
     WaitingForStats: ['Post-game', 'gz'], PreEndOfGame: ['Post-game', 'gz'], EndOfGame: ['Post-game', 'gz'] };
   const qLabel = q => q ? ((DD && DD.queues[q.id]) || q.name || q.mode || '') : '';
-  const clientPill = c => { const p = c && PHASE[c.phase]; return p ? `<span class="pill ${p[1]}">${p[0]}${qLabel(c.queue) ? ' · ' + esc(qLabel(c.queue)) : ''}</span>` : ''; };
+  // mainId: the player's main Riot ID, so playing on an alt reads "In game · Ranked Solo/Duo on Alt#TAG".
+  const clientPill = (c, mainId) => { const p = c && PHASE[c.phase]; return p ? `<span class="pill ${p[1]}">${p[0]}${qLabel(c.queue) ? ' · ' + esc(qLabel(c.queue)) : ''}${c.riotId && mainId && c.riotId.toLowerCase() !== mainId.toLowerCase() ? ' on ' + esc(c.riotId) : ''}</span>` : ''; };
 
+  // Your accounts: one main (its rank leads your profile) plus any alts, all picked by you.
   function renderLink() {
     const el = $('link');
     if (!STATUS.key) { el.innerHTML = `<div class="muted">The Riot API key isn't set on the server yet, so linking is off for now.</div>`; return; }
     const warn = STATUS.keyError ? `<div class="err">${esc(STATUS.keyError)}</div>` : '';
-    if (STATUS.me) {
-      el.innerHTML = `<div class="hdr"><img class="ic" src="${iconImg(STATUS.me.icon)}" alt=""><div><div style="font-weight:600">${esc(STATUS.me.riotId)}</div><div class="muted">Level ${STATUS.me.level ?? '?'} · NA</div></div></div>
-        <label class="row muted"><input type="checkbox" id="sc" ${STATUS.me.shareCustom ? 'checked' : ''}> Show my custom games to other players</label>
-        ${STATUS.clientRiotId && STATUS.clientRiotId !== STATUS.me.riotId ? `<div class="row muted">Your League client is signed in as <b>${esc(STATUS.clientRiotId)}</b>. <button class="b pri" id="relink">Link that one</button></div>` : ''}
-        <div class="row"><button class="b" id="unl">Unlink</button></div>${warn}`;
-      $('sc').onchange = async e => { try { STATUS.me = (await call('/api/lol/settings', { shareCustom: e.target.checked })).me; } catch (x) { alert(x.message); } };
-      if ($('relink')) $('relink').onclick = async () => { try { await call('/api/lol/link', { riotId: STATUS.clientRiotId }); await boot(); } catch (x) { alert(x.message); } };
-      $('unl').onclick = async () => { if (!confirm('Unlink your Riot account?')) return; await call('/api/lol/unlink', {}); await boot(); };
-    } else {
-      el.innerHTML = `<div class="muted">Enter your Riot ID to show your rank, games and mastery here.</div>
-        <div class="row"><input type="text" id="rid" placeholder="Name#TAG" maxlength="24" value="${esc(STATUS.clientRiotId || '')}"><button class="b pri" id="lnk">Link</button></div><div id="lmsg"></div>${warn}`;
-      const go = async () => {
-        $('lnk').disabled = true; $('lmsg').innerHTML = '<div class="muted">Looking it up…</div>';
-        try { await call('/api/lol/link', { riotId: $('rid').value }); await boot(); }
-        catch (x) { $('lmsg').innerHTML = `<div class="err">${esc(x.message)}</div>`; $('lnk').disabled = false; }
-      };
-      $('lnk').onclick = go; $('rid').onkeydown = e => { if (e.key === 'Enter') go(); };
-    }
+    const accts = STATUS.accounts || [];
+    const clientNew = STATUS.clientRiotId && !STATUS.clientLinked;
+    el.innerHTML = (accts.length ? `<div class="accts">${accts.map(a => `
+        <div class="acct"><img class="ic" src="${iconImg(a.icon)}" alt=""><div><div style="font-weight:600">${esc(a.riotId)} <span class="pill ${a.main ? 'main' : 'alt'}">${a.main ? 'Main' : 'Alt'}</span></div><div class="muted">Level ${a.level ?? '?'} · NA</div></div>
+        <div class="acts">${a.main ? '' : `<button class="b sm" data-main="${esc(a.puuid)}">Make main</button>`}<button class="b sm" data-rm="${esc(a.puuid)}" data-n="${esc(a.riotId)}">Remove</button></div></div>`).join('')}</div>
+        <label class="row muted"><input type="checkbox" id="sc" ${STATUS.me && STATUS.me.shareCustom ? 'checked' : ''}> Show my custom games to other players</label>`
+      : `<div class="muted">Enter your Riot ID to show your rank, games and mastery here. You can add alts after.</div>`)
+      + (clientNew ? `<div class="row muted">Your League client is signed in as <b>${esc(STATUS.clientRiotId)}</b>. <button class="b pri" id="addc">${accts.length ? 'Add as alt' : 'Link it'}</button></div>` : '')
+      + `<div class="row"><input type="text" id="rid" placeholder="Name#TAG" maxlength="24"><button class="b pri" id="lnk">${accts.length ? 'Add account' : 'Link'}</button></div>
+        ${accts.length ? '<label class="row muted"><input type="checkbox" id="asmain"> Make it my main</label>' : ''}<div id="lmsg"></div>${warn}`;
+    const act = async (path, body, ask) => { if (ask && !confirm(ask)) return; try { await call(path, body); await boot(); } catch (x) { $('lmsg').innerHTML = `<div class="err">${esc(x.message)}</div>`; } };
+    el.querySelectorAll('[data-main]').forEach(b => b.onclick = () => act('/api/lol/main', { puuid: b.dataset.main }));
+    el.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => act('/api/lol/unlink', { puuid: b.dataset.rm }, `Remove ${b.dataset.n}?`));
+    if ($('sc')) $('sc').onchange = e => act('/api/lol/settings', { shareCustom: e.target.checked });
+    if ($('addc')) $('addc').onclick = () => act('/api/lol/link', { riotId: STATUS.clientRiotId });
+    const go = async () => {
+      $('lnk').disabled = true; $('lmsg').innerHTML = '<div class="muted">Looking it up…</div>';
+      try { await call('/api/lol/link', { riotId: $('rid').value, main: !!($('asmain') && $('asmain').checked) }); await boot(); }
+      catch (x) { $('lmsg').innerHTML = `<div class="err">${esc(x.message)}</div>`; $('lnk').disabled = false; }
+    };
+    $('lnk').onclick = go; $('rid').onkeydown = e => { if (e.key === 'Enter') go(); };
   }
 
   async function loadPlayers() {
@@ -153,17 +162,17 @@
     $('players').innerHTML = players.length ? players.map(p => `
       <div class="pl ${SEL === p.player ? 'sel' : ''}" data-p="${esc(p.player)}">
         <img src="${iconImg(p.icon)}" alt="">
-        <div><div class="nm">${esc(p.player)}</div><div class="sub">${esc(p.riotId)} · ${p.solo ? `<span class="tier-${p.solo.tier}">${esc(tierTxt(p.solo))}</span>` : `Lv ${p.level ?? '?'}`}</div></div>
-        <div>${clientPill(p.client) || (p.inGame ? '<span class="pill live">In game</span>' : p.client ? '<span class="pill gz">League open</span>' : p.gzOnline ? '<span class="pill gz">Online</span>' : '')}</div>
+        <div><div class="nm">${esc(p.player)}</div><div class="sub">${esc(p.riotId)}${p.alts && p.alts.length ? ` +${p.alts.length} alt${p.alts.length > 1 ? 's' : ''}` : ''} · ${p.solo ? `<span class="tier-${p.solo.tier}">${esc(tierTxt(p.solo))}</span>` : `Lv ${p.level ?? '?'}`}</div></div>
+        <div>${clientPill(p.client, p.riotId) || (p.inGame ? `<span class="pill live">In game${p.playingOn && p.playingOn !== p.riotId ? ' on ' + esc(p.playingOn) : ''}</span>` : p.client ? '<span class="pill gz">League open</span>' : p.gzOnline ? '<span class="pill gz">Online</span>' : '')}</div>
       </div>`).join('') : '<div class="empty">Nobody has linked a Riot account yet.</div>';
-    document.querySelectorAll('.pl').forEach(d => d.onclick = () => { SEL = d.dataset.p; loadPlayers(); loadProfile(); });
+    document.querySelectorAll('.pl').forEach(d => d.onclick = () => { SEL = d.dataset.p; VIEW = null; loadPlayers(); loadProfile(); });
     if (!SEL && players.length) { SEL = (STATUS.me && STATUS.me.player) || players[0].player; loadPlayers(); loadProfile(); }
   }
 
   async function loadProfile() {
     const name = SEL;
     $('main').innerHTML = '<div class="card"><div class="empty">Loading…</div></div>';
-    try { PROFILE = await call('/api/lol/player/' + encodeURIComponent(name)); }
+    try { PROFILE = await call('/api/lol/player/' + encodeURIComponent(name) + (VIEW ? '?account=' + encodeURIComponent(VIEW) : '')); }
     catch (x) { $('main').innerHTML = `<div class="card"><div class="err">${esc(x.message)}</div></div>`; return; }
     if (SEL === name) renderProfile();
   }
@@ -176,7 +185,9 @@
         <div class="s">${r ? `${r.wins}W ${r.losses}L · ${Math.round(100 * r.wins / Math.max(1, r.wins + r.losses))}%${r.hotStreak ? ' · on a streak' : ''}` : 'No games this split'}</div></div>`;
     }).join('');
     let html = `<div class="card"><div class="hdr"><img src="${iconImg(a.icon)}" alt=""><div><div class="nm">${esc(a.gameName)} <small>#${esc(a.tagLine)}</small></div>
-      <div class="muted">${esc(a.player)} · Level ${a.level ?? '?'}</div></div></div><div class="ranks">${ranks}</div></div>`;
+      <div class="muted">${esc(a.player)} · ${a.main ? 'Main' : 'Alt'} · Level ${a.level ?? '?'}</div></div></div>
+      ${p.accounts.length > 1 ? `<div class="achips">${p.accounts.map(x => `<button data-acct="${esc(x.puuid)}" class="${x.puuid === p.viewing ? 'on' : ''}">${esc(x.riotId)}${x.main ? ' · main' : ''}${p.live && p.live.accountPuuid === x.puuid ? ' · in game' : ''}</button>`).join('')}</div>` : ''}
+      <div class="ranks">${ranks}</div></div>`;
     if (p.client && PHASE[p.client.phase] && !p.live) {
       const c = p.client;
       html += `<div class="card live"><h3>League client <span>${esc(PHASE[c.phase][0])}${qLabel(c.queue) ? ' · ' + esc(qLabel(c.queue)) : ''}</span></h3>
@@ -187,6 +198,7 @@
     if (p.mastery.length) html += `<div class="card"><h3>Champion mastery</h3><div class="mast">${p.mastery.map(m => `<div><img src="${champImg(m.champId)}" alt="" title="${esc(champName(m.champId))}"><b>${m.points >= 1000 ? Math.round(m.points / 1000) + 'k' : m.points}</b>M${m.level}</div>`).join('')}</div></div>`;
     html += `<div class="card"><h3>Recent games <span>last ${p.matches.length}</span></h3><div id="mfilt"></div><div id="mlist"></div></div>`;
     $('main').innerHTML = html;
+    document.querySelectorAll('[data-acct]').forEach(b => b.onclick = () => { VIEW = b.dataset.acct; FILTER = 'all'; loadProfile(); });
     renderMatches();
   }
 
@@ -241,7 +253,8 @@
     const teams = [100, 200].map(t => g.participants.filter(p => p.team === t));
     const others = g.participants.filter(p => p.team !== 100 && p.team !== 200);
     const row = p => `<div class="p ${p.puuid && PROFILE && g.me && p.team === g.me && p.riotId && PROFILE.account.riotId === p.riotId ? 'me' : ''}"><img src="${champImg(p.champId)}" alt=""><img class="sp" src="${spellImg(p.spells[0])}" alt=""><img class="sp" src="${spellImg(p.spells[1])}" alt=""> ${esc(p.riotId || (p.bot ? 'Bot' : 'Hidden'))} <span class="muted">${esc(champName(p.champId))}</span></div>`;
-    return `<div class="card live"><h3>In game now <span>${esc((DD && DD.queues[g.queueId]) || g.gameMode)} · ${dur(since)}</span></h3>
+    const on = g.account && PROFILE && g.account !== PROFILE.account.riotId ? ` on ${esc(g.account)}` : '';
+    return `<div class="card live"><h3>In game now${on} <span>${esc((DD && DD.queues[g.queueId]) || g.gameMode)} · ${dur(since)}</span></h3>
       ${others.length ? `<div>${g.participants.map(row).join('')}</div>` : `<div class="lv"><div>${teams[0].map(row).join('')}</div><div>${teams[1].map(row).join('')}</div></div>`}</div>`;
   }
 
