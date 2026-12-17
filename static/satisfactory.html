@@ -4,14 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Satisfactory</title>
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
   <link rel="icon" href="/static/gameznet.ico" type="image/x-icon">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --bg: #0f0f13; --surface: #1a1a21; --surface2: #22222c; --border: #2e2e3a;
-      --accent: #f59e0b; --accent-dim: #3a2a0c;
+      --bg: #121417; --surface: #1b1e23; --surface2: #23272e; --border: #2e333b; --bad: #e2565c; --display: 'Rajdhani', 'Segoe UI', sans-serif;
+      --accent: #f9a03f; --accent-dim: rgba(249,160,63,0.14);
       --green: #22c55e; --red: #ef4444; --orange: #f97316; --yellow: #eab308; --blue: #38bdf8;
-      --text: #e2e2e8; --muted: #6b6b7a;
+      --text: #e8e6e1; --muted: #9097a1;
     }
     html, body { height: 100%; height: 100dvh; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; display: flex; flex-direction: column; overflow: hidden; }
     .container { display: flex; flex: 1; min-height: 0; overflow: hidden; }
@@ -372,6 +373,80 @@
   ::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-thumb { background: #2a3746; border-radius: 4px; } ::-webkit-scrollbar-thumb:hover { background: #3a4a5e; }
   ::-webkit-scrollbar-corner { background: transparent; }
+    /* ── 2026-12 redesign: hero banner + tab strip (matches poe2/lol/zomboid) ── */
+    html, body { display: block; height: auto; min-height: 100%; overflow: visible; }
+    html { overflow-y: auto; }
+    .hero { position: sticky; top: 0; z-index: 0; isolation: isolate; height: clamp(240px, 26vw, 360px); overflow: hidden; background: linear-gradient(160deg, #5a3a14, #1b1e23 60%, #2a3a2a); }
+    .hero .bg { position: absolute; inset: -6%; background: url('satisfactory-art/hero.jpg') center 55%/cover no-repeat; animation: sfdrift 38s ease-in-out infinite alternate; will-change: transform; }
+    .hero .bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,.55), transparent 45%, transparent 65%, rgba(0,0,0,.5)); }
+    @keyframes sfdrift { 0% { transform: scale(1); } 50% { transform: scale(1.06) translate(-1.5%,-1%); } 100% { transform: scale(1.03) translate(1.5%,.5%); } }
+    .hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 70%, color-mix(in srgb, var(--bg) 55%, transparent) 92%, var(--bg)); pointer-events: none; }
+    .hero-over { position: absolute; top: 0; left: 0; right: 0; height: clamp(240px, 26vw, 360px); z-index: 1; pointer-events: none; }
+    .hero-over h1 { position: absolute; left: 28px; bottom: 80px; font: 700 46px/1 var(--display); letter-spacing: 1px; color: #fff; text-shadow: 0 3px 14px #000; text-transform: uppercase; }
+    .hero-over h1 span { color: var(--accent); }
+    .hero-over .meta { position: absolute; right: 28px; bottom: 84px; text-align: right; color: #d6d9de; font-size: 12px; line-height: 1.7; text-shadow: 0 1px 4px #000; pointer-events: auto; }
+    .hero-over .meta b, .hero-over .meta strong { color: #fff; }
+    .hero-over .meta .header-meta { color: #d6d9de; font-size: 12px; }
+    .hero-over .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); margin-right: 6px; vertical-align: 1px; }
+    .hero-over .dot.up { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .hero-over .dot.down { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
+    .tabs { position: relative; z-index: 3; max-width: 1224px; margin: -64px auto 0; padding: 6px 8px 0; display: flex; gap: 4px; align-items: flex-end; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin;
+      background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(6px); border-radius: 10px 10px 0 0; box-shadow: 0 -6px 18px rgba(0,0,0,.35); }
+    .tabs .nav-item { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted); font: 600 14px/1.4 inherit; font-family: inherit; padding: 8px 14px; cursor: pointer; white-space: nowrap; }
+    .tabs .nav-item:hover { background: none; color: var(--text); }
+    .tabs .nav-item.active { background: none; color: var(--text); border-bottom-color: var(--accent); }
+    .tabs .fsall { margin-left: auto; flex: none; align-self: center; margin-bottom: 4px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+    .container { display: block; overflow: visible; }
+    main.content { position: relative; z-index: 2; display: flex; flex: none; max-width: 1224px; margin: 0 auto; padding: 16px 16px 40px; overflow: visible; background: var(--bg); min-height: 60vh; }
+    .content.map-active { padding: 16px 16px 40px; overflow: visible; }
+    #view-map.active { flex: none; height: min(72vh, 760px); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+    #frm-warn { margin-bottom: 4px; }
+    h3, .header-title { font-family: var(--display); letter-spacing: .4px; }
+    .card { background: var(--surface); }
+    .map-side { position: absolute; left: 12px; top: 12px; z-index: 5; width: 230px; max-height: calc(100% - 60px); overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
+      background: rgba(18,20,23,0.88); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; backdrop-filter: blur(4px); }
+    .map-side .section-title { cursor: pointer; user-select: none; }
+    .map-side.collapsed { width: auto; }
+    .map-side.collapsed #layers, .map-side.collapsed #activity-box { display: none !important; }
+    .map-side #layers-box .section-title::after { content: ' ▾'; } .map-side.collapsed #layers-box .section-title::after { content: ' ▸'; }
+    .map-hud { left: 254px; }
+    @media (max-width: 1100px) { .map-hud { left: 12px; bottom: 12px; } }
+    body.fs { overflow: hidden; }
+    body.fs .hero { position: fixed; inset: 0; height: auto; }
+    body.fs .hero-over { display: none; }
+    body.fs .hero::after { background: color-mix(in srgb, var(--bg) 60%, transparent); }
+    body.fs .tabs { position: fixed; top: 0; left: 0; right: 0; margin: 0; max-width: none; border-radius: 0; z-index: 60; }
+    body.fs main.content { position: fixed; inset: 46px 0 0 0; max-width: none; margin: 0; padding: 12px 16px; overflow: auto; z-index: 59; background: transparent; min-height: 0; }
+    body.fs main.content.map-active { display: flex; flex-direction: column; }
+    body.fs #view-map.active { flex: 1; height: auto; min-height: 200px; }
+    body.map-max #view-map.active { position: fixed; inset: 0; z-index: 90; height: auto; border: 0; border-radius: 0; }
+    body.map-max .tabs, body.map-max .hero-over { visibility: hidden; }
+    @media (min-width: 1500px) { .tabs, main.content { max-width: 1640px; } }
+    @media (min-width: 2200px) { .tabs, main.content { max-width: 2400px; } }
+    @media (max-width: 820px) {
+      .hero, .hero-over { height: 170px; }
+      .hero-over h1 { font-size: 28px; left: 14px; bottom: 56px; }
+      .hero-over .meta { left: 12px; right: 12px; top: 10px; bottom: auto; text-align: left; }
+      .tabs { margin-top: -52px; }
+      .tabs .nav-item { padding: 8px 10px; font-size: 13px; }
+      main.content { padding: 12px 10px 40px; }
+      #view-map.active { height: 70vh; }
+      .map-side { width: 190px; }
+    }
+    @media (prefers-reduced-motion: reduce) { .hero .bg { animation: none; } }
+    /* How to join on a landscape screen: short steps stacked left, the two screenshot steps beside them */
+    @media (min-width: 1300px) and (min-aspect-ratio: 4/3) {
+      .join { max-width: none; }
+      .join-lead, .join-note { max-width: 1100px; }
+      .join-steps { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; align-items: start; }
+      .join-steps > li:nth-child(1) { grid-column: 1; grid-row: 1; }
+      .join-steps > li:nth-child(4) { grid-column: 1; grid-row: 2; }
+      .join-steps > li:nth-child(5) { grid-column: 1; grid-row: 3; }
+      .join-steps > li:nth-child(2) { grid-column: 2; grid-row: 1 / span 4; }
+      .join-steps > li:nth-child(3) { grid-column: 3; grid-row: 1 / span 4; }
+      .join-help dl { columns: 2; column-gap: 32px; }
+      .join-help dt { break-after: avoid; } .join-help dd { break-inside: avoid; }
+    }
 </style>
 <script>
 /* gzn-sse:begin - canonical copy is tools/gzn-sse.js; tools/inject-gzn-sse.js pastes it into
@@ -434,49 +509,26 @@ window.SharedEventSource = window.SharedEventSource || (function () {
 </script>
 </head>
 <body>
+<header class="hero"><div class="bg"></div></header>
+<div class="hero-over">
+  <h1>Satis<span>factory</span></h1>
+  <div class="meta"><span class="dot" id="hero-dot"></span><b id="hdr-title">Satisfactory</b><br><span class="header-meta" id="hdr-meta"></span><br><span id="side-status">Loading...</span><span class="header-meta" id="hdr-right"></span></div>
+</div>
+<nav class="tabs" id="tabs">
+  <button type="button" class="nav-item active" data-view="map">🏭 Factory</button>
+  <button type="button" class="nav-item" data-view="join">🔌 How to join</button>
+  <button type="button" class="nav-item" data-view="overview">📊 Overview</button>
+  <button type="button" class="nav-item" data-view="alerts">⚠️ Alerts<span class="pill bad" id="nav-alerts-n" style="display:none"></span></button>
+  <button type="button" class="nav-item" data-view="power">⚡ Power</button>
+  <button type="button" class="nav-item" data-view="production">⚙️ Production</button>
+  <button type="button" class="nav-item" data-view="shipping">🚂 Shipping</button>
+  <button type="button" class="nav-item" data-view="players">👷 Players</button>
+  <button type="button" class="nav-item" data-view="saves">💾 Saves</button>
+  <button type="button" class="fsall" id="fs-btn"></button>
+</nav>
 <div class="container">
-  <aside class="sidebar" id="sidebar">
-    <div class="logo">GamezNET <span>Satisfactory</span></div>
-    <div>
-      <div class="section-title">Views</div>
-      <div class="nav-item active" data-view="map">Factory</div>
-      <div class="nav-item" data-view="join">How to join</div>
-      <div class="nav-item" data-view="overview">Overview</div>
-      <div class="nav-item" data-view="alerts">Alerts<span class="pill bad" id="nav-alerts-n" style="display:none"></span></div>
-      <div class="nav-item" data-view="power">Power</div>
-      <div class="nav-item" data-view="production">Production</div>
-      <div class="nav-item" data-view="shipping">Shipping</div>
-      <div class="nav-item" data-view="players">Players</div>
-      <div class="nav-item" data-view="saves">Saves</div>
-    </div>
+    <main class="content map-active" id="content">
     <div class="warn" id="frm-warn">Live factory data is temporarily unavailable, usually just after the game server restarts. It normally comes back within a minute.</div>
-    <div id="layers-box">
-      <div class="section-title">Layers</div>
-      <div id="layers"></div>
-    </div>
-    <div id="activity-box" style="display:none">
-      <div class="section-title">Who is building where <span style="opacity:.6;font-weight:400">(15 min)</span></div>
-      <div id="activity-list" class="sidebar-stat"></div>
-    </div>
-    <div>
-      <div class="section-title">Server</div>
-      <div class="sidebar-stat" id="side-status">Loading...</div>
-    </div>
-  </aside>
-
-  <main class="main-content">
-    <div class="header">
-      <div style="display:flex;align-items:center;">
-        <button class="menu-btn" id="menu-btn">☰</button>
-        <div>
-          <div class="header-title" id="hdr-title">Satisfactory</div>
-          <div class="header-meta" id="hdr-meta"></div>
-        </div>
-      </div>
-      <div class="header-meta" id="hdr-right"></div>
-    </div>
-
-    <div class="content map-active" id="content">
       <section class="view active" id="view-map">
         <canvas id="map"></canvas>
         <div class="map-status" id="map-status"></div>
@@ -484,7 +536,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
           <button id="zoom-in" title="Zoom in">+</button>
           <button id="zoom-out" title="Zoom out">−</button>
           <button id="zoom-fit" title="Home: show the whole map" aria-label="Home"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block;margin:auto"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></button>
-          <button id="map-full" title="Full screen">⛶</button>
+          <button id="map-full" title="Map only: the map fills the whole window, no tabs">⤢</button>
           <div id="height-box" class="hbox" style="display:none" title="Height cutaway: hide everything above a level">
             <button id="h-up" title="Up one floor (in view)">▲</button>
             <input type="range" id="h-cut" step="4" aria-label="Height cutaway">
@@ -496,6 +548,16 @@ window.SharedEventSource = window.SharedEventSource || (function () {
         <div class="map-hud" id="hud"></div>
         <div class="tip" id="tip"></div>
         <aside class="mpanel" id="mpanel"></aside>
+        <div class="map-side" id="map-side">
+          <div id="layers-box">
+            <div class="section-title" id="layers-toggle" title="Show or hide layers">Layers</div>
+            <div id="layers"></div>
+          </div>
+          <div id="activity-box" style="display:none">
+            <div class="section-title">Who is building where <span style="opacity:.6;font-weight:400">(15 min)</span></div>
+            <div id="activity-list" class="sidebar-stat"></div>
+          </div>
+        </div>
       </section>
 
       <section class="view" id="view-join">
@@ -640,8 +702,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
           <a id="scim-link" href="#" target="_blank" rel="noopener">open the latest autosave</a>.
         </div>
       </section>
-    </div>
-  </main>
+    </main>
 </div>
 
 <script>
@@ -695,7 +756,21 @@ window.SharedEventSource = window.SharedEventSource || (function () {
   // ── Views ──
   let activeView = 'map';
   document.querySelectorAll('.nav-item').forEach(n => n.onclick = () => showView(n.dataset.view));
-  $('menu-btn').onclick = () => $('sidebar').classList.toggle('open');
+  // Tab-bar full screen (2026-12 redesign): hero art dimmed behind, tabs pinned.
+  function setFull(on) {
+    document.body.classList.toggle('fs', on);
+    $('fs-btn').textContent = on ? '✕ Exit full screen' : '⛶ Full screen';
+    $('fs-btn').title = on ? 'Exit full screen (Esc)' : 'Full screen: tabs and content fill the window';
+    window.dispatchEvent(new Event('resize'));
+  }
+  $('fs-btn').onclick = () => setFull(!document.body.classList.contains('fs'));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.fullscreenElement && !document.body.classList.contains('map-max') && document.body.classList.contains('fs')) setFull(false); });
+  setFull(false);
+  try { if (localStorage.getItem('sf.layersCollapsed') === '1') $('map-side').classList.add('collapsed'); } catch {}
+  $('layers-toggle').onclick = () => {
+    const c = $('map-side').classList.toggle('collapsed');
+    try { localStorage.setItem('sf.layersCollapsed', c ? '1' : '0'); } catch {}
+  };
   // Page in the URL (?view=…, like zKillMap): a refresh or a shared link reopens it,
   // Back/Forward walk the pages. Other query params (share, alert, mode) are kept. 2026-11-30.
   function viewUrl(v, def, push) {
@@ -715,7 +790,6 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     document.querySelectorAll('.view').forEach(s => s.classList.toggle('active', s.id === 'view-' + v));
     $('content').classList.toggle('map-active', v === 'map');
     $('layers-box').style.display = v === 'map' ? '' : 'none';
-    $('sidebar').classList.remove('open');
     if (v === 'map') resize();
     openStream();   // map frames on the map, stats-only on Overview/Power/Production, none elsewhere
     refreshView();
@@ -725,14 +799,15 @@ window.SharedEventSource = window.SharedEventSource || (function () {
   async function loadStatus() {
     try {
       const s = await getJSON(`${API}/status`);
+      $('hero-dot').className = 'dot ' + (s.online ? 'up' : 'down');
       if (!s.online) { $('hdr-meta').innerHTML = 'Server offline'; $('side-status').textContent = 'Server offline'; return s; }
       const tick = s.tickRate == null ? '' : `<span class="pill ${s.struggling ? 'bad' : 'ok'}">${fmt(s.tickRate, 1)} tick/s</span>`;
       $('hdr-title').textContent = s.session || 'Satisfactory';
       $('hdr-meta').innerHTML = `Tier ${s.techTier ?? '?'}${s.gamePhase ? ' · ' + esc(s.gamePhase) : ''} · ${s.players}/${s.playerLimit} online${s.paused ? '<span class="pill mid">PAUSED</span>' : ''}${tick}`;
       const hrs = s.playSeconds ? Math.floor(s.playSeconds / 3600) : null;
-      $('side-status').innerHTML = `Session <strong>${esc(s.session)}</strong><br>Play time <strong>${hrs != null ? fmt(hrs) + ' h' : '–'}</strong><br>Last backup <strong>${s.lastBackup ? new Date(s.lastBackup.created_at).toLocaleString() : 'none'}</strong>`;
+      $('side-status').innerHTML = `Play time <strong>${hrs != null ? fmt(hrs) + ' h' : '–'}</strong> · Last backup <strong>${s.lastBackup ? new Date(s.lastBackup.created_at).toLocaleString() : 'none'}</strong>`;
       return s;
-    } catch { $('hdr-meta').textContent = 'Status unavailable'; }
+    } catch { $('hdr-meta').textContent = 'Status unavailable'; $('hero-dot').className = 'dot down'; }
   }
   async function loadFrm() {
     try { const f = await getJSON(`${API}/frm`); $('frm-warn').classList.toggle('visible', !f.up); return f.up; } catch { return false; }
