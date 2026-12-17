@@ -4130,6 +4130,8 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       const nonSteamIconMap = [
         [/world of warcraft:? forever/i, '/static/wow-forever.png'],
         [/world of warcraft/i, '/static/WoW_icon.svg'],
+        [/league of legends/i, '/static/lol-tab.png'],
+        [/path of exile 2/i, '/static/poe2-tab.png'],
       ];
       function nonSteamIcon(game) {
         for (const [re, url] of nonSteamIconMap) if (re.test(game)) return url;
