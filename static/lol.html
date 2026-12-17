@@ -102,6 +102,11 @@
   .pcs b { font-size:14px; } .k-hi { color:#f0d58c; } .k-good { color:#5fe0c6; } .k-low { color:#c9ced6; }
   .pit { display:flex; gap:3px; align-items:center; } .pit img, .pit i { width:26px; height:26px; border-radius:5px; background:#141d28; display:block; border:1px solid #1d2733; }
   .pit .tr { margin-left:5px; } .pit .tr img, .pit .tr i { border-radius:50%; }
+  /* Normal card: two lines per player (stats, then items) so names get room; full screen keeps one line. */
+  body:not(.bigmode) .pr { grid-template-columns:auto auto minmax(0,1fr) auto auto; grid-template-areas:'pc sp pn pk cs' 'pc sp it it it'; row-gap:4px; }
+  body:not(.bigmode) .pr .pc { grid-area:pc; } body:not(.bigmode) .pr .psp { grid-area:sp; } body:not(.bigmode) .pr .pn { grid-area:pn; }
+  body:not(.bigmode) .pr .pk { grid-area:pk; } body:not(.bigmode) .pr .pcs { grid-area:cs; } body:not(.bigmode) .pr .pit { grid-area:it; justify-content:flex-end; }
+  body:not(.bigmode) .pit img, body:not(.bigmode) .pit i { width:22px; height:22px; }
   @media (max-width:600px) { .pr { grid-template-columns:auto minmax(0,1fr) auto; } .psp, .pcs { display:none; } .pit { grid-column:1 / -1; } .scoreb { grid-template-columns:1fr; } }
   body.bigmode .card.live.big { display:flex; flex-direction:column; } body.bigmode .card.live.big .lv2 { flex:1; } body.bigmode .card.live.big .side { display:flex; flex-direction:column; }
   body.bigmode .card.live.big .pr { flex:1; max-height:150px; padding:10px 16px; gap:16px; } body.bigmode .card.live.big .pc img { width:64px; height:64px; }
