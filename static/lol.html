@@ -67,9 +67,11 @@
   .lv { display:grid; grid-template-columns:1fr 1fr; gap:10px; } @media (max-width:600px){ .lv { grid-template-columns:1fr; } }
   .lv .p { display:flex; gap:6px; align-items:center; padding:3px 0; font-size:13px; } .lv .p img { width:26px; height:26px; border-radius:5px; }
   .lv .p .sp { width:16px; height:16px; border-radius:3px; } .lv .p.me { color:var(--accent); font-weight:600; }
-  .mast { display:flex; gap:10px; flex-wrap:wrap; } .mast div { text-align:center; font-size:11px; color:var(--muted); width:58px; }
-  .mast img { width:46px; height:46px; border-radius:50%; border:2px solid var(--border); display:block; margin:0 auto 2px; }
-  .mast b { color:var(--text); display:block; font-size:12px; }
+  .mast-h { margin:14px 0 6px; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+  .cl-inline { margin-left:auto; display:flex; align-items:center; gap:8px; } .cl-inline img { width:30px !important; height:30px !important; border-radius:50%; }
+  .mast { display:flex; gap:6px; overflow-x:auto; padding-bottom:4px; } .mast div { text-align:center; font-size:10px; color:var(--muted); flex:0 0 44px; }
+  .mast img { width:34px; height:34px; border-radius:50%; border:2px solid var(--border); display:block; margin:0 auto 2px; }
+  .mast b { color:var(--text); display:block; font-size:11px; }
   .empty { color:var(--muted); font-size:13px; padding:8px 0; }
   .foot { grid-column:1 / -1; color:var(--muted); font-size:11px; }
   #tip { position:fixed; z-index:50; max-width:300px; background:#0b1016; border:1px solid #2a3746; border-radius:8px; padding:8px 10px; font-size:12px; line-height:1.45; color:var(--text); pointer-events:none; box-shadow:0 6px 24px rgba(0,0,0,.5); white-space:pre-line; }
@@ -258,6 +260,14 @@
     if (SEL === name) renderProfile();
   }
 
+  // League client state (lobby, queue, champ select) as a pill in the profile header; the
+  // full card is only for a live game, where the 10-player lineup needs the room.
+  function clientInline(p) {
+    const c = p.client, ph = c && PHASE[c.phase];
+    if (!ph || p.live) return '';
+    const party = c.party && c.party.length > 1 ? `Party: ${c.party.map(m => m.riotId + (m.leader ? ' (leader)' : '')).join(', ')}` : '';
+    return `<div class="cl-inline" ${party ? `data-tip="t:${esc(party)}"` : ''}>${c.champId ? `<img src="${champImg(c.champId)}" alt="" data-tip="c:${c.champId}">` : ''}<span class="pill ${ph[1]}">${esc(ph[0])}${qLabel(c.queue) ? ' · ' + esc(qLabel(c.queue)) : ''}${c.party && c.party.length > 1 ? ` · party of ${c.party.length}` : ''}</span></div>`;
+  }
   function renderProfile() {
     const p = PROFILE, a = p.account;
     const ranks = ['RANKED_SOLO_5x5', 'RANKED_FLEX_SR'].map(q => {
@@ -266,17 +276,11 @@
         <div class="s">${r ? `${r.wins}W ${r.losses}L · ${Math.round(100 * r.wins / Math.max(1, r.wins + r.losses))}%${r.hotStreak ? ' · on a streak' : ''}` : 'No games this split'}</div></div>`;
     }).join('');
     let html = `<div class="card"><div class="hdr"><img src="${iconImg(a.icon)}" alt=""><div><div class="nm">${esc(a.gameName)} <small>#${esc(a.tagLine)}</small></div>
-      <div class="muted">${esc(a.player)} · ${a.main ? 'Main' : 'Alt'} · Level ${a.level ?? '?'}</div></div></div>
+      <div class="muted">${esc(a.player)} · ${a.main ? 'Main' : 'Alt'} · Level ${a.level ?? '?'}</div></div>${clientInline(p)}</div>
       ${p.accounts.length > 1 ? `<div class="achips">${p.accounts.map(x => `<button data-acct="${esc(x.puuid)}" class="${x.puuid === p.viewing ? 'on' : ''}">${esc(x.riotId)}${x.main ? ' · main' : ''}${p.live && p.live.accountPuuid === x.puuid ? ' · in game' : ''}</button>`).join('')}</div>` : ''}
-      <div class="ranks">${ranks}</div></div>`;
-    if (p.client && PHASE[p.client.phase] && !p.live) {
-      const c = p.client;
-      html += `<div class="card live"><h3>League client <span>${esc(PHASE[c.phase][0])}${qLabel(c.queue) ? ' · ' + esc(qLabel(c.queue)) : ''}</span></h3>
-        ${c.champId ? `<div class="lv"><div class="p me"><img src="${champImg(c.champId)}" alt=""> ${esc(champName(c.champId))}</div></div>` : ''}
-        ${c.party && c.party.length > 1 ? `<div class="muted" style="margin-top:6px">Party: ${c.party.map(m => esc(m.riotId) + (m.leader ? ' (leader)' : '')).join(', ')}</div>` : ''}</div>`;
-    }
+      <div class="ranks">${ranks}</div>
+      ${p.mastery.length ? `<div class="mast-h">Champion mastery</div><div class="mast">${p.mastery.map(m => `<div data-tip="t:${esc(`${champName(m.champId)}\nMastery ${m.level} · ${m.points.toLocaleString()} points${m.lastPlay ? '\nLast played ' + ago(m.lastPlay) : ''}`)}"><img src="${champImg(m.champId)}" alt=""><b>${m.points >= 1000 ? Math.round(m.points / 1000) + 'k' : m.points}</b>M${m.level}</div>`).join('')}</div>` : ''}</div>`;
     if (p.live) html += liveCard(p.live);
-    if (p.mastery.length) html += `<div class="card"><h3>Champion mastery</h3><div class="mast">${p.mastery.map(m => `<div><img src="${champImg(m.champId)}" alt="" data-tip="c:${m.champId}"><b>${m.points >= 1000 ? Math.round(m.points / 1000) + 'k' : m.points}</b>M${m.level}</div>`).join('')}</div></div>`;
     html += `<div class="card"><h3>Stats by mode <span>last ${p.matches.length} games</span></h3><div id="mstats"></div></div>`;
     const others = PLAYERS.filter(x => x.player !== a.player);
     if (others.length) html += `<div class="card"><h3>Compare <select class="cmp-sel" id="cmpsel"><option value="">pick a player…</option>${others.map(x => `<option ${CMP === x.player ? 'selected' : ''}>${esc(x.player)}</option>`).join('')}</select></h3><div id="cmp"><div class="muted">Side by side with another linked player, over each one's last 20 games.</div></div></div>`;
