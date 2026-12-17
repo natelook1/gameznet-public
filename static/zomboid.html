@@ -282,12 +282,12 @@
     /* ── 2026-12 redesign: hero banner + tab strip (matches poe2/lol) ── */
     html, body { display: block; height: auto; min-height: 100%; overflow: visible; }
     html { overflow-y: auto; }
-    .hero { position: sticky; top: 0; z-index: 0; isolation: isolate; height: clamp(240px, 26vw, 360px); overflow: hidden; background: linear-gradient(160deg, #2b3a24, #141a13 60%, #3a1414); }
-    .hero .bg { position: absolute; inset: -6%; background: url('zomboid-art/hero.jpg') center 62%/cover no-repeat; animation: pzdrift 38s ease-in-out infinite alternate; will-change: transform; }
+    .hero { position: sticky; top: 0; z-index: 0; isolation: isolate; height: 280px; overflow: hidden; background: linear-gradient(160deg, #2b3a24, #141a13 60%, #3a1414); }
+    .hero .bg { position: absolute; inset: -6%; background: url('zomboid-art/hero.jpg') center 78%/cover no-repeat; animation: pzdrift 38s ease-in-out infinite alternate; will-change: transform; }
     .hero .bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,.55), transparent 45%, transparent 65%, rgba(0,0,0,.5)); }
     @keyframes pzdrift { 0% { transform: scale(1); } 50% { transform: scale(1.06) translate(-1.5%,-1%); } 100% { transform: scale(1.03) translate(1.5%,.5%); } }
     .hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 70%, color-mix(in srgb, var(--bg) 55%, transparent) 92%, var(--bg)); pointer-events: none; }
-    .hero-over { position: absolute; top: 0; left: 0; right: 0; height: clamp(240px, 26vw, 360px); z-index: 1; pointer-events: none; }
+    .hero-over { position: absolute; top: 0; left: 0; right: 0; height: 280px; z-index: 1; pointer-events: none; }
     .hero-over h1 { position: absolute; left: 28px; bottom: 84px; z-index: 2; font: 400 42px/1.05 var(--display); color: #fff; text-shadow: 0 3px 14px #000; }
     .hero-over h1 span { color: var(--accent); }
     .hero-over .meta { position: absolute; right: 28px; bottom: 84px; z-index: 2; text-align: right; color: #d6d9de; font-size: 12px; line-height: 1.7; text-shadow: 0 1px 4px #000; }
