@@ -162,7 +162,7 @@
   .hist span { font-size:10px; color:var(--muted); margin-top:3px; } .gold { color:#f5d77a; }
   .ar-augs { display:flex; flex-wrap:wrap; gap:6px; } .ar-augs div { display:flex; align-items:center; gap:3px; font-size:11px; color:var(--muted); } .ar-augs img { width:28px; height:28px; border-radius:6px; }
   .mast-h { margin:14px 0 6px; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
-  .cl-inline { margin-left:auto; display:flex; align-items:center; gap:8px; } .cl-inline img { width:30px !important; height:30px !important; border-radius:50%; }
+  .cl-inline { display:flex; align-items:center; gap:8px; } .cl-inline img { width:30px !important; height:30px !important; border-radius:50%; }
   .mast { display:flex; gap:6px; overflow-x:auto; padding-bottom:4px; } .mast div { text-align:center; font-size:10px; color:var(--muted); flex:0 0 44px; }
   .mast img { width:34px; height:34px; border-radius:50%; border:2px solid var(--border); display:block; margin:0 auto 2px; }
   .mast b { color:var(--text); display:block; font-size:11px; }
@@ -384,11 +384,21 @@
     // still arriving, keep the live card instead of dropping it (it blanked full screen).
     const keepLive = v => (!v.live && PROFILE && PROFILE.live && PROFILE.account && v.account && PROFILE.account.player === v.account.player
       && FEED && !FEED.none && Date.now() - gameAt < 20000) ? { ...v, live: PROFILE.live } : v;
-    const fresh = v => { if (SEL === name && profilePath() === path) { const y = scrollY; PROFILE = keepLive(v); renderProfile(); scrollTo(0, y); } };
+    // A client phase change (lobby -> queue -> champ select) only touches the header pill:
+    // swap that alone instead of re-rendering the page (which shifted it and closed open
+    // scoreboards). Anything else re-renders, keeping the scroll position.
+    const sansClient = x => JSON.stringify({ ...x, client: null });
+    const fresh = v => { if (SEL !== name || profilePath() !== path) return;
+      v = keepLive(v);
+      if (PROFILE && $('clpill') && sansClient(v) === sansClient(PROFILE)) { PROFILE = v; $('clpill').innerHTML = clientInline(v); return; }
+      const y = scrollY; PROFILE = v; renderProfile(); scrollTo(0, y); };
     let v;
     try { v = await cachedCall(path, force ? 0 : 60000, fresh); }
     catch (x) { $('main').innerHTML = `<div class="card"><div class="err">${esc(x.message)}</div></div>`; return; }
-    if (SEL === name && profilePath() === path) { PROFILE = keepLive(v); renderProfile(); }
+    if (SEL === name && profilePath() === path) {
+      if (force && PROFILE && JSON.stringify(PROFILE) === JSON.stringify(keepLive(v))) return;   // already on screen; fresh() handles changes
+      PROFILE = keepLive(v); renderProfile();
+    }
   }
   const profilePath = () => '/api/lol/player/' + encodeURIComponent(SEL) + (VIEW ? '?account=' + encodeURIComponent(VIEW) : '');
 
@@ -408,7 +418,7 @@
         <div class="s">${r ? `${r.wins}W ${r.losses}L · ${Math.round(100 * r.wins / Math.max(1, r.wins + r.losses))}%${r.hotStreak ? ' · on a streak' : ''}` : 'No games this split'}</div></div>`;
     }).join('');
     let html = `<div class="card"><div class="hdr"><img src="${iconImg(a.icon)}" alt=""><div><div class="nm">${esc(a.gameName)} <small>#${esc(a.tagLine)}</small></div>
-      <div class="muted">${esc(a.player)} · ${a.main ? 'Main' : 'Alt'} · Level ${a.level ?? '?'}</div></div>${clientInline(p)}</div>
+      <div class="muted">${esc(a.player)} · ${a.main ? 'Main' : 'Alt'} · Level ${a.level ?? '?'}</div></div><span id="clpill" style="margin-left:auto">${clientInline(p)}</span></div>
       ${p.accounts.length > 1 ? `<div class="achips">${p.accounts.map(x => `<button data-acct="${esc(x.puuid)}" class="${x.puuid === p.viewing ? 'on' : ''}">${esc(x.riotId)}${x.main ? ' · main' : ''}${p.live && p.live.accountPuuid === x.puuid ? ' · in game' : ''}</button>`).join('')}</div>` : ''}
       <div class="ranks">${ranks}</div>
       ${p.mastery.length ? `<div class="mast-h">Champion mastery</div><div class="mast">${p.mastery.map(m => `<div data-tip="t:${esc(`${champName(m.champId)}\nMastery ${m.level} · ${m.points.toLocaleString()} points${m.lastPlay ? '\nLast played ' + ago(m.lastPlay) : ''}`)}"><img src="${champImg(m.champId)}" alt=""><b>${m.points >= 1000 ? Math.round(m.points / 1000) + 'k' : m.points}</b>M${m.level}</div>`).join('')}</div>` : ''}</div>`;
