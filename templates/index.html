@@ -4079,6 +4079,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       _evLastAt = Date.now();
       try { const list = JSON.parse(e.data); renderOnline(list); if (_gznBus) _gznBus.postMessage({ topic: 'players', data: list }); } catch {}
     });
+    _evStream.addEventListener('lolgame', e => { try { if (_gznBus) _gznBus.postMessage({ topic: 'lolgame', data: JSON.parse(e.data) }); } catch {} });
   }
   async function refreshOnline(force) {
     if (!state.provisioned) return;

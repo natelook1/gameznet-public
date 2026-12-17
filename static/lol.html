@@ -572,7 +572,7 @@
     const on = g.account && PROFILE && g.account !== PROFILE.account.riotId ? ` on ${esc(g.account)}` : '';
     const t0 = F ? Date.now() - F.time * 1000 - (F.age || 0) : (g.start ? g.start : Date.now() - g.length * 1000);
     return `<div class="card live ${F ? 'fed' : ''} ${BIG ? 'big' : ''}" id="livecard"><h3>In game now${on} <span>${esc((DD && DD.queues[g.queueId]) || g.gameMode)} · <b data-since="${t0}">${dur(F ? F.time : since)}</b>
-        ${F ? '<i class="livedot" data-tip="t:Live from the game, every 5 s"></i>' : ''}<button class="b sm" id="bigbtn" data-tip="t:${BIG ? 'Exit full screen (Esc)' : 'Full screen, for a second monitor'}">${BIG ? '✕' : '⛶'}</button></span></h3>
+        ${F ? '<i class="livedot" data-tip="t:Live from the game, pushed as it changes (about every 2 s)"></i>' : ''}<button class="b sm" id="bigbtn" data-tip="t:${BIG ? 'Exit full screen (Esc)' : 'Full screen, for a second monitor'}">${BIG ? '✕' : '⛶'}</button></span></h3>
       ${F && !others.length ? liveBoard(g, F, teams, row) : others.length ? `<div>${g.participants.map(row).join('')}</div>` : `<div class="lv"><div>${teams[0].map(row).join('')}</div><div>${teams[1].map(row).join('')}</div></div>`}
       ${F ? '' : '<div class="muted" style="margin-top:8px;font-size:12px">K/D/A, CS and items show when someone in this game runs GamezNET on their PC.</div>'}</div>`;
   }
@@ -601,7 +601,7 @@
       if (document.visibilityState === 'hidden' || feedFor !== SEL) return;
       try { const f = await call('/api/lol/ingame/' + encodeURIComponent(SEL)); const had = !!(FEED && !FEED.none); FEED = f; if (!f.none || had) drawLive(); } catch {}
     };
-    tick(); feedTimer = setInterval(tick, 5000);
+    tick(); feedTimer = setInterval(() => { if (Date.now() - gameAt > 12000) tick(); }, 5000);   // fallback while the stream is quiet
   }
 
   async function boot() {
@@ -649,10 +649,28 @@
   // player's state changes (lobby, queue, in game, closed), reload the list within ~1 s, and
   // the open profile if it's that player. The 120 s poll stays as the fallback (and mobile).
   let lolSig = '', lolBusAt = 0, lolT = null;
+  let gameAt = 0;
+  function onLolGame(f) {
+    gameAt = Date.now();
+    const L = PROFILE && PROFILE.live; if (!L || feedFor !== SEL) return;
+    const ids = new Set(L.participants.map(p => String(p.riotId || '').toLowerCase()).filter(Boolean));
+    if (!f.players.some(p => ids.has(p.riotId.toLowerCase()))) return;
+    FEED = f; drawLive();
+  }
+  // Mobile / standalone: no shell to relay, so open the stream here.
+  if (window.parent === window && window.EventSource && GZN_TOKEN) {
+    try { const es = new EventSource(API + '/api/events/stream?token=' + encodeURIComponent(GZN_TOKEN));
+      es.addEventListener('lolgame', e => { try { onLolGame(JSON.parse(e.data)); } catch {} });
+      es.addEventListener('players', e => { try { busPlayers(JSON.parse(e.data)); } catch {} }); } catch {}
+  }
   if (window.BroadcastChannel) new BroadcastChannel('gzn-bus').onmessage = e => {
-    if (!e.data || e.data.topic !== 'players' || !STATUS || !STATUS.key) return;
+    if (e.data && e.data.topic === 'lolgame') return onLolGame(e.data.data);
+    if (e.data && e.data.topic === 'players') busPlayers(e.data.data);
+  };
+  function busPlayers(list) {
+    if (!STATUS || !STATUS.key) return;
     lolBusAt = Date.now();
-    const rows = (e.data.data || []).filter(p => p.online !== false && /league of legends/i.test(p.game || '')).map(p => p.name + '=' + (p.game_detail || ''));
+    const rows = (list || []).filter(p => p.online !== false && /league of legends/i.test(p.game || '')).map(p => p.name + '=' + (p.game_detail || ''));
     const sig = rows.sort().join('|'); if (sig === lolSig) return;
     const changed = new Set([...lolSig.split('|'), ...rows].filter(x => x && !(lolSig.split('|').includes(x) && rows.includes(x))).map(x => x.split('=')[0]));
     lolSig = sig;
@@ -660,7 +678,7 @@
       loadPlayers(true).catch(() => {});
       if (SEL && changed.has(SEL)) loadProfile(true);
     }, 800);
-  };
+  }
   setInterval(() => { if (STATUS && STATUS.key && document.visibilityState === 'visible' && Date.now() - lolBusAt > 180000) loadPlayers(true).catch(() => {}); }, 120000);
 </script>
 </body>
