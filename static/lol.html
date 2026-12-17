@@ -93,13 +93,13 @@
   .pr.t100 { box-shadow:inset 3px 0 0 #3d8bff; } .pr.t200 { box-shadow:inset 3px 0 0 #c8414f; }
   .pr.me { border-color:#c8aa6e; box-shadow:inset 3px 0 0 #c8aa6e, 0 0 14px #c8aa6e33; } .pr.me .pn b { color:#f0d58c; }
   .pr.dead { filter:grayscale(.85); } .pr.dead .pc img { opacity:.5; }
-  .role { display:inline-block; font:700 9px/1 inherit; font-style:normal; letter-spacing:.08em; text-transform:uppercase; color:#c8aa6e; border:1px solid #c8aa6e66; border-radius:4px; padding:2px 4px; margin-right:6px; vertical-align:2px; }
+  .pn img.role { float:left; width:16px; height:16px; margin:1px 6px 0 0; opacity:.9; }
   .pr.kflash { animation:kfl 10s ease-out; } @keyframes kfl { 0% { background-color:#f0d58c55; box-shadow:0 0 22px #f0d58c88; } 100% { } }
   .newit { position:relative; display:block; } .newit img { animation:nit 10s ease-out; border-color:#f0d58c !important; } @keyframes nit { 0%,40% { box-shadow:0 0 0 2px #f0d58c, 0 0 14px #f0d58c; transform:scale(1.12); } 100% { box-shadow:none; transform:none; } }
   .evlog { display:flex; gap:8px; overflow-x:auto; margin:-4px 0 12px; padding-bottom:4px; } .ev { flex:0 0 auto; display:flex; align-items:center; gap:5px; font-size:12px; background:#0d141c; border:1px solid #1d2733; border-radius:8px; padding:4px 9px; }
   .ev.t100 { border-left:3px solid #3d8bff; } .ev.t200 { border-left:3px solid #c8414f; } .ev .et { color:var(--muted); font-size:10.5px; margin-right:2px; } .ev img { width:20px; height:20px; border-radius:4px; }
   .ev .evc { border-radius:50%; } .kx { color:#ff7b86; } .mk { color:#f0d58c; }
-  body.bigmode .card.live.big .evlog { flex-direction:row; } body.bigmode .card.live.big .ev { font-size:15px; } body.bigmode .card.live.big .ev img { width:28px; height:28px; } body.bigmode .card.live.big .role { font-size:12px; }
+  body.bigmode .card.live.big .evlog { flex-direction:row; } body.bigmode .card.live.big .ev { font-size:15px; } body.bigmode .card.live.big .ev img { width:28px; height:28px; } body.bigmode .card.live.big .pn img.role { width:22px; height:22px; }
   .pc { position:relative; } .pc img { width:42px; height:42px; border-radius:50%; border:2px solid #2a3644; display:block; }
   .pc em { position:absolute; left:50%; bottom:-6px; transform:translateX(-50%); font:700 10px/1 inherit; font-style:normal; background:#0b1118; border:1px solid #c8aa6e; color:#f0e6d2; border-radius:8px; padding:2px 5px; }
   .pc .rs { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:16px; color:#ff7b86; text-shadow:0 0 6px #000; }
@@ -552,7 +552,26 @@
     const ob = t => { const o = F.obj[t];
       return [['towers', '🗼', 'Towers'], ['dragons', '🐉', 'Dragons'], ['grubs', '🪲', 'Voidgrubs'], ['heralds', '👁', 'Rift Herald'], ['barons', '🟣', 'Baron'], ['inhibs', '⛩', 'Inhibitors']]
         .filter(([k]) => o[k] || k === 'towers' || k === 'dragons' || k === 'barons').map(([k, ic, nm]) => `<span class="ob ${o[k] ? 'on' : ''}" data-tip="t:${nm}: ${o[k]}">${ic}<b>${o[k]}</b></span>`).join(''); };
-    const roleOf = p => { const f = fp(p); if (!f) return 9; return f.pos in ROLE ? ROLE[f.pos] : f.smite ? 1 : 9; };
+    // Roles: the game feed's position when it has one (often blank for other players), else
+    // the best-scoring assignment of the 5 roles: Smite = jungle, a support item = support,
+    // marksman + farm = ADC, mages/assassins mid, fighters/tanks top.
+    const RM = new Map();
+    for (const t of teams) {
+      const sc = t.map(p => { const f = fp(p) || {}, tags = (DD && DD.champions[p.champId] && DD.champions[p.champId].tags) || [], sp = p.spells || [];
+        const csm = (f.cs || 0) / mins, supItem = (f.items || []).some(i => [3865, 3866, 3867, 3869, 3870, 3871, 3876, 3877].includes(i)), smite = sp.includes(11) || f.smite;
+        const has = x => tags.includes(x), fix = f.pos in ROLE ? ROLE[f.pos] : -1;
+        return [0, 1, 2, 3, 4].map(r => (r === fix ? 500 : 0) + [
+          (has('Fighter') ? 25 : 0) + (has('Tank') ? 20 : 0) + (sp.includes(12) ? 12 : 0) + (smite ? -200 : 0),
+          (smite ? 200 : 0),
+          (has('Mage') ? 25 : 0) + (has('Assassin') ? 22 : 0) + (smite ? -200 : 0),
+          (has('Marksman') ? 45 : 0) + (sp.includes(7) ? 15 : 0) + (csm > 5 ? 10 : 0) + (supItem ? -80 : 0) + (smite ? -200 : 0),
+          (supItem ? 120 : 0) + (has('Support') ? 25 : 0) + (csm < 2.5 && F.time > 300 ? 30 : 0) + (sp.includes(3) ? 12 : 0) + (smite ? -200 : 0)][r]); });
+      let best = null, bs = -1e9;
+      const perm = (a, i) => { if (i === a.length) { const v = a.reduce((x, r, k) => x + sc[k][r], 0); if (v > bs) { bs = v; best = [...a]; } return; }
+        for (let j = i; j < a.length; j++) { [a[i], a[j]] = [a[j], a[i]]; perm(a, i + 1); [a[i], a[j]] = [a[j], a[i]]; } };
+      if (t.length === 5) { perm([0, 1, 2, 3, 4], 0); t.forEach((p, k) => RM.set(p, best[k])); }
+    }
+    const roleOf = p => RM.has(p) ? RM.get(p) : 9;
     teams = teams.map(t => [...t].sort((a, b) => roleOf(a) - roleOf(b)));
     const now = Date.now();
     const kc = r => r >= 4 ? 'k-hi' : r >= 2.5 ? 'k-good' : r >= 1.5 ? '' : 'k-low';
@@ -564,7 +583,7 @@
       return `<div class="pr t${p.team} ${me(p) ? 'me' : ''} ${f.dead ? 'dead' : ''} ${kill ? 'kflash' : ''}" style="--spl:url('${DDR}/img/champion/centered/${key}_0.jpg')">
         <div class="pc"><img src="${champImg(p.champId)}" alt="" data-tip="c:${p.champId}"><em>${f.level}</em>${f.dead ? `<span class="rs">${f.respawn}</span>` : ''}</div>
         <div class="psp"><img src="${spellImg(p.spells[0])}" alt="" data-tip="s:${p.spells[0]}"><img src="${spellImg(p.spells[1])}" alt="" data-tip="s:${p.spells[1]}"></div>
-        <div class="pn">${rl < 5 ? `<em class="role">${ROLE_TXT[rl]}</em>` : ''}<b>${esc((p.riotId || 'Hidden').split('#')[0])}</b><span>${esc(champName(p.champId))}${f.dead ? ' · <i class="dd">dead</i>' : ''}</span></div>
+        <div class="pn">${rl < 5 ? `<img class="role" src="https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-clash/global/default/assets/images/position-selector/positions/icon-position-${['top', 'jungle', 'middle', 'bottom', 'utility'][rl]}.png" alt="${ROLE_TXT[rl]}" data-tip="t:${ROLE_TXT[rl]}">` : ''}<b>${rl < 5 ? '' : ''}${esc((p.riotId || 'Hidden').split('#')[0])}</b><span>${esc(champName(p.champId))}${f.dead ? ' · <i class="dd">dead</i>' : ''}</span></div>
         <div class="pk"><b class="${kc(kda)}">${f.k}<i>/</i><span class="dn">${f.d}</span><i>/</i>${f.a}</b><span>${kda.toFixed(1)} KDA · ${kp}% KP</span></div>
         <div class="pcs"><b>${f.cs}</b><span>${(f.cs / mins).toFixed(1)}/m</span></div>
         <div class="pit">${[0,1,2,3,4,5].map(i => !f.items[i] ? '<i></i>' : (newIt.get(f.items[i]) || 0) > now ? `<span class="newit">${itemTag(f.items[i])}</span>` : itemTag(f.items[i])).join('')}<span class="tr">${f.items[6] ? itemTag(f.items[6]) : '<i></i>'}</span></div></div>`; };
