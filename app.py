@@ -275,7 +275,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.22.1"
+VERSION = "1.22.2"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -287,7 +287,7 @@ def _write_config(data):
     os.replace(tmp_path, CONFIG_FILE)
 SERVER_PUBLIC_KEY = "SLG8saonFoQ+B8x59SBeHCXouLTpVhyEYPqiUZoGqgI="
 SERVER_ENDPOINT = "vpn.looknet.ca:51820"  # DNS-only, kept on the home WAN IP by the swarm ddns stack
-ALLOWED_IPS = "192.168.8.0/24, 192.168.30.0/24"
+ALLOWED_IPS = "192.168.8.0/24, 192.168.30.58/32"  # game-only: VPN subnet + gamez-vm (2026-12-17)
 PING_TARGET = "192.168.30.58"  # gamez-vm; the router (.30.1) is closed to guests since 2026-12-14. Server can override via pingTarget.
 _IPV4_RE = re.compile(r"^(?:\d{1,3}\.){3}\d{1,3}$")
 PORT = 7734
