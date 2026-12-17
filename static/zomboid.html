@@ -3682,6 +3682,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     });
     function pzSetFull(on) {
       document.body.classList.toggle('fs', on);
+      try { if (window.parent !== window) window.parent.gznGameFullscreen?.(on, window); } catch (_) {}
       const b = document.getElementById('fs-btn');
       b.textContent = on ? '✕ Exit full screen' : '⛶ Full screen';
       b.title = on ? 'Exit full screen (Esc)' : 'Full screen: tabs and content fill the window';
@@ -3691,6 +3692,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     document.getElementById('fs-btn').addEventListener('click', () => pzSetFull(!document.body.classList.contains('fs')));
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.fullscreenElement && document.body.classList.contains('fs')) pzSetFull(false); });
     pzSetFull(false);
+    window.addEventListener('message', e => { if (e.data && e.data.gznFullscreen === false && document.body.classList.contains('fs')) pzSetFull(false); });
 
     function toggleMapFullscreen() {
       const el = document.getElementById('map-inner');

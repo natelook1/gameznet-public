@@ -139,6 +139,8 @@
   ::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-thumb { background: #2a3746; border-radius: 4px; } ::-webkit-scrollbar-thumb:hover { background: #3a4a5e; }
   ::-webkit-scrollbar-corner { background: transparent; }
+  .tabs .fs-btn { margin-left:auto; border:1px solid #2a303a; border-radius:6px; padding:5px 10px; margin-bottom:6px; font-size:13px; }
+  .tabs .fs-btn:hover { color:var(--text); }
 </style>
 </head>
 <body>
@@ -149,7 +151,7 @@
   <img class="logo" src="https://cdn.cloudflare.steamstatic.com/steam/apps/2694490/logo.png" alt="Path of Exile 2">
   <div class="meta" id="meta">&nbsp;</div>
 </header>
-<nav class="tabs" id="tabs"><button data-tab="overview">Overview</button><button data-tab="leveling">Leveling</button><button data-tab="builds">Builds</button><button data-tab="economy">Economy</button></nav>
+<nav class="tabs" id="tabs"><button data-tab="overview">Overview</button><button data-tab="leveling">Leveling</button><button data-tab="builds">Builds</button><button data-tab="economy">Economy</button><button id="fs-btn" class="fs-btn" type="button">⛶ Full screen</button></nav>
 <div class="wrap pane" data-pane="overview">
   <div class="stack">
     <section class="card">
@@ -716,6 +718,20 @@
   }
   load();
   setInterval(() => { if (!document.hidden) load(); }, 30000);
+</script>
+<script>
+  // Full screen: the host app floats this page over a blurred backdrop (same as WoW).
+  (() => {
+    const b = document.getElementById('fs-btn');
+    function setFull(on) {
+      document.body.classList.toggle('fs', on);
+      b.textContent = on ? '\u2715 Exit full screen' : '\u26F6 Full screen';
+      try { if (window.parent !== window) window.parent.gznGameFullscreen?.(on, window); } catch (_) {}
+    }
+    b.onclick = () => setFull(!document.body.classList.contains('fs'));
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('fs')) setFull(false); });
+    window.addEventListener('message', e => { if (e.data && e.data.gznFullscreen === false && document.body.classList.contains('fs')) setFull(false); });
+  })();
 </script>
 </body>
 </html>

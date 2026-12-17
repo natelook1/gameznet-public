@@ -283,7 +283,7 @@
   import { h, render } from '/vendor/preact.mjs';
   import { useState, useEffect, useRef } from '/vendor/hooks.mjs';
   import htm from '/vendor/htm.mjs';
-  import { WowTab } from '/wow.js?v=1.22.5';
+  import { WowTab } from '/wow.js?v=1.22.6';
   const html = htm.bind(h);
 
   // Direct to the API host, not via the CF Pages worker (Workers quota).
@@ -1771,5 +1771,31 @@
 
   render(html`<${App} />`, document.getElementById('root'));
 </script>
+<script>
+/* Game pages (zomboid, satisfactory) call this from their Full screen button so the
+   frame covers the whole window: no app header, tabs or server strip. 2026-12-17. */
+window.gznGameFullscreen = function (on, win) {
+  let bd = document.getElementById('gzn-fs-backdrop');
+  if (!bd) {
+    bd = document.createElement('div'); bd.id = 'gzn-fs-backdrop';
+    bd.onclick = () => { for (const f of document.querySelectorAll('iframe.gzn-fs-frame')) f.contentWindow.postMessage({ gznFullscreen: false }, '*'); };
+    document.body.appendChild(bd);
+  }
+  for (const f of document.querySelectorAll('iframe')) {
+    if (f.contentWindow === win) f.classList.toggle('gzn-fs-frame', !!on);
+  }
+  const any = !!document.querySelector('iframe.gzn-fs-frame');
+  bd.style.display = any ? 'block' : 'none';
+  document.documentElement.classList.toggle('gzn-game-fs', any);
+};
+</script>
+<style>
+/* Same look as the WoW tab's fullscreen: a floating panel over the blurred app. */
+#gzn-fs-backdrop { display: none; position: fixed; inset: 0; background: rgba(7, 9, 15, 0.6); backdrop-filter: blur(4px); z-index: 2147482999; }
+iframe.gzn-fs-frame { position: fixed !important; top: 4vh !important; left: 4vw !important; width: 92vw !important; height: 92vh !important; max-width: none !important; min-height: 0 !important; margin: 0 !important;
+  border: 1px solid rgba(255,255,255,0.14) !important; border-radius: 8px !important; box-shadow: 0 16px 60px rgba(0,0,0,0.8) !important; z-index: 2147483000 !important; background: #0c0f0b; }
+@media (max-width: 1000px) { iframe.gzn-fs-frame { top: 2vh !important; left: 2vw !important; width: 96vw !important; height: 96vh !important; } }
+html.gzn-game-fs, html.gzn-game-fs body { overflow: hidden !important; }
+</style>
 </body>
 </html>

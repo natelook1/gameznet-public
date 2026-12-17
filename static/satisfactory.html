@@ -759,6 +759,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
   // Tab-bar full screen (2026-12 redesign): hero art dimmed behind, tabs pinned.
   function setFull(on) {
     document.body.classList.toggle('fs', on);
+    try { if (window.parent !== window) window.parent.gznGameFullscreen?.(on, window); } catch (_) {}
     $('fs-btn').textContent = on ? '✕ Exit full screen' : '⛶ Full screen';
     $('fs-btn').title = on ? 'Exit full screen (Esc)' : 'Full screen: tabs and content fill the window';
     window.dispatchEvent(new Event('resize'));
@@ -766,6 +767,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
   $('fs-btn').onclick = () => setFull(!document.body.classList.contains('fs'));
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.fullscreenElement && !document.body.classList.contains('map-max') && document.body.classList.contains('fs')) setFull(false); });
   setFull(false);
+  window.addEventListener('message', e => { if (e.data && e.data.gznFullscreen === false && document.body.classList.contains('fs')) setFull(false); });
   try { if (localStorage.getItem('sf.layersCollapsed') === '1') $('map-side').classList.add('collapsed'); } catch {}
   $('layers-toggle').onclick = () => {
     const c = $('map-side').classList.toggle('collapsed');
