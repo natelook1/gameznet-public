@@ -12,7 +12,7 @@
   .top { background:linear-gradient(180deg,#101a26,#0a0e14); border-bottom:1px solid #1d2a38; padding:18px 28px 14px; display:flex; align-items:center; gap:14px; }
   .top h1 { margin:0; font-size:20px; font-weight:600; letter-spacing:.04em; color:var(--accent); }
   .top .meta { margin-left:auto; color:var(--muted); font-size:12px; text-align:right; }
-  .wrap { max-width:1280px; margin:0 auto; padding:16px 28px 40px; display:grid; grid-template-columns:320px minmax(0,1fr); gap:18px; }
+  .wrap { position:relative; z-index:2; max-width:1280px; margin:0 auto; padding:16px 28px 40px; display:grid; grid-template-columns:320px minmax(0,1fr); gap:18px; }
   @media (max-width: 860px) { .wrap { grid-template-columns:1fr; padding:12px; } .top { padding:14px 12px; } }
   .stack { display:flex; flex-direction:column; gap:18px; min-width:0; }
   .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px 18px; }
@@ -81,8 +81,8 @@
   .aug { width:18px !important; height:18px !important; border-radius:50% !important; background:#1a2230; }
   /* Banner, styled after the POE2 page: slow drift, rising hextech sparks, a glow behind the logo.
      lol-art/hero.jpg is Nate's banner; until it exists the gradient underneath shows. */
-  .hero { position:relative; height:clamp(160px, 20vw, 360px); overflow:hidden; background:#04080d; isolation:isolate; margin-bottom:4px; }
-  .hero .bg { position:absolute; inset:-6%; background:url('lol-art/hero.jpg') left center/cover no-repeat,
+  .hero { position:sticky; top:0; z-index:0; height:clamp(160px, 20vw, 360px); overflow:hidden; background:#04080d; isolation:isolate; margin-bottom:4px; }
+  .hero .bg { position:absolute; inset:-6%; background:url('lol-art/hero.jpg?v=2') left center/cover no-repeat,
     radial-gradient(ellipse at 22% 70%, rgba(10,200,185,.28), transparent 55%), radial-gradient(ellipse at 80% 10%, rgba(200,155,60,.18), transparent 50%),
     linear-gradient(160deg, #0a1a24 0%, #05101a 45%, #020509 100%); will-change:transform; animation:drift 40s ease-in-out infinite alternate; }
   @keyframes drift { 0% { transform:scale(1) translate(0,0); } 50% { transform:scale(1.06) translate(-1.5%,-1%); } 100% { transform:scale(1.03) translate(1.5%,.5%); } }
