@@ -654,10 +654,19 @@
   // player's state changes (lobby, queue, in game, closed), reload the list within ~1 s, and
   // the open profile if it's that player. The 120 s poll stays as the fallback (and mobile).
   let lolSig = '', lolBusAt = 0, lolT = null;
-  let gameAt = 0;
+  let gameAt = 0, liveRetryAt = 0;
   function onLolGame(f) {
     gameAt = Date.now();
-    const L = PROFILE && PROFILE.live; if (!L || feedFor !== SEL) return;
+    const L = PROFILE && PROFILE.live;
+    if (!L) {
+      // A game started after this profile loaded (Riot's spectator data can also lag the
+      // first minute): when the feed has one of this player's accounts, refetch the
+      // profile so the live card appears. At most every 20 s.
+      const mine = new Set(((PROFILE && PROFILE.accounts) || []).map(a => String(a.riotId || '').toLowerCase()));
+      if (PROFILE && f.players.some(p => mine.has(p.riotId.toLowerCase())) && Date.now() - liveRetryAt > 20000) { liveRetryAt = Date.now(); loadProfile(true); }
+      return;
+    }
+    if (feedFor !== SEL) return;
     const ids = new Set(L.participants.map(p => String(p.riotId || '').toLowerCase()).filter(Boolean));
     if (!f.players.some(p => ids.has(p.riotId.toLowerCase()))) return;
     FEED = f; drawLive();
