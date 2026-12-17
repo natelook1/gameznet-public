@@ -81,6 +81,33 @@
   .objs { margin-bottom:8px; } .livedot { display:inline-block; width:7px; height:7px; border-radius:50%; background:#5fe0c6; margin:0 6px; animation:lpulse 1.6s infinite; vertical-align:middle; }
   @keyframes lpulse { 50% { opacity:.3; } } .card.live h3 .b.sm { margin-left:8px; padding:2px 8px; }
   @media (max-width:600px) { .lv .p { flex-wrap:wrap; } .items.lit { width:100%; padding-left:32px; } }
+  .scoreb { display:grid; grid-template-columns:1fr minmax(120px, 260px) 1fr; gap:14px; align-items:center; margin:4px 0 14px; }
+  .sbt { display:flex; align-items:center; gap:14px; padding:8px 14px; border-radius:10px; } .sbt.t100 { background:linear-gradient(90deg,#1d4f8f55,transparent); } .sbt.t200 { background:linear-gradient(270deg,#8f1d2a55,transparent); justify-content:flex-end; }
+  .sbn { font-size:34px; font-weight:800; line-height:1; } .t100 .sbn { color:#6cb6ff; } .t200 .sbn { color:#ff7b86; }
+  .obs { display:flex; gap:10px; flex-wrap:wrap; } .ob { font-size:14px; opacity:.4; display:flex; align-items:center; gap:3px; } .ob.on { opacity:1; } .ob b { font-size:13px; color:var(--text); }
+  .sbm { text-align:center; } .sbm span { font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); } .kbar { height:8px; border-radius:4px; background:#c8414f; overflow:hidden; margin-bottom:4px; } .kbar i { display:block; height:100%; background:#3d8bff; transition:width .6s; }
+  .lv2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; } @media (max-width:900px){ .lv2 { grid-template-columns:1fr; } }
+  .side h4 { margin:0 0 6px; font-size:11px; letter-spacing:.1em; text-transform:uppercase; } .side.t100 h4 { color:#6cb6ff; } .side.t200 h4 { color:#ff7b86; }
+  .pr { position:relative; display:grid; grid-template-columns:auto auto minmax(0,1fr) auto auto auto; gap:10px; align-items:center; padding:7px 10px; margin-bottom:6px; border-radius:9px; overflow:hidden;
+    background:linear-gradient(90deg, #0d141ccc 30%, #0d141cf2 60%), var(--spl) 0 22% / 60% auto no-repeat, #0d141c; border:1px solid #1d2733; }
+  .pr.t100 { box-shadow:inset 3px 0 0 #3d8bff; } .pr.t200 { box-shadow:inset 3px 0 0 #c8414f; }
+  .pr.me { border-color:#c8aa6e; box-shadow:inset 3px 0 0 #c8aa6e, 0 0 14px #c8aa6e33; } .pr.me .pn b { color:#f0d58c; }
+  .pr.dead { filter:grayscale(.85); } .pr.dead .pc img { opacity:.5; }
+  .pc { position:relative; } .pc img { width:42px; height:42px; border-radius:50%; border:2px solid #2a3644; display:block; }
+  .pc em { position:absolute; left:50%; bottom:-6px; transform:translateX(-50%); font:700 10px/1 inherit; font-style:normal; background:#0b1118; border:1px solid #c8aa6e; color:#f0e6d2; border-radius:8px; padding:2px 5px; }
+  .pc .rs { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:16px; color:#ff7b86; text-shadow:0 0 6px #000; }
+  .psp { display:flex; flex-direction:column; gap:2px; } .psp img { width:19px; height:19px; border-radius:4px; display:block; }
+  .pn { min-width:0; } .pn b { display:block; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .pn span { font-size:11.5px; color:var(--muted); } .dd { color:#ff7b86; font-style:normal; }
+  .pk, .pcs { text-align:right; line-height:1.15; white-space:nowrap; } .pk b { font-size:16px; display:inline-flex; align-items:baseline; } .pk b i, .pk b span { display:inline !important; } .pk i { color:var(--muted); font-style:normal; margin:0 2px; } .pk .dn { color:#ff7b86; } .pk span, .pcs span { display:block; font-size:10.5px; color:var(--muted); }
+  .pcs b { font-size:14px; } .k-hi { color:#f0d58c; } .k-good { color:#5fe0c6; } .k-low { color:#c9ced6; }
+  .pit { display:flex; gap:3px; align-items:center; } .pit img, .pit i { width:26px; height:26px; border-radius:5px; background:#141d28; display:block; border:1px solid #1d2733; }
+  .pit .tr { margin-left:5px; } .pit .tr img, .pit .tr i { border-radius:50%; }
+  @media (max-width:600px) { .pr { grid-template-columns:auto minmax(0,1fr) auto; } .psp, .pcs { display:none; } .pit { grid-column:1 / -1; } .scoreb { grid-template-columns:1fr; } }
+  body.bigmode .card.live.big { display:flex; flex-direction:column; } body.bigmode .card.live.big .lv2 { flex:1; } body.bigmode .card.live.big .side { display:flex; flex-direction:column; }
+  body.bigmode .card.live.big .pr { flex:1; max-height:150px; padding:10px 16px; gap:16px; } body.bigmode .card.live.big .pc img { width:64px; height:64px; }
+  body.bigmode .card.live.big .psp img { width:28px; height:28px; } body.bigmode .card.live.big .pn b { font-size:20px; } body.bigmode .card.live.big .pn span { font-size:14px; }
+  body.bigmode .card.live.big .pk b { font-size:24px; } body.bigmode .card.live.big .pk span, body.bigmode .card.live.big .pcs span { font-size:13px; } body.bigmode .card.live.big .pcs b { font-size:20px; }
+  body.bigmode .card.live.big .pit img, body.bigmode .card.live.big .pit i { width:40px; height:40px; } body.bigmode .card.live.big .sbn { font-size:54px; } body.bigmode .card.live.big .ob { font-size:20px; } body.bigmode .card.live.big .ob b { font-size:18px; }
   body.bigmode .card.live.big { position:fixed; inset:0; z-index:50; margin:0; border-radius:0; overflow:auto; padding:24px 32px; background:#070b11; }
   body.bigmode .card.live.big .lv .p { font-size:17px; padding:8px 0; } body.bigmode .card.live.big .lv .p img { width:44px; height:44px; }
   body.bigmode .card.live.big .lv .p .sp { width:24px; height:24px; } body.bigmode .card.live.big .items.lit img, body.bigmode .card.live.big .items.lit i { width:32px !important; height:32px !important; }
@@ -99,6 +126,9 @@
   .cmp-head { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px; } .cmp-head .b { margin-left:auto; }
   .topc .tc { display:flex; align-items:center; gap:8px; background:var(--card2); border:1px solid var(--border); border-radius:8px; padding:5px 10px 5px 5px; }
   .topc .tc b { display:block; font-size:12.5px; color:var(--text); } .topc .tc span { font-size:11px; color:var(--muted); } .topc.col { flex-direction:column; align-items:stretch; }
+  .st-none { color:var(--muted); font-size:13px; padding-top:8px; }
+  .st-two .ar-hd { flex-direction:column; align-items:stretch; gap:8px; } .st-two .hist { flex:none; height:48px; } .st-two .st-big { font-size:22px; }
+  .ar-augs img { background:#1b2533; padding:3px; }
   .ar-hd { display:flex; gap:18px; align-items:flex-end; justify-content:space-between; }
   .hist { display:flex; gap:4px; align-items:flex-end; height:64px; flex:0 1 220px; } .hist div { flex:1; height:100%; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; }
   .hist i { width:100%; border-radius:3px 3px 0 0; background:#3a4656; display:block; } .hist i.top { background:#2a9d8f; } .hist i.p1 { background:linear-gradient(#f5d77a,#c8a2ff); }
@@ -416,12 +446,12 @@
       : `<span class="${best(a, b) ? 'best' : ''}">${a == null ? '–' : f(a)}</span><span class="st-vs">vs</span><span class="${best(b, a) ? 'best' : ''}">${b == null ? '–' : f(b)}</span>`}</div></div>`;
   }
   function headline(s) {
-    if (!s) return '<div class="st-big muted">no games</div>';
+    if (!s) return '<div class="st-none">no games</div>';
     if (s.ar) { const mx = Math.max(1, ...s.hist);
       return `<div class="ar-hd"><div><div class="st-big">#${s.place.toFixed(1)}<small> avg place</small></div>
         <div class="st-sub"><b class="gold">${s.hist[0]}</b> first${s.hist[0] === 1 ? '' : 's'} · ${pct(s.top, s.n)}% top 4</div></div>
         <div class="hist">${s.hist.map((c, i) => `<div data-tip="t:${i + 1}${['st','nd','rd'][i] || 'th'} place · ${plural(c, 'game')}"><i class="${i === 0 ? 'p1' : i < 4 ? 'top' : ''}" style="height:${Math.max(4, 100 * c / mx)}%"></i><span>${i + 1}</span></div>`).join('')}</div></div>
-        ${s.augs.length ? `<div class="mast-h">Most taken augments</div><div class="ar-augs">${s.augs.map(([id, c]) => `<div>${augTag(+id)}<span>×${c}</span></div>`).join('')}</div>` : ''}`; }
+        ${s.augs.length && !CMPP ? `<div class="mast-h">Most taken augments</div><div class="ar-augs">${s.augs.map(([id, c]) => `<div>${augTag(+id)}<span>×${c}</span></div>`).join('')}</div>` : ''}`; }
     const w = pct(s.w, s.n);
     return `<div class="st-big ${w >= 50 ? 'pos' : 'neg'}">${w}%<small> win rate</small></div><div class="wl"><i style="width:${w}%"></i></div><div class="st-sub">${s.w}W ${s.n - s.w}L</div>`;
   }
@@ -500,6 +530,33 @@
     } catch (x) { el.innerHTML = `<div class="err">${esc(x.message)}</div>`; }
   }
 
+  // Live scoreboard (game feed present): kill score and objectives up top, then one row per
+  // player on a faded champion splash: level ring, spells, K/D/A (coloured by ratio), kill
+  // participation, CS and CS/min, items with the trinket set apart, and a respawn timer.
+  function liveBoard(g, F, teams, row) {
+    const fp = p => F.players.find(x => p.riotId && x.riotId.toLowerCase() === p.riotId.toLowerCase())
+      || F.players.find(x => x.team === p.team && DD && DD.champions[p.champId] && x.champ.toLowerCase() === String(DD.champions[p.champId].id).toLowerCase());
+    const mins = Math.max(1, F.time / 60), k1 = F.obj[100].kills, k2 = F.obj[200].kills, share = k1 + k2 ? Math.round(100 * k1 / (k1 + k2)) : 50;
+    const ob = t => { const o = F.obj[t];
+      return [['towers', '🗼', 'Towers'], ['dragons', '🐉', 'Dragons'], ['grubs', '🪲', 'Voidgrubs'], ['heralds', '👁', 'Rift Herald'], ['barons', '🟣', 'Baron'], ['inhibs', '⛩', 'Inhibitors']]
+        .filter(([k]) => o[k] || k === 'towers' || k === 'dragons' || k === 'barons').map(([k, ic, nm]) => `<span class="ob ${o[k] ? 'on' : ''}" data-tip="t:${nm}: ${o[k]}">${ic}<b>${o[k]}</b></span>`).join(''); };
+    const kc = r => r >= 4 ? 'k-hi' : r >= 2.5 ? 'k-good' : r >= 1.5 ? '' : 'k-low';
+    const me = p => p.riotId && PROFILE && PROFILE.account.riotId === p.riotId;
+    const prow = (p, tk) => { const f = fp(p); if (!f) return row(p);
+      const key = DD && DD.champions[p.champId] ? DD.champions[p.champId].id : '';
+      const kda = (f.k + f.a) / Math.max(1, f.d), kp = tk ? Math.round(100 * (f.k + f.a) / tk) : 0;
+      return `<div class="pr t${p.team} ${me(p) ? 'me' : ''} ${f.dead ? 'dead' : ''}" style="--spl:url('${DDR}/img/champion/centered/${key}_0.jpg')">
+        <div class="pc"><img src="${champImg(p.champId)}" alt="" data-tip="c:${p.champId}"><em>${f.level}</em>${f.dead ? `<span class="rs">${f.respawn}</span>` : ''}</div>
+        <div class="psp"><img src="${spellImg(p.spells[0])}" alt="" data-tip="s:${p.spells[0]}"><img src="${spellImg(p.spells[1])}" alt="" data-tip="s:${p.spells[1]}"></div>
+        <div class="pn"><b>${esc((p.riotId || 'Hidden').split('#')[0])}</b><span>${esc(champName(p.champId))}${f.dead ? ' · <i class="dd">dead</i>' : ''}</span></div>
+        <div class="pk"><b class="${kc(kda)}">${f.k}<i>/</i><span class="dn">${f.d}</span><i>/</i>${f.a}</b><span>${kda.toFixed(1)} KDA · ${kp}% KP</span></div>
+        <div class="pcs"><b>${f.cs}</b><span>${(f.cs / mins).toFixed(1)}/m</span></div>
+        <div class="pit">${[0,1,2,3,4,5].map(i => f.items[i] ? itemTag(f.items[i]) : '<i></i>').join('')}<span class="tr">${f.items[6] ? itemTag(f.items[6]) : '<i></i>'}</span></div></div>`; };
+    return `<div class="scoreb"><div class="sbt t100"><span class="sbn">${k1}</span><div class="obs">${ob(100)}</div></div>
+        <div class="sbm"><div class="kbar"><i style="width:${share}%"></i></div><span>kills</span></div>
+        <div class="sbt t200"><div class="obs">${ob(200)}</div><span class="sbn">${k2}</span></div></div>
+      <div class="lv2"><div class="side t100"><h4>Blue side</h4>${teams[0].map(p => prow(p, k1)).join('')}</div><div class="side t200"><h4>Red side</h4>${teams[1].map(p => prow(p, k2)).join('')}</div></div>`;
+  }
   function liveCard(g) {
     const since = g.start ? Math.max(0, (Date.now() - g.start) / 1000) : g.length;
     const teams = [100, 200].map(t => g.participants.filter(p => p.team === t));
@@ -516,8 +573,7 @@
     const t0 = F ? Date.now() - F.time * 1000 - (F.age || 0) : (g.start ? g.start : Date.now() - g.length * 1000);
     return `<div class="card live ${F ? 'fed' : ''} ${BIG ? 'big' : ''}" id="livecard"><h3>In game now${on} <span>${esc((DD && DD.queues[g.queueId]) || g.gameMode)} · <b data-since="${t0}">${dur(F ? F.time : since)}</b>
         ${F ? '<i class="livedot" data-tip="t:Live from the game, every 5 s"></i>' : ''}<button class="b sm" id="bigbtn" data-tip="t:${BIG ? 'Exit full screen (Esc)' : 'Full screen, for a second monitor'}">${BIG ? '✕' : '⛶'}</button></span></h3>
-      ${F && !others.length ? `<div class="lv objs">${objRow(100)}${objRow(200)}</div>` : ''}
-      ${others.length ? `<div>${g.participants.map(row).join('')}</div>` : `<div class="lv"><div>${teams[0].map(row).join('')}</div><div>${teams[1].map(row).join('')}</div></div>`}
+      ${F && !others.length ? liveBoard(g, F, teams, row) : others.length ? `<div>${g.participants.map(row).join('')}</div>` : `<div class="lv"><div>${teams[0].map(row).join('')}</div><div>${teams[1].map(row).join('')}</div></div>`}
       ${F ? '' : '<div class="muted" style="margin-top:8px;font-size:12px">K/D/A, CS and items show when someone in this game runs GamezNET on their PC.</div>'}</div>`;
   }
 
