@@ -81,7 +81,7 @@
   .objs { margin-bottom:8px; } .livedot { display:inline-block; width:7px; height:7px; border-radius:50%; background:#5fe0c6; margin:0 6px; animation:lpulse 1.6s infinite; vertical-align:middle; }
   @keyframes lpulse { 50% { opacity:.3; } } .card.live h3 .b.sm { margin-left:8px; padding:2px 8px; }
   @media (max-width:600px) { .lv .p { flex-wrap:wrap; } .items.lit { width:100%; padding-left:32px; } }
-  .scoreb { display:grid; grid-template-columns:1fr minmax(120px, 260px) 1fr; gap:14px; align-items:center; margin:4px 0 14px; }
+  .scoreb { display:grid; grid-template-columns:1fr minmax(220px, 380px) 1fr; gap:14px; align-items:center; margin:4px 0 14px; }
   .sbt { display:flex; align-items:center; gap:14px; padding:8px 14px; border-radius:10px; } .sbt.t100 { background:linear-gradient(90deg,#1d4f8f55,transparent); } .sbt.t200 { background:linear-gradient(270deg,#8f1d2a55,transparent); justify-content:flex-end; }
   .sbn { font-size:34px; font-weight:800; line-height:1; } .t100 .sbn { color:#6cb6ff; } .t200 .sbn { color:#ff7b86; }
   .obs { display:flex; gap:10px; flex-wrap:wrap; } .ob { font-size:14px; opacity:.4; display:flex; align-items:center; gap:3px; } .ob.on { opacity:1; } .ob b { font-size:13px; color:var(--text); }
@@ -100,6 +100,21 @@
   .ev.t100 { border-left:3px solid #3d8bff; } .ev.t200 { border-left:3px solid #c8414f; } .ev .et { color:var(--muted); font-size:10.5px; margin-right:2px; } .ev img { width:20px; height:20px; border-radius:4px; }
   .ev .evc { border-radius:50%; } .kx { color:#ff7b86; } .mk { color:#f0d58c; }
   body.bigmode .card.live.big .evlog { flex-direction:row; } body.bigmode .card.live.big .ev { font-size:15px; } body.bigmode .card.live.big .ev img { width:28px; height:28px; } body.bigmode .card.live.big .pn img.role { width:22px; height:22px; }
+  .bt { margin-top:10px; } .bt-h { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:8px; }
+  .btcs { display:flex; gap:4px; flex-wrap:wrap; } .btc { width:26px; height:26px; border-radius:50%; cursor:pointer; opacity:.45; border:2px solid transparent; } .btc.on { opacity:1; border-color:#c8aa6e; }
+  .btc.t100 { box-shadow:0 2px 0 #3d8bff; } .btc.t200 { box-shadow:0 2px 0 #c8414f; } .btg { width:100%; height:40px; display:block; } .btgl { font-size:11px; margin:2px 0 8px; }
+  .btl { display:flex; flex-wrap:wrap; gap:8px 4px; align-items:center; } .btm { display:flex; align-items:center; gap:3px; background:#0d141c; border:1px solid #1d2733; border-radius:8px; padding:4px 7px; }
+  .btm::after { content:'›'; color:var(--muted); margin-left:4px; } .btm:last-child::after { content:''; } .btt { font-size:10.5px; color:var(--muted); margin-right:3px; }
+  .bti img { width:24px; height:24px; border-radius:5px; display:block; } .bti.done img { width:32px; height:32px; box-shadow:0 0 0 1px #c8aa6e; } .bti.sold { position:relative; opacity:.5; } .bti.sold::after { content:''; position:absolute; left:-2px; right:-2px; top:50%; border-top:2px solid #ff7b86; transform:rotate(-20deg); }
+  .spawns { display:flex; gap:6px; justify-content:center; margin-top:8px; flex-wrap:wrap; } .sp-t.up { order:-1; } .sp-n { font-size:11px; } .sp-t { font-size:12.5px; color:var(--muted); background:#0d141c; border:1px solid #1d2733; border-radius:999px; padding:3px 11px; }
+  .sp-t b { color:var(--text); font-variant-numeric:tabular-nums; } .sp-t.up { border-color:#c8aa6e; color:#f0d58c; box-shadow:0 0 10px #c8aa6e44; } .sp-t.up b { color:#f0d58c; }
+  body.bigmode .card.live.big .sp-t { font-size:17px; padding:5px 16px; }
+  .oic { width:18px; height:18px; vertical-align:-4px; filter:drop-shadow(0 0 2px #000); } .ev img.oic { width:20px; height:20px; border-radius:0; }
+  body.bigmode .card.live.big .oic { width:26px; height:26px; }
+  .bpath { margin-top:12px; } .bp-h { margin-bottom:8px; font-size:13px; } .bp-h .muted { font-size:11.5px; }
+  .chg { animation:chg .7s ease-out; } @keyframes chg { 0% { opacity:.25; filter:brightness(1.8); } 100% { opacity:1; filter:none; } }
+  .evin { animation:evin .5s ease-out; } @keyframes evin { 0% { opacity:0; transform:translateX(-14px); } 100% { opacity:1; transform:none; } }
+  .kbar i { transition:width .8s ease; } .pr { transition:filter .6s, opacity .6s; } .pr.dead { transition:filter .6s; }
   .pc { position:relative; } .pc img { width:42px; height:42px; border-radius:50%; border:2px solid #2a3644; display:block; }
   .pc em { position:absolute; left:50%; bottom:-6px; transform:translateX(-50%); font:700 10px/1 inherit; font-style:normal; background:#0b1118; border:1px solid #c8aa6e; color:#f0e6d2; border-radius:8px; padding:2px 5px; }
   .pc .rs { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:16px; color:#ff7b86; text-shadow:0 0 6px #000; }
@@ -365,11 +380,15 @@
   async function loadProfile(force) {
     const name = SEL, path = '/api/lol/player/' + encodeURIComponent(name) + (VIEW ? '?account=' + encodeURIComponent(VIEW) : '');
     if (!cget(path)) $('main').innerHTML = '<div class="card"><div class="empty">Loading…</div></div>';
-    const fresh = v => { if (SEL === name && profilePath() === path) { const y = scrollY; PROFILE = v; renderProfile(); scrollTo(0, y); } };
+    // Riot's spectator lookup sometimes misses a game for a moment; while the game feed is
+    // still arriving, keep the live card instead of dropping it (it blanked full screen).
+    const keepLive = v => (!v.live && PROFILE && PROFILE.live && PROFILE.account && v.account && PROFILE.account.player === v.account.player
+      && FEED && !FEED.none && Date.now() - gameAt < 20000) ? { ...v, live: PROFILE.live } : v;
+    const fresh = v => { if (SEL === name && profilePath() === path) { const y = scrollY; PROFILE = keepLive(v); renderProfile(); scrollTo(0, y); } };
     let v;
     try { v = await cachedCall(path, force ? 0 : 60000, fresh); }
     catch (x) { $('main').innerHTML = `<div class="card"><div class="err">${esc(x.message)}</div></div>`; return; }
-    if (SEL === name && profilePath() === path) { PROFILE = v; renderProfile(); }
+    if (SEL === name && profilePath() === path) { PROFILE = keepLive(v); renderProfile(); }
   }
   const profilePath = () => '/api/lol/player/' + encodeURIComponent(SEL) + (VIEW ? '?account=' + encodeURIComponent(VIEW) : '');
 
@@ -538,20 +557,70 @@
           <td><img src="${champImg(p.champId)}" alt="" data-tip="c:${p.champId}"></td><td class="n" data-tip="t:${esc(`Level ${p.level}${p.position && !ar ? ' · ' + p.position.toLowerCase() : ''}\nGold ${(p.gold || 0).toLocaleString()} · vision ${p.vision ?? 0}${p.taken ? `\nDamage taken ${p.taken.toLocaleString()}` : ''}${p.heal || p.shield ? `\nHeal/shield on allies ${((p.heal || 0) + (p.shield || 0)).toLocaleString()}` : ''}`)}">${esc(p.riotId)}${p.player && p.player !== PROFILE.account.player ? ` <span class="gz">(${esc(p.player)})</span>` : ''}</td>
           <td>${p.k}/${p.d}/${p.a}</td><td>${p.cs} CS</td><td>${(p.dmg / 1000).toFixed(1)}k dmg</td>
           <td>${(p.spells || []).map(sp => spellImg(sp) ? `<img src="${spellImg(sp)}" alt="" data-tip="s:${sp}">` : '').join('')}${p.items.map(i => i ? itemTag(i) : '').join('')}${(p.augments || []).map(augTag).join('')}</td></tr>`).join('');
-      }).join('')}</table>`;
+      }).join('')}</table><div class="bt" id="bt-${id}"><button class="b sm" id="btb-${id}">📜 Build timeline</button></div>`;
+      $('btb-' + id).onclick = () => buildTimeline(id, m, Math.max(0, m.participants.findIndex(p => p.player === PROFILE.account.player)));
     } catch (x) { el.innerHTML = `<div class="err">${esc(x.message)}</div>`; }
+  }
+  // Build timeline: one player's item buys in order, by game minute (undos removed, sells
+  // struck through, finished items larger), with their gold per minute as a small chart.
+  async function buildTimeline(id, m, who) {
+    const box = $('bt-' + id); box.innerHTML = '<div class="muted">Loading timeline…</div>';
+    let t; try { t = await cachedCall('/api/lol/match/' + encodeURIComponent(id) + '/timeline', Infinity); } catch (x) { box.innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }
+    const ev = [];
+    for (const e of t.items[who] || []) { if (e.k === 'u') { const j = ev.map(x => x.k === 'b' && x.id === e.id).lastIndexOf(true); if (j >= 0) ev.splice(j, 1); continue; } ev.push(e); }
+    const groups = []; for (const e of ev) { const mm = Math.floor(e.t / 60); const g = groups[groups.length - 1]; if (g && mm - g.m <= 0) g.e.push(e); else groups.push({ m: mm, e: [e] }); }
+    const gold = t.gold[who] || [], gmax = Math.max(1, ...gold);
+    const chips = m.participants.map((p, i) => `<img class="btc ${i === who ? 'on' : ''} t${p.team}" src="${champImg(p.champId)}" alt="" data-i="${i}" data-tip="t:${esc((p.riotId || p.player || '') + ' · ' + champName(p.champId))}">`).join('');
+    box.innerHTML = `<div class="bt-h"><b>Build timeline</b><div class="btcs">${chips}</div></div>
+      ${gold.length > 1 ? `<svg class="btg" viewBox="0 0 ${gold.length - 1} 40" preserveAspectRatio="none"><polyline fill="none" stroke="#c8aa6e" stroke-width="1.5" vector-effect="non-scaling-stroke" points="${gold.map((g, i) => `${i},${40 - 38 * g / gmax}`).join(' ')}"/></svg><div class="muted btgl">Gold over time · ${(gold[gold.length - 1] || 0).toLocaleString()} total</div>` : ''}
+      <div class="btl">${groups.map(g => `<div class="btm"><span class="btt">${g.m}:00</span>${g.e.map(e => { const d = DD && DD.items && DD.items[e.id];
+        return `<span class="bti ${e.k === 's' ? 'sold' : ''} ${d && d.done ? 'done' : ''}" data-tip="t:${esc(`${d ? d.name : 'Item ' + e.id}\n${e.k === 's' ? 'Sold' : 'Bought'} at ${dur(e.t)}`)}">${itemTag(e.id)}</span>`; }).join('')}</div>`).join('') || '<div class="muted">No item events.</div>'}</div>`;
+    box.querySelectorAll('.btc').forEach(c => c.onclick = () => buildTimeline(id, m, +c.dataset.i));
   }
 
   // Live scoreboard (game feed present): kill score and objectives up top, then one row per
   // player on a faded champion splash: level ring, spells, K/D/A (coloured by ratio), kill
   // participation, CS and CS/min, items with the trinket set apart, and a respawn timer.
+  // Objective spawn timers from the game clock and the last kill of each (game feed's 'last').
+  // Spawn rules (season 2026, patch 16.x): dragon 5:00 then 5:00 after a kill (Elder 6:00
+  // once a team has 4), voidgrubs 8:00 once, Rift Herald 16:00 once, Baron 20:00 then 6:00.
+  // Estimates: Riot changes these between seasons; counts tick down locally between pushes.
+  const SPAWN = { dragon: [300, 300], elder: [0, 360], grubs: [480, 0], herald: [960, 0], baron: [1200, 360] };
+  // Objective icons: the game's own minimap art via CommunityDragon.
+  const MMI = 'https://raw.communitydragon.org/latest/game/assets/ux/minimap/icons/';
+  const DRAGON_IC = { fire: 'infernal', water: 'ocean', earth: 'mountain', air: 'cloud', hextech: 'hextech', chemtech: 'chemtech', elder: 'elder' };
+  const objIc = (k, x) => `<img class="oic" src="${MMI}${{ towers: 'tower', dragons: 'dragon', grubs: 'grub', heralds: 'riftherald', barons: 'baron', inhibs: 'inhibitor', elder: 'dragon_elder',
+    dragonT: 'dragon_' + (DRAGON_IC[String(x || '').toLowerCase()] || 'infernal') }[k] || k}.png" alt="">`;
+  function spawnStrip(F) {
+    const t = F.time, L = F.last || {}, base = Date.now() - (F.age || 0), o1 = F.obj[100], o2 = F.obj[200];
+    const soul = o1.dragons >= 4 || o2.dragons >= 4;
+    const chip = (ic, nm, next, gone) => { if (gone) return '';
+      const until = base + (next - t) * 1000;
+      return `<span class="sp-t ${t >= next ? 'up' : ''}" data-tip="t:${nm}${t >= next ? ' is up' : ' spawns at ' + dur(next)} (estimate)">${ic} <span class="sp-n">${nm.replace(' dragon', '')}</span> <b data-until="${until}">${t >= next ? 'up' : dur(next - t)}</b></span>`; };
+    const dNext = L.dragon != null ? L.dragon + (soul ? SPAWN.elder[1] : SPAWN.dragon[1]) : SPAWN.dragon[0];
+    const sig = [dNext, soul, o1.grubs + o2.grubs, o1.heralds + o2.heralds, L.baron, t > 885, t > 1185].join(',');
+    return `<div class="spawns" data-sig="${sig}">${chip(objIc(soul ? 'elder' : 'dragons'), soul ? 'Elder dragon' : 'Dragon', dNext, false)}
+      ${chip(objIc('grubs'), 'Voidgrubs', SPAWN.grubs[0], (o1.grubs + o2.grubs) >= 3 || t > 885)}
+      ${chip(objIc('heralds'), 'Rift Herald', SPAWN.herald[0], (o1.heralds + o2.heralds) > 0 || t > 1185)}
+      ${chip(objIc('barons'), 'Baron', L.baron != null ? L.baron + SPAWN.baron[1] : SPAWN.baron[0], false)}</div>`;
+  }
+  // Live build path for one player (click a portrait to switch): items in the order they
+  // appeared in the feed, with the game time; new ones slide in.
+  function buildPath(F, ps) {
+    const pick = BPSEL || (ps.find(p => p.riotId && PROFILE && PROFILE.account.riotId === p.riotId) || ps[0] || {}).riotId;
+    const p = ps.find(x => x.riotId === pick); if (!p) return '';
+    const b = BUILD[pick] || [];
+    return `<div class="bpath" data-sig="${esc(pick)}:${b.length}"><div class="bp-h"><b>Build path</b> <span class="muted">${esc(String(pick).split('#')[0])} · ${esc(champName(p.champId))} · click a portrait to switch</span></div>
+      <div class="btl">${b.map((e, i) => { const d = DD && DD.items && DD.items[e.id];
+        return `<div class="btm" data-bk="${i}"><span class="btt">${e.t == null ? 'start' : dur(e.t)}</span><span class="bti ${d && d.done ? 'done' : ''}">${itemTag(e.id)}</span></div>`; }).join('') || '<span class="muted">No items yet.</span>'}</div></div>`;
+  }
   function liveBoard(g, F, teams, row) {
     const fp = p => F.players.find(x => p.riotId && x.riotId.toLowerCase() === p.riotId.toLowerCase())
       || F.players.find(x => x.team === p.team && DD && DD.champions[p.champId] && x.champ.toLowerCase() === String(DD.champions[p.champId].id).toLowerCase());
     const mins = Math.max(1, F.time / 60), k1 = F.obj[100].kills, k2 = F.obj[200].kills, share = k1 + k2 ? Math.round(100 * k1 / (k1 + k2)) : 50;
     const ob = t => { const o = F.obj[t];
-      return [['towers', '🗼', 'Towers'], ['dragons', '🐉', 'Dragons'], ['grubs', '🪲', 'Voidgrubs'], ['heralds', '👁', 'Rift Herald'], ['barons', '🟣', 'Baron'], ['inhibs', '⛩', 'Inhibitors']]
-        .filter(([k]) => o[k] || k === 'towers' || k === 'dragons' || k === 'barons').map(([k, ic, nm]) => `<span class="ob ${o[k] ? 'on' : ''}" data-tip="t:${nm}: ${o[k]}">${ic}<b>${o[k]}</b></span>`).join(''); };
+      return [['towers', 'Towers'], ['dragons', 'Dragons'], ['grubs', 'Voidgrubs'], ['heralds', 'Rift Herald'], ['barons', 'Baron'], ['inhibs', 'Inhibitors']]
+        .filter(([k]) => o[k] || k === 'towers' || k === 'dragons' || k === 'barons').map(([k, nm]) => `<span class="ob ${o[k] ? 'on' : ''}" data-tip="t:${nm}: ${o[k]}">${objIc(k)}<b>${o[k]}</b></span>`).join(''); };
     // Roles: the game feed's position when it has one (often blank for other players), else
     // the best-scoring assignment of the 5 roles: Smite = jungle, a support item = support,
     // marksman + farm = ADC, mages/assassins mid, fighters/tanks top.
@@ -580,18 +649,19 @@
       const key = DD && DD.champions[p.champId] ? DD.champions[p.champId].id : '';
       const kda = (f.k + f.a) / Math.max(1, f.d), kp = tk ? Math.round(100 * (f.k + f.a) / tk) : 0;
       const rl = roleOf(p), newIt = FX.items.get(f.riotId) || new Map(), kill = (FX.kills.get(f.riotId) || 0) > now;
-      return `<div class="pr t${p.team} ${me(p) ? 'me' : ''} ${f.dead ? 'dead' : ''} ${kill ? 'kflash' : ''}" style="--spl:url('${DDR}/img/champion/centered/${key}_0.jpg')">
-        <div class="pc"><img src="${champImg(p.champId)}" alt="" data-tip="c:${p.champId}"><em>${f.level}</em>${f.dead ? `<span class="rs">${f.respawn}</span>` : ''}</div>
+      return `<div class="pr t${p.team} ${me(p) ? 'me' : ''} ${f.dead ? 'dead' : ''} ${kill ? 'kflash' : ''}" data-k="${esc(f.riotId)}" style="--spl:url('${DDR}/img/champion/centered/${key}_0.jpg')">
+        <div class="pc" data-f="pc"><img src="${champImg(p.champId)}" alt="" data-tip="c:${p.champId}"><em>${f.level}</em>${f.dead ? `<span class="rs">${f.respawn}</span>` : ''}</div>
         <div class="psp"><img src="${spellImg(p.spells[0])}" alt="" data-tip="s:${p.spells[0]}"><img src="${spellImg(p.spells[1])}" alt="" data-tip="s:${p.spells[1]}"></div>
-        <div class="pn">${rl < 5 ? `<img class="role" src="https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-clash/global/default/assets/images/position-selector/positions/icon-position-${['top', 'jungle', 'middle', 'bottom', 'utility'][rl]}.png" alt="${ROLE_TXT[rl]}" data-tip="t:${ROLE_TXT[rl]}">` : ''}<b>${rl < 5 ? '' : ''}${esc((p.riotId || 'Hidden').split('#')[0])}</b><span>${esc(champName(p.champId))}${f.dead ? ' · <i class="dd">dead</i>' : ''}</span></div>
-        <div class="pk"><b class="${kc(kda)}">${f.k}<i>/</i><span class="dn">${f.d}</span><i>/</i>${f.a}</b><span>${kda.toFixed(1)} KDA · ${kp}% KP</span></div>
-        <div class="pcs"><b>${f.cs}</b><span>${(f.cs / mins).toFixed(1)}/m</span></div>
-        <div class="pit">${[0,1,2,3,4,5].map(i => !f.items[i] ? '<i></i>' : (newIt.get(f.items[i]) || 0) > now ? `<span class="newit">${itemTag(f.items[i])}</span>` : itemTag(f.items[i])).join('')}<span class="tr">${f.items[6] ? itemTag(f.items[6]) : '<i></i>'}</span></div></div>`; };
-    return `<div class="scoreb"><div class="sbt t100"><span class="sbn">${k1}</span><div class="obs">${ob(100)}</div></div>
-        <div class="sbm"><div class="kbar"><i style="width:${share}%"></i></div><span>kills</span></div>
-        <div class="sbt t200"><div class="obs">${ob(200)}</div><span class="sbn">${k2}</span></div></div>
-      ${LOG.length ? `<div class="evlog">${LOG.slice(0, 8).map((e, i) => `<div class="ev t${e.team || 0}" style="opacity:${1 - i * 0.09}"><span class="et">${dur(e.t)}</span>${e.html}</div>`).join('')}</div>` : ''}
-      <div class="lv2"><div class="side t100"><h4>Blue side</h4>${teams[0].map(p => prow(p, k1)).join('')}</div><div class="side t200"><h4>Red side</h4>${teams[1].map(p => prow(p, k2)).join('')}</div></div>`;
+        <div class="pn" data-f="pn">${rl < 5 ? `<img class="role" src="https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-clash/global/default/assets/images/position-selector/positions/icon-position-${['top', 'jungle', 'middle', 'bottom', 'utility'][rl]}.png" alt="${ROLE_TXT[rl]}" data-tip="t:${ROLE_TXT[rl]}">` : ''}<b>${rl < 5 ? '' : ''}${esc((p.riotId || 'Hidden').split('#')[0])}</b><span>${esc(champName(p.champId))}${f.dead ? ' · <i class="dd">dead</i>' : ''}</span></div>
+        <div class="pk" data-f="pk"><b class="${kc(kda)}">${f.k}<i>/</i><span class="dn">${f.d}</span><i>/</i>${f.a}</b><span>${kda.toFixed(1)} KDA · ${kp}% KP</span></div>
+        <div class="pcs" data-f="pcs"><b>${f.cs}</b><span>${(f.cs / mins).toFixed(1)}/m</span></div>
+        <div class="pit" data-f="pit">${[0,1,2,3,4,5].map(i => !f.items[i] ? '<i></i>' : (newIt.get(f.items[i]) || 0) > now ? `<span class="newit">${itemTag(f.items[i])}</span>` : itemTag(f.items[i])).join('')}<span class="tr">${f.items[6] ? itemTag(f.items[6]) : '<i></i>'}</span></div></div>`; };
+    return `<div class="scoreb"><div class="sbt t100"><span class="sbn" data-f="k1">${k1}</span><div class="obs" data-f="o1">${ob(100)}</div></div>
+        <div class="sbm"><div class="kbar"><i data-w="${share}" style="width:${share}%"></i></div><span>kills</span>${spawnStrip(F)}</div>
+        <div class="sbt t200"><div class="obs" data-f="o2">${ob(200)}</div><span class="sbn" data-f="k2">${k2}</span></div></div>
+      ${LOG.length ? `<div class="evlog">${LOG.slice(0, 8).map((e, i) => `<div class="ev t${e.team || 0}" data-ek="${esc(e.key)}" style="opacity:${1 - i * 0.09}"><span class="et">${dur(e.t)}</span>${e.html}</div>`).join('')}</div>` : ''}
+      <div class="lv2"><div class="side t100"><h4>Blue side</h4>${teams[0].map(p => prow(p, k1)).join('')}</div><div class="side t200"><h4>Red side</h4>${teams[1].map(p => prow(p, k2)).join('')}</div></div>
+      ${buildPath(F, [...teams[0], ...teams[1]])}`;
   }
   function liveCard(g) {
     const since = g.start ? Math.max(0, (Date.now() - g.start) / 1000) : g.length;
@@ -619,9 +689,45 @@
   function drawLive() {
     const el = $('livecard'); if (!el || !PROFILE || !PROFILE.live || !el.outerHTML) return;
     const tmp = document.createElement('div'); tmp.innerHTML = liveCard(PROFILE.live);
-    el.replaceWith(tmp.firstElementChild); wireLive();
+    const nu = tmp.firstElementChild;
+    if (!morphLive(el, nu)) { el.replaceWith(nu); wireLive(); }
+    wirePath();
+  }
+  // Soft updates: when the same players are on the board, patch only the fields that changed
+  // (each fades in), slide new event-log entries in and let the kill bar glide, instead of
+  // rebuilding the card (which restarted the glows and flashed the splash art).
+  function morphLive(el, nu) {
+    if (!el.querySelector || !nu || !nu.querySelector || el.className.includes('big') !== nu.className.includes('big')) return false;
+    const keys = n => [...n.querySelectorAll('.pr[data-k]')].map(r => r.dataset.k).join('|');
+    if (!el.querySelector('.scoreb') || !nu.querySelector('.scoreb') || keys(el) !== keys(nu)) return false;
+    const soft = n => { n.classList.remove('chg'); void n.offsetWidth; n.classList.add('chg'); };
+    for (const r of nu.querySelectorAll('.pr[data-k]')) {
+      const o = el.querySelector(`.pr[data-k="${CSS.escape(r.dataset.k)}"]`); if (!o) return false;
+      for (const c of ['dead', 'kflash', 'me']) if (o.classList.contains(c) !== r.classList.contains(c)) o.classList.toggle(c);
+      for (const f of r.querySelectorAll('[data-f]')) { const of = o.querySelector(`[data-f="${f.dataset.f}"]`); if (of && of.innerHTML !== f.innerHTML) { of.innerHTML = f.innerHTML; soft(of); } }
+    }
+    for (const f of nu.querySelectorAll('.scoreb [data-f]')) { const of = el.querySelector(`.scoreb [data-f="${f.dataset.f}"]`); if (of && of.innerHTML !== f.innerHTML) { of.innerHTML = f.innerHTML; soft(of); } }
+    const ob = el.querySelector('.bpath'), nbp = nu.querySelector('.bpath');
+    if (nbp && (!ob || ob.dataset.sig !== nbp.dataset.sig)) {
+      const same = ob && ob.dataset.sig.split(':')[0] === nbp.dataset.sig.split(':')[0], n0 = same ? ob.querySelectorAll('[data-bk]').length : 1e9;
+      for (const e of nbp.querySelectorAll('[data-bk]')) if (+e.dataset.bk >= n0) e.classList.add('evin');
+      if (ob) ob.replaceWith(nbp); else el.appendChild(nbp); wirePath();
+    }
+    const os = el.querySelector('.spawns'), ns = nu.querySelector('.spawns');
+    if (ns && (!os || os.dataset.sig !== ns.dataset.sig)) { if (os) os.replaceWith(ns); else el.querySelector('.sbm').appendChild(ns); soft(ns); }
+    const bar = el.querySelector('.kbar i'), nb = nu.querySelector('.kbar i'); if (bar && nb) bar.style.width = nb.dataset.w + '%';
+    const t = el.querySelector('h3 [data-since]'), nt = nu.querySelector('h3 [data-since]'); if (t && nt) t.dataset.since = nt.dataset.since;
+    const ol = el.querySelector('.evlog'), nl = nu.querySelector('.evlog');
+    if (nl) { const had = new Set(ol ? [...ol.querySelectorAll('[data-ek]')].map(e => e.dataset.ek) : []);
+      for (const e of nl.querySelectorAll('[data-ek]')) if (!had.has(e.dataset.ek)) e.classList.add('evin');
+      if (ol) ol.replaceWith(nl); else el.querySelector('.scoreb').after(nl); }
+    return true;
+  }
+  function wirePath() {
+    document.querySelectorAll('#livecard .pr[data-k] .pc').forEach(c => { c.style.cursor = 'pointer'; c.onclick = () => { BPSEL = c.closest('.pr').dataset.k; drawLive(); }; });
   }
   function wireLive() {
+    wirePath();
     const b = $('bigbtn'); if (b) b.onclick = () => { BIG = !BIG; document.body.classList.toggle('bigmode', BIG);
       try { if (BIG && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); else if (!BIG && document.fullscreenElement) document.exitFullscreen(); } catch {}
       drawLive(); };
@@ -630,12 +736,14 @@
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && BIG) { BIG = false; document.body.classList.remove('bigmode'); drawLive(); } });
   // Highlights: a fresh item glows and a kill flashes the row for 10 s; both also go in the
   // event log under the score, with kills/objectives from the game's own event list.
+  let BUILD = {}, BPSEL = null;   // live build path: riotId -> [{ t, id }] (t null = had it before we started watching)
   const FX = { items: new Map(), kills: new Map() }; let PREVF = null, LOG = [], LOGSEEN = new Set(), fxT = null;
   const ROLE = { TOP: 0, JUNGLE: 1, MIDDLE: 2, BOTTOM: 3, UTILITY: 4 }, ROLE_TXT = ['Top', 'Jungle', 'Mid', 'ADC', 'Support'];
   let KEY2ID = null; const keyId = k => { if (!KEY2ID && DD) { KEY2ID = {}; for (const [id, c] of Object.entries(DD.champions)) KEY2ID[String(c.id).toLowerCase()] = id; } return KEY2ID && KEY2ID[String(k).toLowerCase()]; };
   const chIcon = k => { const id = keyId(k); return id ? `<img class="evc" src="${champImg(id)}" alt="" data-tip="c:${id}">` : esc(k); };
   function setFeed(f) {
     if (f && !f.none) {
+      gameAt = Date.now();
       const now = Date.now(), byId = new Map((PREVF && PREVF.players || []).map(p => [p.riotId, p]));
       if (PREVF && PREVF.time <= f.time) for (const p of f.players) {
         const o = byId.get(p.riotId); if (!o) continue;
@@ -643,15 +751,19 @@
         const had = new Set(o.items);
         p.items.forEach((it, i) => { if (!it || had.has(it) || i === 6) return; const d = DD && DD.items && DD.items[it]; if (!d || (d.gold || 0) < 300) return;
           const m = FX.items.get(p.riotId) || new Map(); m.set(it, now + 10000); FX.items.set(p.riotId, m);
+          (BUILD[p.riotId] = BUILD[p.riotId] || []).push({ t: f.time, id: it });
           LOG.unshift({ t: f.time, key: 'i' + p.riotId + it + f.time, html: `${chIcon(p.champ)} bought ${itemTag(it)} <b>${esc(d.name)}</b>`, team: p.team }); });
       }
       for (const e of f.ev || []) { const key = e.t + e.n + e.k + e.v; if (LOGSEEN.has(key)) continue; LOGSEEN.add(key);
         if (PREVF === null && f.time - e.t > 90) continue;   // don't replay old history on first load
-        const what = { ChampionKill: `${chIcon(e.k)} <b class="kx">⚔</b> ${chIcon(e.v)}`, DragonKill: `${chIcon(e.k)} took ${esc(e.x || '')} dragon 🐉`, BaronKill: `${chIcon(e.k)} took Baron 🟣`,
-          HeraldKill: `${chIcon(e.k)} took Herald 👁`, HordeKill: `${chIcon(e.k)} took a voidgrub 🪲`, TurretKilled: `Tower down 🗼`, InhibKilled: `Inhibitor down ⛩`,
+        const what = { ChampionKill: `${chIcon(e.k)} <b class="kx">⚔</b> ${chIcon(e.v)}`, DragonKill: `${chIcon(e.k)} took ${objIc('dragonT', e.x)} ${esc(e.x || '')} dragon`, BaronKill: `${chIcon(e.k)} took ${objIc('barons')} Baron`,
+          HeraldKill: `${chIcon(e.k)} took ${objIc('heralds')} Herald`, HordeKill: `${chIcon(e.k)} took ${objIc('grubs')} a voidgrub`, TurretKilled: `${objIc('towers')} Tower down`, InhibKilled: `${objIc('inhibs')} Inhibitor down`,
           Multikill: `${chIcon(e.k)} <b class="mk">${['', '', 'Double', 'Triple', 'Quadra', 'Penta'][+e.x] || 'Multi'} kill</b>`, Ace: `<b class="mk">Ace</b>`, FirstBlood: `${chIcon(e.k)} <b class="mk">First blood</b>` }[e.n];
         if (what) LOG.unshift({ t: e.t, key, html: what, team: e.kt }); }
       LOG.sort((a, b) => b.t - a.t); LOG = LOG.slice(0, 12);
+      // Seed the live build path with what each player already had when we started watching.
+      for (const p of f.players) if (!BUILD[p.riotId]) BUILD[p.riotId] = p.items.slice(0, 6).filter(it => it && DD && DD.items && DD.items[it] && (DD.items[it].gold || 0) >= 300).map(id => ({ t: null, id }));
+      try { sessionStorage.setItem('gzn-lol-build', JSON.stringify({ g: PROFILE && PROFILE.live && PROFILE.live.gameId, b: BUILD })); } catch {}
       PREVF = f;
       clearTimeout(fxT); fxT = setTimeout(drawLive, 10200);
     }
@@ -659,7 +771,8 @@
   }
   function feedLoop(p) {
     wireLive();
-    if (feedFor !== SEL) { FEED = null; PREVF = null; LOG = []; LOGSEEN = new Set(); FX.items.clear(); FX.kills.clear(); feedFor = SEL; }
+    if (feedFor !== SEL) { FEED = null; PREVF = null; LOG = []; LOGSEEN = new Set(); FX.items.clear(); FX.kills.clear(); BUILD = {}; BPSEL = null; feedFor = SEL;
+      try { const b = JSON.parse(sessionStorage.getItem('gzn-lol-build') || 'null'); if (b && p.live && b.g === p.live.gameId) BUILD = b.b || {}; } catch {} }
     clearInterval(feedTimer); feedTimer = null;
     if (!p.live) { if (BIG) { BIG = false; document.body.classList.remove('bigmode'); } return; }
     const tick = async () => {
@@ -709,6 +822,7 @@
     if (!reduce) { for (let i = 0; i < N(); i++) { const p = spawn({}); p.y = Math.random() * H; p.life = Math.random() * p.max; parts.push(p); } requestAnimationFrame(frame); }
   })();
   // Clocks count locally from a start time: the server sends it once, not every second.
+  setInterval(() => { for (const el of document.querySelectorAll('[data-until]')) { const s = (+el.dataset.until - Date.now()) / 1000; el.textContent = s <= 0 ? 'up' : dur(s); el.parentElement.classList.toggle('up', s <= 0); } }, 1000);
   setInterval(() => { for (const el of document.querySelectorAll('[data-since]')) el.textContent = dur(Math.max(0, (Date.now() - +el.dataset.since) / 1000)); }, 1000);
   // Live presence: the desktop shell relays /api/events/stream on 'gzn-bus'. When a League
   // player's state changes (lobby, queue, in game, closed), reload the list within ~1 s, and
