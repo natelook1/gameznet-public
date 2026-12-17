@@ -12,8 +12,8 @@
   .top { background:linear-gradient(180deg,#101a26,#0a0e14); border-bottom:1px solid #1d2a38; padding:18px 28px 14px; display:flex; align-items:center; gap:14px; }
   .top h1 { margin:0; font-size:20px; font-weight:600; letter-spacing:.04em; color:var(--accent); }
   .top .meta { margin-left:auto; color:var(--muted); font-size:12px; text-align:right; }
-  .wrap { position:relative; z-index:2; max-width:1280px; margin:0 auto; padding:16px 28px 40px; display:grid; grid-template-columns:320px minmax(0,1fr); gap:18px; }
-  @media (max-width: 860px) { .wrap { grid-template-columns:1fr; padding:12px; } .top { padding:14px 12px; } }
+  .wrap { position:relative; z-index:2; max-width:1280px; margin:calc(-1 * clamp(30px, 4.5vw, 90px)) auto 0; padding:16px 28px 40px; display:grid; grid-template-columns:320px minmax(0,1fr); gap:18px; }
+  @media (max-width: 860px) { .wrap { grid-template-columns:1fr; padding:12px; margin-top:-36px; } .top { padding:14px 12px; } }
   .stack { display:flex; flex-direction:column; gap:18px; min-width:0; }
   .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px 18px; }
   .card h3 { margin:0 0 12px; font-size:12px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); display:flex; justify-content:space-between; gap:8px; }
@@ -58,6 +58,11 @@
   .m .l2 { color:var(--muted); font-size:12px; }
   .items { display:flex; gap:2px; margin-top:3px; } .items img, .items i { width:22px; height:22px; border-radius:4px; background:var(--card2); display:block; }
   .m .r { text-align:right; font-size:12px; color:var(--muted); white-space:nowrap; } .m .r b { color:var(--text); font-size:14px; }
+  .items { flex-wrap:wrap; }
+  /* Phones: the stats column drops under the champion line, so items never run under it. */
+  @media (max-width: 600px) { .m { grid-template-columns:5px 38px minmax(0,1fr); gap:8px; } .m .champ { width:38px; height:38px; }
+    .m .r { grid-column:3; text-align:left; white-space:normal; } .m .r b { margin-right:6px; }
+    .sb { overflow-x:auto; } }
   .sb { margin:6px 0 10px 16px; font-size:12px; }
   .sb table { width:100%; border-collapse:collapse; } .sb td { padding:3px 4px; border-top:1px solid var(--border); white-space:nowrap; }
   .sb td.n { width:100%; white-space:normal; } .sb img { width:22px; height:22px; border-radius:4px; vertical-align:middle; }
@@ -107,11 +112,11 @@
   .hero .glow { position:absolute; left:-30px; bottom:-40px; width:380px; height:240px; z-index:1; pointer-events:none;
     background:radial-gradient(ellipse at 40% 55%, rgba(10,200,185,.32), rgba(10,150,170,.1) 45%, transparent 70%); animation:pulse 5s ease-in-out infinite; }
   @keyframes pulse { 0%,100% { opacity:.7; } 50% { opacity:1; } }
-  .hero .logo { position:absolute; left:26px; bottom:58px; height:104px; z-index:2; animation:logoglow 5s ease-in-out infinite; }
+  .hero .logo { position:absolute; left:26px; bottom:74px; height:104px; z-index:2; animation:logoglow 5s ease-in-out infinite; }
   @keyframes logoglow { 0%,100% { filter:drop-shadow(0 4px 14px rgba(0,0,0,.85)) drop-shadow(0 0 8px rgba(10,200,185,.25)); } 50% { filter:drop-shadow(0 4px 14px rgba(0,0,0,.85)) drop-shadow(0 0 18px rgba(10,200,185,.5)); } }
-  .hero .title { position:absolute; left:144px; bottom:84px; z-index:2; font-size:28px; font-weight:700; letter-spacing:.04em; color:#f0e6d2;
+  .hero .title { position:absolute; left:144px; bottom:112px; z-index:2; font-size:28px; font-weight:700; letter-spacing:.04em; color:#f0e6d2;
     text-shadow:0 2px 10px #000, 0 0 18px rgba(200,155,60,.35); font-family:Beaufort, 'Cinzel', Georgia, serif; text-transform:uppercase; }
-  .hero .meta { position:absolute; right:26px; bottom:86px; z-index:2; text-align:right; color:#c9ced6; font-size:12px; text-shadow:0 1px 4px #000; }
+  .hero .meta { position:absolute; right:26px; bottom:100px; z-index:2; text-align:right; color:#c9ced6; font-size:12px; text-shadow:0 1px 4px #000; }
   .hero .meta b { color:#fff; font-weight:600; } .hero .meta .live { color:#5fe0c6; }
   @media (prefers-reduced-motion: reduce) { .hero .bg, .hero .glow, .hero .logo { animation:none !important; } }
   @media (max-width: 820px) { .hero { height:clamp(130px, 30vw, 220px); } .hero .logo { height:60px; left:14px; bottom:40px; } .hero .title { left:84px; bottom:56px; font-size:18px; } .hero .meta { left:12px; right:12px; top:10px; bottom:auto; font-size:11px; } }
@@ -233,14 +238,14 @@
       + (clientNew ? `<div class="row muted">Your League client is signed in as <b>${esc(STATUS.clientRiotId)}</b>. <button class="b pri" id="addc">${accts.length ? 'Add as alt' : 'Link it'}</button></div>` : '')
       + `<div class="row"><input type="text" id="rid" placeholder="Name#TAG" maxlength="24"><button class="b pri" id="lnk">${accts.length ? 'Add account' : 'Link'}</button></div>
         ${accts.length ? '<label class="row muted"><input type="checkbox" id="asmain"> Make it my main</label>' : ''}<div id="lmsg"></div>${warn}`;
-    const act = async (path, body, ask) => { if (ask && !confirm(ask)) return; try { await call(path, body); await boot(); } catch (x) { $('lmsg').innerHTML = `<div class="err">${esc(x.message)}</div>`; } };
+    const act = async (path, body, ask) => { if (ask && !confirm(ask)) return; try { await call(path, body); cclear(); await boot(); } catch (x) { $('lmsg').innerHTML = `<div class="err">${esc(x.message)}</div>`; } };
     el.querySelectorAll('[data-main]').forEach(b => b.onclick = () => act('/api/lol/main', { puuid: b.dataset.main }));
     el.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => act('/api/lol/unlink', { puuid: b.dataset.rm }, `Remove ${b.dataset.n}?`));
     if ($('sc')) $('sc').onchange = e => act('/api/lol/settings', { shareCustom: e.target.checked });
     if ($('addc')) $('addc').onclick = () => act('/api/lol/link', { riotId: STATUS.clientRiotId });
     const go = async () => {
       $('lnk').disabled = true; $('lmsg').innerHTML = '<div class="muted">Looking it up…</div>';
-      try { await call('/api/lol/link', { riotId: $('rid').value, main: !!($('asmain') && $('asmain').checked) }); await boot(); }
+      try { await call('/api/lol/link', { riotId: $('rid').value, main: !!($('asmain') && $('asmain').checked) }); cclear(); await boot(); }
       catch (x) { $('lmsg').innerHTML = `<div class="err">${esc(x.message)}</div>`; $('lnk').disabled = false; }
     };
     $('lnk').onclick = go; $('rid').onkeydown = e => { if (e.key === 'Enter') go(); };
@@ -251,8 +256,37 @@
     $('meta').innerHTML = [DD ? `Patch <b>${esc(DD.version)}</b>` : '', PLAYERS.length ? `<b>${PLAYERS.length}</b> linked` : '',
       live ? `<span class="live"><b>${live}</b> in game now</span>` : ''].filter(Boolean).join(' · ') || '&nbsp;';
   }
-  async function loadPlayers() {
-    const { players } = await call('/api/lol/players'); PLAYERS = players; heroMeta();
+  // ── Local cache: profiles, compare targets, scoreboards, players list and Data Dragon are
+  // kept in memory and localStorage. A cached copy shows at once; if it's older than maxAge
+  // it refreshes in the background and onUpdate redraws only when the data changed.
+  const LSK = 'gzn-lol:', MEM = new Map();
+  function cget(path) {
+    if (MEM.has(path)) return MEM.get(path);
+    try { const r = JSON.parse(localStorage.getItem(LSK + path) || 'null'); if (r) MEM.set(path, r); return r; } catch { return null; }
+  }
+  function cput(path, v) {
+    const r = { at: Date.now(), v }; MEM.set(path, r);
+    try { localStorage.setItem(LSK + path, JSON.stringify(r)); }
+    catch { try { for (const k of Object.keys(localStorage)) if (k.startsWith(LSK) && !k.includes('/static')) localStorage.removeItem(k); localStorage.setItem(LSK + path, JSON.stringify(r)); } catch {} }
+  }
+  (() => { try { const cut = Date.now() - 7 * 864e5; for (const k of Object.keys(localStorage)) if (k.startsWith(LSK)) { const r = JSON.parse(localStorage.getItem(k) || '{}'); if (!r.at || r.at < cut) localStorage.removeItem(k); } } catch {} })();
+  function cclear() { MEM.clear(); try { for (const k of Object.keys(localStorage)) if (k.startsWith(LSK) && !k.includes('/static')) localStorage.removeItem(k); } catch {} }
+  async function cachedCall(path, maxAge, onUpdate) {
+    const hit = cget(path);
+    if (hit && Date.now() - hit.at < maxAge) return hit.v;
+    if (hit) {
+      call(path).then(v => { const changed = JSON.stringify(v) !== JSON.stringify(hit.v); cput(path, v); if (changed && onUpdate) onUpdate(v); }).catch(() => {});
+      return hit.v;
+    }
+    const v = await call(path); cput(path, v); return v;
+  }
+
+  async function loadPlayers(force) {
+    const d = await cachedCall('/api/lol/players', force ? 0 : 15000, v => drawPlayers(v.players));
+    drawPlayers(d.players);
+  }
+  function drawPlayers(players) {
+    PLAYERS = players; heroMeta();
     $('pcount').textContent = players.length ? `${players.length} linked` : '';
     $('players').innerHTML = players.length ? players.map(p => `
       <div class="pl ${SEL === p.player ? 'sel' : ''} ${CMP === p.player ? 'cmp' : ''}" data-p="${esc(p.player)}">${SEL && SEL !== p.player ? `<button class="vs" data-vs="${esc(p.player)}" data-tip="t:${CMP === p.player ? 'Stop comparing' : 'Compare with ' + esc(SEL)}">${CMP === p.player ? '✕' : 'vs'}</button>` : ''}
@@ -262,18 +296,22 @@
           const as = (p.client && p.client.riotId) || (p.inGame && p.playingOn) || '';
           return st ? `<div class="st">${st}${as ? `<span class="on">as ${esc(as)}${as.toLowerCase() === String(p.riotId).toLowerCase() ? ' (main)' : p.alts && p.alts.some(x => x.riotId.toLowerCase() === as.toLowerCase()) ? ' (alt)' : ''}</span>` : ''}</div>` : ''; })()}</div>
       </div>`).join('') : '<div class="empty">Nobody has linked a Riot account yet.</div>';
-    document.querySelectorAll('.pl').forEach(d => d.onclick = () => { SEL = d.dataset.p; VIEW = null; if (CMP === SEL) { CMP = null; CMPP = null; } loadPlayers(); loadProfile(); });
-    document.querySelectorAll('[data-vs]').forEach(b => b.onclick = e => { e.stopPropagation(); CMP = CMP === b.dataset.vs ? null : b.dataset.vs; CMPP = null; loadPlayers(); loadCompare(); });
-    if (!SEL && players.length) { SEL = (STATUS.me && STATUS.me.player) || players[0].player; loadPlayers(); loadProfile(); }
+    document.querySelectorAll('.pl').forEach(d => d.onclick = () => { SEL = d.dataset.p; VIEW = null; if (CMP === SEL) { CMP = null; CMPP = null; } drawPlayers(PLAYERS); loadProfile(); });
+    document.querySelectorAll('[data-vs]').forEach(b => b.onclick = e => { e.stopPropagation(); CMP = CMP === b.dataset.vs ? null : b.dataset.vs; CMPP = null; drawPlayers(PLAYERS); loadCompare(); });
+    if (!SEL && players.length) { SEL = (STATUS.me && STATUS.me.player) || players[0].player; drawPlayers(players); loadProfile(); }
   }
 
-  async function loadProfile() {
-    const name = SEL;
-    $('main').innerHTML = '<div class="card"><div class="empty">Loading…</div></div>';
-    try { PROFILE = await call('/api/lol/player/' + encodeURIComponent(name) + (VIEW ? '?account=' + encodeURIComponent(VIEW) : '')); }
+  // force: a live change for this player (from the event bus): show the cached copy, refetch now.
+  async function loadProfile(force) {
+    const name = SEL, path = '/api/lol/player/' + encodeURIComponent(name) + (VIEW ? '?account=' + encodeURIComponent(VIEW) : '');
+    if (!cget(path)) $('main').innerHTML = '<div class="card"><div class="empty">Loading…</div></div>';
+    const fresh = v => { if (SEL === name && profilePath() === path) { const y = scrollY; PROFILE = v; renderProfile(); scrollTo(0, y); } };
+    let v;
+    try { v = await cachedCall(path, force ? 0 : 60000, fresh); }
     catch (x) { $('main').innerHTML = `<div class="card"><div class="err">${esc(x.message)}</div></div>`; return; }
-    if (SEL === name) renderProfile();
+    if (SEL === name && profilePath() === path) { PROFILE = v; renderProfile(); }
   }
+  const profilePath = () => '/api/lol/player/' + encodeURIComponent(SEL) + (VIEW ? '?account=' + encodeURIComponent(VIEW) : '');
 
   // League client state (lobby, queue, champ select) as a pill in the profile header; the
   // full card is only for a live game, where the 10-player lineup needs the room.
@@ -389,7 +427,7 @@
         </div></div>`;
     }).join('');
     box.innerHTML = head + (blocks ? `<div class="st-modes">${blocks}</div>` : '<div class="muted">No games yet.</div>') + topChamps(A.matches, B);
-    if ($('cmpx')) $('cmpx').onclick = () => { CMP = null; CMPP = null; loadPlayers(); renderStats(); };
+    if ($('cmpx')) $('cmpx').onclick = () => { CMP = null; CMPP = null; drawPlayers(PLAYERS); renderStats(); };
   }
   function champRows(ms) {
     const by = {}; for (const m of ms) { if (m.remake) continue; const c = by[m.champId] = by[m.champId] || { n: 0, w: 0, k: 0, d: 0, a: 0, ar: arenaM(m), top: 0, pl: 0 };
@@ -410,7 +448,8 @@
     if (!CMP) return renderStats();
     renderStats();
     if (!CMPP || CMPP.account.player !== CMP) {
-      try { CMPP = await call('/api/lol/player/' + encodeURIComponent(CMP)); } catch (x) { CMP = null; CMPP = null; alert(x.message); }
+      const want = CMP;
+      try { CMPP = await cachedCall('/api/lol/player/' + encodeURIComponent(CMP), 60000, v => { if (CMP === want) { CMPP = v; renderStats(); } }); } catch (x) { CMP = null; CMPP = null; alert(x.message); }
     }
     renderStats();
   }
@@ -420,7 +459,7 @@
     if (!el.hidden) { el.hidden = true; return; }
     el.hidden = false; el.innerHTML = '<div class="muted">Loading…</div>';
     try {
-      const m = await call('/api/lol/match/' + encodeURIComponent(id));
+      const m = await cachedCall('/api/lol/match/' + encodeURIComponent(id), Infinity);   // finished matches never change
       const ar = arenaM(m);
       const key = p => ar ? 'p' + String(p.placement || 9).padStart(2, '0') : String(p.team);
       const teams = {}; for (const p of m.participants) (teams[key(p)] = teams[key(p)] || []).push(p);
@@ -447,7 +486,7 @@
   }
 
   async function boot() {
-    try { [STATUS, DD] = await Promise.all([call('/api/lol/status'), call('/api/lol/static').catch(() => null)]); }
+    try { [STATUS, DD] = await Promise.all([call('/api/lol/status'), cachedCall('/api/lol/static', 6 * 3600e3).catch(() => null)]); }
     catch (x) { $('link').innerHTML = `<div class="err">${x.message === '401' || /token/i.test(x.message) ? 'Sign in to GamezNET to see this page.' : esc(x.message)}</div>`; return; }
     heroMeta();
     renderLink();
@@ -499,11 +538,11 @@
     const changed = new Set([...lolSig.split('|'), ...rows].filter(x => x && !(lolSig.split('|').includes(x) && rows.includes(x))).map(x => x.split('=')[0]));
     lolSig = sig;
     clearTimeout(lolT); lolT = setTimeout(() => {
-      loadPlayers().catch(() => {});
-      if (SEL && changed.has(SEL)) loadProfile();
+      loadPlayers(true).catch(() => {});
+      if (SEL && changed.has(SEL)) loadProfile(true);
     }, 800);
   };
-  setInterval(() => { if (STATUS && STATUS.key && document.visibilityState === 'visible' && Date.now() - lolBusAt > 180000) loadPlayers().catch(() => {}); }, 120000);
+  setInterval(() => { if (STATUS && STATUS.key && document.visibilityState === 'visible' && Date.now() - lolBusAt > 180000) loadPlayers(true).catch(() => {}); }, 120000);
 </script>
 </body>
 </html>
