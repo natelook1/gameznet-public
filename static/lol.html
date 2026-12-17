@@ -86,6 +86,11 @@
   .cmp-head { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px; } .cmp-head .b { margin-left:auto; }
   .topc .tc { display:flex; align-items:center; gap:8px; background:var(--card2); border:1px solid var(--border); border-radius:8px; padding:5px 10px 5px 5px; }
   .topc .tc b { display:block; font-size:12.5px; color:var(--text); } .topc .tc span { font-size:11px; color:var(--muted); } .topc.col { flex-direction:column; align-items:stretch; }
+  .ar-hd { display:flex; gap:18px; align-items:flex-end; justify-content:space-between; }
+  .hist { display:flex; gap:4px; align-items:flex-end; height:64px; flex:0 1 220px; } .hist div { flex:1; height:100%; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; }
+  .hist i { width:100%; border-radius:3px 3px 0 0; background:#3a4656; display:block; } .hist i.top { background:#2a9d8f; } .hist i.p1 { background:linear-gradient(#f5d77a,#c8a2ff); }
+  .hist span { font-size:10px; color:var(--muted); margin-top:3px; } .gold { color:#f5d77a; }
+  .ar-augs { display:flex; flex-wrap:wrap; gap:6px; } .ar-augs div { display:flex; align-items:center; gap:3px; font-size:11px; color:var(--muted); } .ar-augs img { width:28px; height:28px; border-radius:6px; }
   .mast-h { margin:14px 0 6px; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
   .cl-inline { margin-left:auto; display:flex; align-items:center; gap:8px; } .cl-inline img { width:30px !important; height:30px !important; border-radius:50%; }
   .mast { display:flex; gap:6px; overflow-x:auto; padding-bottom:4px; } .mast div { text-align:center; font-size:10px; color:var(--muted); flex:0 0 44px; }
@@ -379,6 +384,8 @@
     return { n, ar, w: g.filter(m => m.win).length, place: ar ? sum(m => m.placement || 0) / n : null, top: g.filter(m => (m.placement || 9) <= 4).length,
       k: sum(m => m.k) / n, d: sum(m => m.d) / n, a: sum(m => m.a) / n, kda: sum(m => m.k + m.a) / Math.max(1, sum(m => m.d)),
       csm: sum(m => m.cs) / Math.max(1, mins), dpm: sum(m => m.dmg) / Math.max(1, mins), vis: sum(m => m.vision) / n,
+      hist: ar ? [1,2,3,4,5,6,7,8].map(k => g.filter(m => m.placement === k).length) : null,
+      augs: ar ? Object.entries(g.flatMap(m => m.augments || []).reduce((o, x) => (o[x] = (o[x] || 0) + 1, o), {})).sort((x, y) => y[1] - x[1]).slice(0, 8) : null,
       kp: g.some(m => m.teamKills) ? 100 * sum(m => m.teamKills ? m.k + m.a : 0) / Math.max(1, sum(m => m.teamKills || 0)) : null };
   }
   const modesOf = ms => { const by = {}; for (const m of ms) (by[qName(m)] = by[qName(m)] || []).push(m); return by; };
@@ -396,7 +403,11 @@
   }
   function headline(s) {
     if (!s) return '<div class="st-big muted">no games</div>';
-    if (s.ar) return `<div class="st-big">#${s.place.toFixed(1)}<small> avg place</small></div><div class="st-sub">${s.top}/${s.n} top 4 · ${s.n - s.top} lower</div>`;
+    if (s.ar) { const mx = Math.max(1, ...s.hist);
+      return `<div class="ar-hd"><div><div class="st-big">#${s.place.toFixed(1)}<small> avg place</small></div>
+        <div class="st-sub"><b class="gold">${s.hist[0]}</b> first${s.hist[0] === 1 ? '' : 's'} · ${pct(s.top, s.n)}% top 4</div></div>
+        <div class="hist">${s.hist.map((c, i) => `<div data-tip="t:${i + 1}${['st','nd','rd'][i] || 'th'} place · ${plural(c, 'game')}"><i class="${i === 0 ? 'p1' : i < 4 ? 'top' : ''}" style="height:${Math.max(4, 100 * c / mx)}%"></i><span>${i + 1}</span></div>`).join('')}</div></div>
+        ${s.augs.length ? `<div class="mast-h">Most taken augments</div><div class="ar-augs">${s.augs.map(([id, c]) => `<div>${augTag(+id)}<span>×${c}</span></div>`).join('')}</div>` : ''}`; }
     const w = pct(s.w, s.n);
     return `<div class="st-big ${w >= 50 ? 'pos' : 'neg'}">${w}%<small> win rate</small></div><div class="wl"><i style="width:${w}%"></i></div><div class="st-sub">${s.w}W ${s.n - s.w}L</div>`;
   }
@@ -423,7 +434,7 @@
           ${t('Dmg / min', 0, true, s => s.dpm, z => Math.round(z).toLocaleString())}
           ${ar ? '' : t('CS / min', 0, true, s => s.csm, z => z.toFixed(1))}
           ${ar ? '' : t('Kill part.', 0, true, s => s.kp, z => Math.round(z) + '%')}
-          ${ar ? '' : t('Vision', 0, true, s => s.vis, z => z.toFixed(1))}
+          ${ar || /ARAM/i.test(md) ? '' : t('Vision', 0, true, s => s.vis, z => z.toFixed(1))}
         </div></div>`;
     }).join('');
     box.innerHTML = head + (blocks ? `<div class="st-modes">${blocks}</div>` : '<div class="muted">No games yet.</div>') + topChamps(A.matches, B);
@@ -436,7 +447,7 @@
   }
   function champChips(rows) {
     return rows.map(([id, c]) => `<div class="tc"><img src="${champImg(id)}" alt="" data-tip="c:${id}"><div><b>${esc(champName(id))}</b>
-      <span>${plural(c.n, 'game')} · ${c.ar ? `avg #${(c.pl / c.n).toFixed(1)}` : `${c.w}W ${c.n - c.w}L`} · ${((c.k + c.a) / Math.max(1, c.d)).toFixed(1)} KDA</span></div></div>`).join('');
+      <span>${plural(c.n, 'game')} · ${c.ar ? (c.n === 1 ? `#${c.pl}` : `avg #${(c.pl / c.n).toFixed(1)}`) : `${c.w}W ${c.n - c.w}L`} · ${((c.k + c.a) / Math.max(1, c.d)).toFixed(1)} KDA</span></div></div>`).join('');
   }
   function topChamps(ms, B) {
     const a = champRows(ms); if (!a.length) return '';
