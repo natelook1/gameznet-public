@@ -1283,7 +1283,8 @@
     .dc-tab-logo { height: 56px; width: 56px; object-fit: contain; opacity: 1; filter: none; transition: all 0.15s; margin: -12px 0; }
     .tab-btn.dc-tab:hover .dc-tab-logo { opacity: 0.8; filter: grayscale(0.5); }
     .tab-btn.dc-tab.active .dc-tab-logo { opacity: 1; filter: grayscale(0) drop-shadow(0 2px 6px rgba(88, 101, 242, 0.4)); }
-    .dc-tab-badge { position: absolute; top: 12px; right: 8px; display: inline-block; background: #5865f2; color: #fff; font-size: 9px; padding: 1px 5px; border-radius: 8px; }
+    .tab-btn.dc-tab { display: inline-flex; align-items: center; }
+    .game-tab-count.dc-count { background: #5865f2; color: #fff; }
     #discord-section {
       display: none; flex-direction: row;
       flex: 1; overflow: hidden; min-height: 0;
@@ -2359,7 +2360,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
   <div class="tab-nav" id="tab-nav">
     <button class="tab-btn home-tab active" onclick="switchTab('home', this)">HOME<span class="game-tab-count home-count" id="gtc-home"></span></button>
     <button class="tab-btn dc-tab" onclick="switchTab('discord', this)" style="position:relative;">
-      <img src="/static/discord-logo-old.png" class="dc-tab-logo" alt="Discord"><span class="dc-tab-badge" id="tab-dc-online" style="display:none;"></span>
+      <img src="/static/discord-logo-old.png" class="dc-tab-logo" alt="Discord"><span class="game-tab-count dc-count" id="tab-dc-online"></span>
     </button>
     <button class="tab-btn files-tab" onclick="switchTab('files', this)">📁 FILES</button>
     <!-- Conan tab hidden 2026-12-16 (server not running or updated); LoL sits in its place. Remove style="display:none" to bring it back. -->
@@ -5603,7 +5604,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     if (!btn) btn = document.querySelector(`.tab-btn.${name}-tab`) ||
                     document.querySelector('.tab-btn.home-tab');
     if (btn) btn.classList.add('active');
-    if (!_routing) _setRoute(name);
+    if (!_routing) _setRoute(name, name === 'lol' ? window.GZN_LOL_ROUTE || '' : undefined);
     const dash = document.getElementById('dashboard-section');
     const dc   = document.getElementById('discord-section');
     const files = document.getElementById('files-section');
@@ -5647,7 +5648,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     } else if (name === 'lol') {
       document.getElementById('lol-section').classList.add('lol-active');
       const iframe = document.getElementById('lol-iframe');
-      if (!iframe.getAttribute('src')) iframe.src = '/lol';
+      if (!iframe.getAttribute('src')) iframe.src = '/lol' + _lolQuery(window.GZN_LOL_ROUTE || '');
     } else if (name === 'dressmaker') {
       showroom.classList.add('showroom-active');
       showroomSub(_srSub);
@@ -6444,7 +6445,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       document.getElementById('dc-online').textContent = data.online_count ?? '—';
       document.getElementById('dc-total').textContent = data.member_count ?? '—';
       const badge = document.getElementById('tab-dc-online');
-      if (badge && data.online_count != null) { badge.textContent = data.online_count; badge.style.display = ''; }
+      if (badge && data.online_count != null) { badge.textContent = data.online_count; badge.classList.toggle('on', data.online_count > 0); }
       
       const joinWrap = document.getElementById('dc-join-wrap');
       const joinBtn = document.getElementById('dc-join-btn');
@@ -7917,6 +7918,26 @@ window.SharedEventSource = window.SharedEventSource || (function () {
   const ROUTE_TABS = ['home','discord','files','conan','zomboid','factory','poe2','lol','wow','dressmaker','showroom','addons'];
   let _routing = false;
 
+  // LoL sub-route <-> lol.html query string: #lol/Cody/NAKeepa%23Beepa?mode=ranked <-> ?player=Cody&account=NAKeepa#Beepa&mode=ranked
+  function _lolQuery(sub) {
+    if (!sub) return '';
+    const [path, extra] = sub.split('?'), [player, account] = path.split('/').map(x => decodeURIComponent(x || ''));
+    const q = new URLSearchParams(extra || '');
+    if (player) q.set('player', player); if (account) q.set('account', account);
+    const qs = q.toString(); return qs ? '?' + qs : '';
+  }
+  function _lolSub(search) {
+    const q = new URLSearchParams(search), player = q.get('player'), account = q.get('account');
+    if (!player) return '';
+    q.delete('player'); q.delete('account');
+    const rest = q.toString();
+    return encodeURIComponent(player) + (account ? '/' + encodeURIComponent(account) : '') + (rest ? '?' + rest : '');
+  }
+  window.addEventListener('message', e => {
+    const d = e.data; if (!d || d.type !== 'gzn-url' || e.origin !== location.origin) return;
+    const fr = document.getElementById('lol-iframe'); if (!fr || e.source !== fr.contentWindow) return;
+    try { window.GZN_LOL_ROUTE = _lolSub(new URL(d.url).search); if (location.hash.split('/')[0].split('?')[0] === '#lol') _setRoute('lol', window.GZN_LOL_ROUTE); } catch {}
+  });
   function _setRoute(name, sub) {
     const hash = '#' + name + (sub ? '/' + sub : '');
     if (location.hash !== hash) history.replaceState(null, '', hash);
@@ -7926,6 +7947,11 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     const raw = (location.hash || '').replace(/^#\/?/, '');
     if (!raw) return;
     let [tab, sub] = raw.split('/');
+    if (tab.startsWith('lol')) {   // #lol/<player>[/<Name#TAG>][?mode=&vs=&match=]
+      tab = 'lol'; const r = raw.slice(4), fr = document.getElementById('lol-iframe');
+      if (r !== (window.GZN_LOL_ROUTE || '') && fr && fr.getAttribute('src')) fr.src = '/lol' + _lolQuery(r);   // typed or back/forward
+      window.GZN_LOL_ROUTE = r;
+    }
     if (!ROUTE_TABS.includes(tab)) return;
     if (tab === 'addons' || tab === 'showroom') { sub = tab === 'addons' ? 'addons' : sub; tab = 'dressmaker'; }
     if (tab === 'dressmaker') _srSub = sub === 'addons' ? 'addons' : 'gallery';

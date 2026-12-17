@@ -106,7 +106,7 @@
   .btl { display:flex; flex-wrap:wrap; gap:8px 4px; align-items:center; } .btm { display:flex; align-items:center; gap:3px; background:#0d141c; border:1px solid #1d2733; border-radius:8px; padding:4px 7px; }
   .btm::after { content:'›'; color:var(--muted); margin-left:4px; } .btm:last-child::after { content:''; } .btt { font-size:10.5px; color:var(--muted); margin-right:3px; }
   .bti img { width:24px; height:24px; border-radius:5px; display:block; } .bti.done img { width:32px; height:32px; box-shadow:0 0 0 1px #c8aa6e; } .bti.sold { position:relative; opacity:.5; } .bti.sold::after { content:''; position:absolute; left:-2px; right:-2px; top:50%; border-top:2px solid #ff7b86; transform:rotate(-20deg); }
-  .spawns { display:flex; gap:6px; justify-content:center; align-content:flex-start; margin-top:8px; flex-wrap:wrap; --chip:41px; height:calc(2 * var(--chip) + 6px); overflow:hidden; } .spawns .sp-t { height:var(--chip); box-sizing:border-box; } .sp-t.up { order:-1; } .sp-t.soon b { color:#ffb454; } .sp-t.near { animation:spnear 1.2s ease-in-out infinite; }
+  .spawns { display:grid; grid-template-columns:repeat(2, max-content); gap:6px; justify-content:center; align-content:start; margin-top:8px; --chip:41px; height:calc(2 * var(--chip) + 6px); overflow:hidden; } .spawns .sp-t { height:var(--chip); box-sizing:border-box; } .sp-t.up { } .sp-t.soon b { color:#ffb454; } .sp-t.near { animation:spnear 1.2s ease-in-out infinite; }
   @keyframes spnear { 50% { border-color:#ffb454; box-shadow:0 0 12px #ffb45477; } }
   .sp-t.spawned { animation:spburst 1.6s ease-out; } @keyframes spburst { 0% { transform:scale(1.25); box-shadow:0 0 30px #f0d58c, 0 0 0 4px #f0d58c66; background:#3a2f12; } 100% { transform:none; } } .sp-n { font-size:11px; } .sp-t { font-size:12.5px; color:var(--muted); background:#0d141c; border:1px solid #1d2733; border-radius:999px; padding:3px 11px; }
   .sp-t b { color:var(--text); font-variant-numeric:tabular-nums; } .sp-t.up { border-color:#c8aa6e; color:#f0d58c; box-shadow:0 0 10px #c8aa6e44; } .sp-t.up b { color:#f0d58c; }
@@ -136,6 +136,19 @@
     body.bigmode .card.live.big img.role { width:clamp(20px, 1.8vh, 30px) !important; height:clamp(20px, 1.8vh, 30px) !important; }
     body.bigmode .card.live.big .scoreb { grid-template-columns:1fr minmax(240px, 1.2fr) 1fr; }
   }
+  .rk { display:block; font-style:normal; font-size:11px; color:var(--muted); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pn .rk b, body.bigmode .card.live.big .pn .rk b { display:inline !important; font-size:inherit !important; white-space:nowrap !important; color:var(--text); } .rk i { font-style:normal; } .rk i.k-good { color:#5fe0c6; } .rk i.k-bad { color:#ff7b86; }
+  .rk .rkc { width:16px; height:16px; vertical-align:-4px; margin-right:3px; }
+  .rk .t-iron, .rk .t-bronze { color:#b58b6a; } .rk .t-silver { color:#c4ccd6; } .rk .t-gold { color:#f0d58c; } .rk .t-platinum { color:#5fe0c6; }
+  .rk .t-emerald { color:#4fd18b; } .rk .t-diamond { color:#8ab8ff; } .rk .t-master { color:#c88bff; } .rk .t-grandmaster { color:#ff7b86; } .rk .t-challenger { color:#ffe08a; }
+  body.bigmode .card.live.big .rk { font-size:clamp(12px, 1vh, 16px); }
+  .buff { display:inline-flex; align-items:center; gap:4px; margin:0 6px; padding:3px 8px 3px 4px; border-radius:14px; font-size:13px;
+    background:linear-gradient(90deg, #6b2fd6aa, #3a1a7a88); border:1px solid #b28cff; box-shadow:0 0 10px #b28cff66; animation:bglow 2s ease-in-out infinite; }
+  .buff.b-elder { background:linear-gradient(90deg, #2a6f8aaa, #123a4a88); border-color:#8ad8ff; box-shadow:0 0 10px #8ad8ff66; }
+  .buff img { width:20px; height:20px; } .buff b { font-variant-numeric:tabular-nums; }
+  .buff.low { animation:spnear 1s ease-in-out infinite; } @keyframes bglow { 50% { box-shadow:0 0 18px #b28cffaa; } }
+  .acctbtn { float:right; font-size:11px; padding:3px 10px; border-radius:12px; background:transparent; border:1px solid #c8aa6e88; color:#f0d58c; cursor:pointer; text-transform:none; letter-spacing:0; }
+  .acctbtn.on { background:#c8aa6e22; } #acctpanel { padding:10px 0 12px; margin-bottom:10px; border-bottom:1px solid #1d2733; }
   .ffb { font-style:normal; font-size:10px; font-weight:700; margin-left:5px; padding:1px 5px; border-radius:4px; background:#ffffff14; color:#c9ced6; vertical-align:1px; }
   .card.gend { display:flex; align-items:center; gap:14px; padding:14px 18px; border-left:4px solid #5fe0c6; }
   .card.gend.loss { border-left-color:#ff7b86; } .card.gend.wait { border-left-color:#8a93a0; }
@@ -262,7 +275,7 @@
 <div class="wrap">
   <div class="stack">
     <div class="card" id="linkcard"><h3>Your Riot account</h3><div id="link"></div></div>
-    <div class="card"><h3>Players <span id="pcount"></span></h3><div id="players"><div class="empty">Loading…</div></div></div>
+    <div class="card"><h3>Players <span id="pcount"></span><button class="acctbtn" id="acctbtn" hidden>My accounts</button></h3><div id="acctpanel" hidden></div><div id="players"><div class="empty">Loading…</div></div></div>
   </div>
   <div class="stack" id="main"><div class="card"><div class="empty">Pick a player.</div></div></div>
   <div class="foot">GamezNET isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc. Champion, item and icon art from Data Dragon. NA accounts only.</div>
@@ -281,6 +294,27 @@
   }
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  // Shareable URLs: ?player=Cody&account=NAKeepa%23Beepa&mode=ranked&vs=Brayden&match=NA1_123
+  // (account by Riot ID, so a link reads well; the backend accepts either form).
+  let OPENMATCH = null, PENDOPEN = null;
+  function urlState() { const q = new URLSearchParams(location.search);
+    return { player: q.get('player'), account: q.get('account'), mode: q.get('mode'), vs: q.get('vs'), match: q.get('match') }; }
+  function navTo(push) {
+    if (!SEL) return;
+    const q = new URLSearchParams(), acct = PROFILE && VIEW && (PROFILE.accounts || []).find(a => a.puuid === VIEW || (a.riotId || '').toLowerCase() === String(VIEW).toLowerCase());
+    q.set('player', SEL);
+    if (VIEW && !(acct && acct.main)) q.set('account', acct ? acct.riotId : VIEW);
+    if (FILTER && FILTER !== 'all') q.set('mode', FILTER);
+    if (CMP) q.set('vs', CMP);
+    if (OPENMATCH) q.set('match', OPENMATCH);
+    const url = location.pathname + '?' + q.toString().replace(/%23/g, '%23') + location.hash;
+    if (url === location.pathname + location.search + location.hash) return;
+    try { history[push ? 'pushState' : 'replaceState'](null, '', url); } catch {}
+    try { if (window.parent !== window) window.parent.postMessage({ type: 'gzn-url', url: location.href }, '*'); } catch {}
+  }
+  addEventListener('popstate', () => { const u = urlState(); if (!u.player) return;
+    SEL = u.player; VIEW = u.account || null; FILTER = u.mode || 'all'; CMP = u.vs || null; CMPP = null; OPENMATCH = u.match || null;
+    drawPlayers(PLAYERS); loadProfile(); if (CMP) loadCompare(); });
   let DD = null, STATUS = null, SEL = null, PROFILE = null, FILTER = 'all', VIEW = null, PLAYERS = [], CMP = null, CMPP = null;
   const DDR = 'https://ddragon.leagueoflegends.com/cdn';
   const champImg = id => DD && DD.champions[id] ? `${DDR}/${DD.version}/img/champion/${DD.champions[id].id}.png` : '';
@@ -347,7 +381,18 @@
   const clientPill = (c, mainId) => { const p = c && PHASE[c.phase]; return p ? `<span class="pill ${p[1]}">${p[0]}${qLabel(c.queue) ? ' · ' + esc(qLabel(c.queue)) : ''}${c.riotId && mainId && c.riotId.toLowerCase() !== mainId.toLowerCase() ? ' on ' + esc(c.riotId) : ''}</span>` : ''; };
 
   // Your accounts: one main (its rank leads your profile) plus any alts, all picked by you.
+  // Linked at least once: the big "Your Riot account" card folds into a "My accounts" button on
+  // the Players card (alts, main, custom-game sharing all live in that panel).
+  document.addEventListener('click', e => { if (e.target.id !== 'acctbtn') return;
+    const open = $('acctpanel').hidden; $('acctpanel').hidden = !open; e.target.classList.toggle('on', open); });
+  function placeLink() {
+    const linked = (STATUS.accounts || []).length > 0, el = $('link');
+    $('linkcard').hidden = linked; $('acctbtn').hidden = !linked;
+    const home = linked ? $('acctpanel') : $('linkcard');
+    if (el.parentElement !== home) home.appendChild(el);
+  }
   function renderLink() {
+    setTimeout(placeLink, 0);
     const el = $('link');
     if (!STATUS.key) { el.innerHTML = `<div class="muted">The Riot API key isn't set on the server yet, so linking is off for now.</div>`; return; }
     const warn = STATUS.keyError ? `<div class="err">${esc(STATUS.keyError)}</div>` : '';
@@ -419,9 +464,14 @@
           const as = (p.client && p.client.riotId) || (p.inGame && p.playingOn) || '';
           return st ? `<div class="st">${st}${as ? `<span class="on">as ${esc(as)}${as.toLowerCase() === String(p.riotId).toLowerCase() ? ' (main)' : p.alts && p.alts.some(x => x.riotId.toLowerCase() === as.toLowerCase()) ? ' (alt)' : ''}</span>` : ''}</div>` : ''; })()}</div>
       </div>`).join('') : '<div class="empty">Nobody has linked a Riot account yet.</div>';
-    document.querySelectorAll('.pl').forEach(d => d.onclick = () => { SEL = d.dataset.p; VIEW = null; if (CMP === SEL) { CMP = null; CMPP = null; } drawPlayers(PLAYERS); loadProfile(); });
-    document.querySelectorAll('[data-vs]').forEach(b => b.onclick = e => { e.stopPropagation(); CMP = CMP === b.dataset.vs ? null : b.dataset.vs; CMPP = null; drawPlayers(PLAYERS); loadCompare(); });
-    if (!SEL && players.length) { SEL = (STATUS.me && STATUS.me.player) || players[0].player; drawPlayers(players); loadProfile(); }
+    document.querySelectorAll('.pl').forEach(d => d.onclick = () => { SEL = d.dataset.p; VIEW = null; FILTER = 'all'; navTo(true); if (CMP === SEL) { CMP = null; CMPP = null; } drawPlayers(PLAYERS); loadProfile(); });
+    document.querySelectorAll('[data-vs]').forEach(b => b.onclick = e => { e.stopPropagation(); CMP = CMP === b.dataset.vs ? null : b.dataset.vs; CMPP = null; navTo(); drawPlayers(PLAYERS); loadCompare(); });
+    if (!SEL && players.length) {
+      const u = urlState(), want = u.player && players.find(x => x.player.toLowerCase() === u.player.toLowerCase());
+      SEL = want ? want.player : (STATUS.me && STATUS.me.player) || players[0].player;
+      if (want) { VIEW = u.account || null; FILTER = u.mode || 'all'; CMP = u.vs && players.some(x => x.player === u.vs) ? u.vs : null; OPENMATCH = PENDOPEN = u.match || null; }
+      drawPlayers(players); loadProfile(); if (CMP) loadCompare();
+    }
   }
 
   // force: a live change for this player (from the event bus): show the cached copy, refetch now.
@@ -483,7 +533,7 @@
     html += `<div class="card"><h3>Stats by mode <span>last ${p.matches.length} games</span></h3><div id="mstats"></div></div>`;
     html += `<div class="card"><h3>Recent games <span>last ${p.matches.length}</span></h3><div id="mfilt"></div><div id="mlist"></div></div>`;
     $('main').innerHTML = html;
-    document.querySelectorAll('[data-acct]').forEach(b => b.onclick = () => { VIEW = b.dataset.acct; FILTER = 'all'; loadProfile(); });
+    document.querySelectorAll('[data-acct]').forEach(b => b.onclick = () => { VIEW = b.dataset.acct; FILTER = 'all'; navTo(true); loadProfile(); });
     renderMatches();
     if (CMP === a.player) { CMP = null; CMPP = null; }
     loadCompare();
@@ -494,7 +544,7 @@
     const counts = Object.fromEntries(GROUPS.map(([k, , f]) => [k, ms.filter(f).length]));
     $('mfilt').innerHTML = `<div class="filters">${GROUPS.filter(([k]) => k === 'all' || counts[k]).map(([k, l]) => `<button data-f="${k}" class="${FILTER === k ? 'on' : ''}">${l}<small>${counts[k]}</small></button>`).join('')}</div>`
       + `<div class="modes">${modeSummary(ms.filter(m => inGroup(FILTER, m)))}</div>`;
-    document.querySelectorAll('#mfilt button').forEach(b => b.onclick = () => { FILTER = b.dataset.f; renderMatches(); });
+    document.querySelectorAll('#mfilt button').forEach(b => b.onclick = () => { FILTER = b.dataset.f; navTo(); renderMatches(); });
     const list = ms.filter(m => inGroup(FILTER, m));
     $('mlist').innerHTML = list.length ? list.map(m => {
       const cls = m.remake ? 'remake' : m.win ? 'win' : 'loss';
@@ -508,6 +558,10 @@
         <div class="sb" id="sb-${m.id}" hidden></div>`;
     }).join('') : '<div class="empty">No games in this mode lately.</div>';
     document.querySelectorAll('.m').forEach(d => d.onclick = () => toggleBoard(d.dataset.id));
+    // Linked account given as Name#TAG: switch to its puuid once the profile says which it is.
+    if (PROFILE && VIEW && PROFILE.viewing && VIEW !== PROFILE.viewing) { VIEW = PROFILE.viewing; navTo(); }
+    if (PENDOPEN) { const id = PENDOPEN, row = document.querySelector(`.m[data-id="${CSS.escape(id)}"]`);
+      if (row) { PENDOPEN = null; OPENMATCH = null; toggleBoard(id); setTimeout(() => row.scrollIntoView({ block: 'start', behavior: 'smooth' }), 300); } }
     document.querySelectorAll('[data-open]').forEach(a => a.onclick = e => { e.preventDefault();
       const id = a.dataset.open, row = document.querySelector(`.m[data-id="${id}"]`); if (!row) return;
       row.scrollIntoView({ block: 'center', behavior: 'smooth' }); if ($('sb-' + id)?.hidden) toggleBoard(id); });
@@ -587,7 +641,7 @@
         </div></div>`;
     }).join('');
     box.innerHTML = head + (blocks ? `<div class="st-modes">${blocks}</div>` : '<div class="muted">No games yet.</div>') + topChamps(A.matches, B);
-    if ($('cmpx')) $('cmpx').onclick = () => { CMP = null; CMPP = null; drawPlayers(PLAYERS); renderStats(); };
+    if ($('cmpx')) $('cmpx').onclick = () => { CMP = null; CMPP = null; navTo(); drawPlayers(PLAYERS); renderStats(); };
   }
   function champRows(ms) {
     const by = {}; for (const m of ms) { if (m.remake) continue; const c = by[m.champId] = by[m.champId] || { n: 0, w: 0, k: 0, d: 0, a: 0, ar: arenaM(m), top: 0, pl: 0 };
@@ -615,6 +669,7 @@
   }
 
   async function toggleBoard(id) {
+    { const sb = $('sb-' + id); OPENMATCH = sb && sb.hidden ? id : OPENMATCH === id ? null : OPENMATCH; navTo(); }
     const el = $('sb-' + id);
     if (!el.hidden) { el.hidden = true; return; }
     el.hidden = false; el.innerHTML = '<div class="muted">Loading…</div>';
@@ -642,12 +697,12 @@
     let t; try { t = await cachedCall('/api/lol/match/' + encodeURIComponent(id) + '/timeline', Infinity); } catch (x) { box.innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }
     const ev = [];
     for (const e of t.items[who] || []) { if (e.k === 'u') { const j = ev.map(x => x.k === 'b' && x.id === e.id).lastIndexOf(true); if (j >= 0) ev.splice(j, 1); continue; } ev.push(e); }
-    const groups = []; for (const e of ev) { const mm = Math.floor(e.t / 60); const g = groups[groups.length - 1]; if (g && mm - g.m <= 0) g.e.push(e); else groups.push({ m: mm, e: [e] }); }
+    const groups = []; for (const e of ev) { const g = groups[groups.length - 1]; if (g && e.t - g.last <= 45) { g.e.push(e); g.last = e.t; } else groups.push({ t: e.t, last: e.t, e: [e] }); }
     const gold = t.gold[who] || [], gmax = Math.max(1, ...gold);
     const chips = m.participants.map((p, i) => `<img class="btc ${i === who ? 'on' : ''} t${p.team}" src="${champImg(p.champId)}" alt="" data-i="${i}" data-tip="t:${esc((p.riotId || p.player || '') + ' · ' + champName(p.champId))}">`).join('');
     box.innerHTML = `<div class="bt-h"><b>Build timeline</b><div class="btcs">${chips}</div></div>
       ${gold.length > 1 ? `<svg class="btg" viewBox="0 0 ${gold.length - 1} 40" preserveAspectRatio="none"><polyline fill="none" stroke="#c8aa6e" stroke-width="1.5" vector-effect="non-scaling-stroke" points="${gold.map((g, i) => `${i},${40 - 38 * g / gmax}`).join(' ')}"/></svg><div class="muted btgl">Gold over time · ${(gold[gold.length - 1] || 0).toLocaleString()} total</div>` : ''}
-      <div class="btl">${groups.map(g => `<div class="btm"><span class="btt">${g.m}:00</span>${g.e.map(e => { const d = DD && DD.items && DD.items[e.id];
+      <div class="btl">${groups.map(g => `<div class="btm"><span class="btt">${dur(g.t)}</span>${g.e.map(e => { const d = DD && DD.items && DD.items[e.id];
         return `<span class="bti ${e.k === 's' ? 'sold' : ''} ${d && d.done ? 'done' : ''}" data-tip="t:${esc(`${d ? d.name : 'Item ' + e.id}\n${e.k === 's' ? 'Sold' : 'Bought'} at ${dur(e.t)}`)}">${itemTag(e.id)}</span>`; }).join('')}</div>`).join('') || '<div class="muted">No item events.</div>'}</div>`;
     box.querySelectorAll('.btc').forEach(c => c.onclick = () => buildTimeline(id, m, +c.dataset.i));
   }
@@ -665,6 +720,21 @@
   const DRAGON_IC = { fire: 'infernal', water: 'ocean', earth: 'mountain', air: 'cloud', hextech: 'hextech', chemtech: 'chemtech', elder: 'elder' };
   const objIc = (k, x) => `<img class="oic" src="${MMI}${{ towers: 'tower', dragons: 'dragon', grubs: 'grub', heralds: 'riftherald', barons: 'baron', inhibs: 'inhibitor', elder: 'dragon_elder',
     dragonT: 'dragon_' + (DRAGON_IC[String(x || '').toLowerCase()] || 'infernal') }[k] || k}.png" alt="">`;
+  // Team buffs after Baron (Hand of Baron, 3:00) and Elder (Aspect of the Dragon, 2:30), counted
+  // from the kill. Players who die lose it early, so this is the most it can have left.
+  const BUFF = { baron: [180, 'Hand of Baron', 'baron'], elder: [150, 'Elder dragon buff', 'dragon_elder'] };
+  function buffs(F, team) {
+    if (!F) return ''; const L = F.last || {}, out = [];
+    for (const k of ['baron', 'elder']) {
+      let at = L[k], tm = L[k + 'Team'];
+      if (tm == null) { const e = [...(F.ev || [])].reverse().find(x => x.n === (k === 'baron' ? 'BaronKill' : 'DragonKill') && (k === 'baron' || /elder/i.test(x.x || ''))); if (e) { at = e.t; tm = e.kt; } }
+      if (at == null || tm !== team) continue;
+      const left = at + BUFF[k][0] - F.time; if (left <= 0) continue;
+      const end = Date.now() - (F.age || 0) + left * 1000;
+      out.push(`<span class="buff b-${k}" data-tip="t:${BUFF[k][1]} · ends ${dur(at + BUFF[k][0])} game time (earlier for anyone who dies)"><img src="${MMI}${BUFF[k][2]}.png" alt=""><b data-buffend="${Math.round(end)}">${dur(left)}</b></span>`);
+    }
+    return out.join('');
+  }
   function spawnStrip(F) {
     const t = F.time, L = F.last || {}, base = Date.now() - (F.age || 0), o1 = F.obj[100], o2 = F.obj[200];
     const soul = o1.dragons >= 4 || o2.dragons >= 4;
@@ -686,7 +756,7 @@
     const b = BUILD[pick] || [];
     return `<div class="bpath" data-sig="${esc(pick)}:${b.length}"><div class="bp-h"><b>Build path</b> <span class="muted">${esc(String(pick).split('#')[0])} · ${esc(champName(p.champId))} · click a portrait to switch</span></div>
       <div class="btl">${b.map((e, i) => { const d = DD && DD.items && DD.items[e.id];
-        return `<div class="btm" data-bk="${i}"><span class="btt">${e.t == null ? 'start' : dur(e.t)}</span><span class="bti ${d && d.done ? 'done' : ''}">${itemTag(e.id)}</span></div>`; }).join('') || '<span class="muted">No items yet.</span>'}</div></div>`;
+        return `<div class="btm" data-bk="${i}"><span class="btt"${e.late ? ' data-tip="t:Bought while the board wasn\'t getting updates; first seen at this time"' : ''}>${e.t == null ? 'start' : (e.late ? '~' : '') + dur(e.t)}</span><span class="bti ${d && d.done ? 'done' : ''} ${e.sold ? 'sold' : ''}"${e.sold ? ' data-tip="t:Sold"' : ''}>${itemTag(e.id)}</span></div>`; }).join('') || '<span class="muted">No items yet.</span>'}</div></div>`;
   }
   function liveBoard(g, F, teams, row) {
     const fp = p => F.players.find(x => p.riotId && x.riotId.toLowerCase() === p.riotId.toLowerCase())
@@ -727,18 +797,19 @@
       return `<div class="pr t${p.team} ${me(p) ? 'me' : ''} ${f.dead ? 'dead' : ''} ${kill ? 'kflash' : ''} ${st ? 'st' + st : ''}" data-k="${esc(f.riotId)}" style="--r:${ix + 2};--spl:url('${DDR}/img/champion/centered/${key}_0.jpg')">
         <div class="pc" data-f="pc"><img src="${champImg(p.champId)}" alt="" data-tip="c:${p.champId}"><em>${f.level}</em>${f.dead ? `<span class="rs">${f.respawn}</span>` : ''}</div>
         <div class="psp"><img src="${spellImg(p.spells[0])}" alt="" data-tip="s:${p.spells[0]}"><img src="${spellImg(p.spells[1])}" alt="" data-tip="s:${p.spells[1]}"></div>
-        <div class="pn" data-f="pn">${rl < 5 ? `<img class="role" src="https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-clash/global/default/assets/images/position-selector/positions/icon-position-${['top', 'jungle', 'middle', 'bottom', 'utility'][rl]}.png" alt="${ROLE_TXT[rl]}" data-tip="t:${ROLE_TXT[rl]}">` : ''}<b>${rl < 5 ? '' : ''}${esc((p.riotId || 'Hidden').split('#')[0])}</b><span>${esc(champName(p.champId))}${f.dead ? ' · <i class="dd">dead</i>' : ''}${st ? ` · <i class="skb s${st}">${['', '🔥 Killing spree', '⚡ Rampage', '☄ Legendary'][st]} ${sk}</i>` : ''}</span></div>
+        <div class="pn" data-f="pn">${rl < 5 ? `<img class="role" src="https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-clash/global/default/assets/images/position-selector/positions/icon-position-${['top', 'jungle', 'middle', 'bottom', 'utility'][rl]}.png" alt="${ROLE_TXT[rl]}" data-tip="t:${ROLE_TXT[rl]}">` : ''}<b>${rl < 5 ? '' : ''}${esc((p.riotId || 'Hidden').split('#')[0])}</b><span>${esc(champName(p.champId))}${f.dead ? ' · <i class="dd">dead</i>' : ''}${st ? ` · <i class="skb s${st}">${['', '🔥 Killing spree', '⚡ Rampage', '☄ Legendary'][st]} ${sk}</i>` : ''}</span>${rankLine(p.riotId)}</div>
         <div class="pk" data-f="pk"><b class="${kc(kda)}">${f.k}<i>/</i><span class="dn">${f.d}</span><i>/</i>${f.a}</b><span><i class="${kc(kda)}">${kda.toFixed(1)} KDA</i> · <i class="${kp >= 60 ? 'k-hi' : kp >= 45 ? 'k-good' : kp >= 30 ? '' : 'k-bad'}">${kp}% KP</i></span></div>
         <div class="pcs" data-f="pcs"><b>${f.cs}</b><span>${(f.cs / mins).toFixed(1)}/m</span></div>
         <div class="pit" data-f="pit">${[0,1,2,3,4,5].map(i => !f.items[i] ? '<i></i>' : (newIt.get(f.items[i]) || 0) > now ? `<span class="newit">${itemTag(f.items[i])}</span>` : itemTag(f.items[i])).join('')}<span class="tr">${f.items[6] ? itemTag(f.items[6]) : '<i></i>'}</span></div></div>`; };
-    return `<div class="scoreb"><div class="sbt t100"><span class="sbn" data-f="k1">${k1}</span><div class="obs" data-f="o1">${ob(100)}</div></div>
+    return `<div class="scoreb"><div class="sbt t100"><span class="sbn" data-f="k1">${k1}</span><div class="obs" data-f="o1">${ob(100)}${buffs(F, 100)}</div></div>
         <div class="sbm"><div class="kbar"><i data-w="${share}" style="width:${share}%"></i></div><span>kills</span>${spawnStrip(F)}</div>
-        <div class="sbt t200"><div class="obs" data-f="o2">${ob(200)}</div><span class="sbn" data-f="k2">${k2}</span></div></div>
+        <div class="sbt t200"><div class="obs" data-f="o2">${buffs(F, 200)}${ob(200)}</div><span class="sbn" data-f="k2">${k2}</span></div></div>
       ${LOG.length ? `<div class="evlog">${LOG.slice(0, 8).map((e, i) => `<div class="ev t${e.team || 0}" data-ek="${esc(e.key)}" style="opacity:${1 - i * 0.09}"><span class="et">${dur(e.t)}</span>${e.html}</div>`).join('')}</div>` : ''}
       <div class="lv2"><div class="side t100"><h4>Blue side</h4>${teams[0].map((p, i) => prow(p, k1, i)).join('')}</div><div class="side t200"><h4>Red side</h4>${teams[1].map((p, i) => prow(p, k2, i)).join('')}</div></div>
       ${buildPath(F, [...teams[0], ...teams[1]])}`;
   }
   function liveCard(g) {
+    loadRanks(g);
     const since = g.start ? Math.max(0, (Date.now() - g.start) / 1000) : g.length;
     const teams = [100, 200].map(t => g.participants.filter(p => p.team === t));
     const others = g.participants.filter(p => p.team !== 100 && p.team !== 200);
@@ -835,6 +906,30 @@
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && BIG) { BIG = false; document.body.classList.remove('bigmode'); drawLive(); } });
   // Highlights: a fresh item glows and a kill flashes the row for 10 s; both also go in the
   // event log under the score, with kills/objectives from the game's own event list.
+  // Ranks for everyone in the live game: fetched once per game (/live-ranks), shown under each name.
+  let RANKS = { gameId: null, players: {}, at: 0 };
+  const TIER_AB = { IRON: 'I', BRONZE: 'B', SILVER: 'S', GOLD: 'G', PLATINUM: 'P', EMERALD: 'E', DIAMOND: 'D', MASTER: 'M', GRANDMASTER: 'GM', CHALLENGER: 'C' };
+  const DIV_N = { I: 1, II: 2, III: 3, IV: 4 };
+  function rankLine(riotId) {
+    const x = RANKS.players[(riotId || '').toLowerCase()]; if (!x) return '';
+    const r = x.rank, m = x.mastery, bits = [];
+    if (r) { const apex = ['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(r.tier), g = r.w + r.l, wr = g ? Math.round(100 * r.w / g) : 0;
+      bits.push(`<img class="rkc" src="https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-mini-crests/${r.tier.toLowerCase()}.png" alt="">`
+        + `<b class="t-${r.tier.toLowerCase()}">${TIER_AB[r.tier] || r.tier}${apex ? '' : DIV_N[r.div] || ''}</b> ${r.lp} LP`);
+      bits.push(`<i class="${wr >= 55 ? 'k-good' : wr < 47 ? 'k-bad' : ''}" data-tip="t:${r.w}W ${r.l}L this season${r.queue === 'RANKED_FLEX_SR' ? ' (flex)' : ''}">${wr}% · ${g}g</i>`);
+      if (r.hot) bits.push('<i data-tip="t:On a win streak (3+)">🔥</i>');
+      if (r.fresh) bits.push('<i data-tip="t:Just promoted into this division">🆕</i>');
+    } else bits.push('<span class="muted">Unranked</span>');
+    if (m) bits.push(`<i data-tip="t:Mastery ${m.level} on this champion · ${m.points.toLocaleString()} points">M${m.level} ${m.points >= 1000 ? Math.round(m.points / 1000) + 'k' : m.points}</i>`);
+    else bits.push('<i class="k-bad" data-tip="t:No mastery on this champion: likely a first game on it">1st time?</i>');
+    return `<em class="rk">${bits.join(' · ')}</em>`;
+  }
+  async function loadRanks(live) {
+    if (!live || !live.gameId || (RANKS.gameId === live.gameId && Object.keys(RANKS.players).length) || Date.now() - RANKS.at < 30000) return;
+    RANKS.at = Date.now();
+    try { const v = await call('/api/lol/player/' + encodeURIComponent(SEL) + '/live-ranks');
+      if (v && v.gameId === live.gameId) { RANKS = { ...v, at: Date.now() }; if (typeof drawLive === 'function') drawLive(); } } catch {}
+  }
   let STREAK = {};   // kills since last death, counted from when we started watching
   let BUILD = {}, BPSEL = null;   // live build path: riotId -> [{ t, id }] (t null = had it before we started watching)
   const FX = { items: new Map(), kills: new Map() }; let PREVF = null, LOG = [], LOGSEEN = new Set(), fxT = null;
@@ -849,11 +944,24 @@
         const o = byId.get(p.riotId); if (!o) continue;
         if (p.k > o.k) { FX.kills.set(p.riotId, now + 10000); STREAK[p.riotId] = (STREAK[p.riotId] || 0) + (p.k - o.k); }
         if (p.d > o.d) STREAK[p.riotId] = 0;
-        const had = new Set(o.items);
-        p.items.forEach((it, i) => { if (!it || had.has(it) || i === 6) return; const d = DD && DD.items && DD.items[it]; if (!d || (d.gold || 0) < 300) return;
+        if (p.d === 0) STREAK[p.riotId] = p.k;   // never died: the streak is every kill, even ones before we started watching
+        const had = new Map(); for (const it of o.items) had.set(it, (had.get(it) || 0) + 1);   // counts: a 2nd copy of an item is a new buy too
+        const bought = [];
+        p.items.forEach((it, i) => { if (!it || i === 6) return; if (had.get(it)) { had.set(it, had.get(it) - 1); return; } bought.push(it); const d = DD && DD.items && DD.items[it]; if (!d || (d.gold || 0) < 300) return;
           const m = FX.items.get(p.riotId) || new Map(); m.set(it, now + 10000); FX.items.set(p.riotId, m);
           (BUILD[p.riotId] = BUILD[p.riotId] || []).push({ t: f.time, id: it });
           LOG.unshift({ t: f.time, key: 'i' + p.riotId + it + f.time, html: `${chIcon(p.champ)} bought ${itemTag(it)} <b>${esc(d.name)}</b>`, team: p.team }); });
+        // Sales: an item that left the inventory without going into anything just bought.
+        // (The game doesn't report sells; consumables and anything under 300 g are ignored.)
+        if (DD && DD.items && Object.values(DD.items).some(x => x.from)) {
+          const parts = new Set(), walk = id => { for (const c of (DD.items[id] && DD.items[id].from) || []) { parts.add(c); walk(c); } };
+          bought.forEach(walk);
+          for (const [it, n] of had) for (let j = 0; j < n; j++) {
+            const d = DD.items[it]; if (!it || !d || (d.gold || 0) < 300 || parts.has(+it)) continue;
+            (BUILD[p.riotId] = BUILD[p.riotId] || []).push({ t: f.time, id: it, sold: true });
+            LOG.unshift({ t: f.time, key: 's' + p.riotId + it + f.time, html: `${chIcon(p.champ)} sold ${itemTag(it)} <b>${esc(d.name)}</b>`, team: p.team });
+          }
+        }
       }
       for (const e of f.ev || []) { const key = e.t + e.n + e.k + e.v; if (LOGSEEN.has(key)) continue; LOGSEEN.add(key);
         if (PREVF === null && f.time - e.t > 90) continue;   // don't replay old history on first load
@@ -863,7 +971,27 @@
         if (what) LOG.unshift({ t: e.t, key, html: what, team: e.kt }); }
       LOG.sort((a, b) => b.t - a.t); LOG = LOG.slice(0, 12);
       // Seed the live build path with what each player already had when we started watching.
-      for (const p of f.players) if (!BUILD[p.riotId]) BUILD[p.riotId] = p.items.slice(0, 6).filter(it => it && DD && DD.items && DD.items[it] && (DD.items[it].gold || 0) >= 300).map(id => ({ t: null, id }));
+      const big = it => it && DD && DD.items && DD.items[it] && (DD.items[it].gold || 0) >= 300;
+      // Seed with what each player already had when we started watching; after that, anything
+      // held that the path lacks was bought while we weren't getting updates (page closed, app
+      // restart, a gap in the feed): add it, time approximate.
+      for (const p of f.players) if (STREAK[p.riotId] == null && p.d === 0) STREAK[p.riotId] = p.k;
+      for (const p of f.players) {
+        if (!BUILD[p.riotId]) { BUILD[p.riotId] = p.items.slice(0, 6).filter(big).map(id => ({ t: null, id })); continue; }
+        const have = new Map(); for (const e of BUILD[p.riotId]) have.set(e.id, (have.get(e.id) || 0) + (e.sold ? -1 : 1));
+        const held = new Map(); for (const it of p.items.slice(0, 6)) if (big(it)) held.set(it, (held.get(it) || 0) + 1);
+        for (const [it, n] of held) for (let i = have.get(it) || 0; i < n; i++) BUILD[p.riotId].push({ t: f.time, id: it, late: true });
+      }
+      // The server tracks the whole game from every feed post: when it sent that, it wins over
+      // what this page could see since it opened (streaks, build path with sales, buy/sell log).
+      if (f.trk) {
+        BUILD = JSON.parse(JSON.stringify(f.trk.build || {})); STREAK = { ...(f.trk.streak || {}) };
+        const have = new Set(LOG.map(l => l.key));
+        for (const e of f.trk.log || []) { const key = (e.k === 'sell' ? 's' : 'i') + e.who + e.id + e.t; if (have.has(key)) continue;
+          const d = DD && DD.items && DD.items[e.id]; if (!d) continue;
+          LOG.push({ t: e.t, key, html: `${chIcon(e.champ)} ${e.k === 'sell' ? 'sold' : 'bought'} ${itemTag(e.id)} <b>${esc(d.name)}</b>`, team: e.team }); }
+        LOG.sort((a, b) => b.t - a.t); LOG = LOG.slice(0, 12);
+      }
       try { sessionStorage.setItem('gzn-lol-build', JSON.stringify({ g: PROFILE && PROFILE.live && PROFILE.live.gameId, b: BUILD })); } catch {}
       PREVF = f;
       clearTimeout(fxT); fxT = setTimeout(drawLive, 10200);
@@ -875,7 +1003,7 @@
     if (feedFor !== SEL) { FEED = null; PREVF = null; LOG = []; LOGSEEN = new Set(); FX.items.clear(); FX.kills.clear(); BUILD = {}; STREAK = {}; BPSEL = null; feedFor = SEL;
       try { const b = JSON.parse(sessionStorage.getItem('gzn-lol-build') || 'null'); if (b && p.live && b.g === p.live.gameId) BUILD = b.b || {}; } catch {} }
     clearInterval(feedTimer); feedTimer = null;
-    if (!p.live) { if (BIG) { BIG = false; document.body.classList.remove('bigmode'); } return; }
+    if (!p.live) { if (BIG) { BIG = false; document.body.classList.remove('bigmode'); try { if (document.fullscreenElement) document.exitFullscreen(); } catch {} } return; }   // game over: leave full screen too
     const tick = async () => {
       if (document.visibilityState === 'hidden' || feedFor !== SEL) return;
       try { const f = await call('/api/lol/ingame/' + encodeURIComponent(SEL)); const had = !!(FEED && !FEED.none); setFeed(f); if (!f.none || had) drawLive(); } catch {}
@@ -923,6 +1051,8 @@
     if (!reduce) { for (let i = 0; i < N(); i++) { const p = spawn({}); p.y = Math.random() * H; p.life = Math.random() * p.max; parts.push(p); } requestAnimationFrame(frame); }
   })();
   // Clocks count locally from a start time: the server sends it once, not every second.
+  setInterval(() => { for (const el of document.querySelectorAll('[data-buffend]')) { const s = (+el.dataset.buffend - Date.now()) / 1000;
+      if (s <= 0) el.parentElement.remove(); else { el.textContent = dur(s); el.parentElement.classList.toggle('low', s <= 30); } } }, 1000);
   setInterval(() => { for (const el of document.querySelectorAll('[data-until]')) { const s = (+el.dataset.until - Date.now()) / 1000; el.textContent = s <= 0 ? 'up' : dur(s);
     if (s <= 0) el.textContent = 'up ' + (s > -1 ? '' : '+' + dur(-s));   // how long it's been waiting
     const c = el.parentElement.classList, was = c.contains('up');
