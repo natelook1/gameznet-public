@@ -72,6 +72,19 @@
   .lv { display:grid; grid-template-columns:1fr 1fr; gap:10px; } @media (max-width:600px){ .lv { grid-template-columns:1fr; } }
   .lv .p { display:flex; gap:6px; align-items:center; padding:3px 0; font-size:13px; } .lv .p img { width:26px; height:26px; border-radius:5px; }
   .lv .p .sp { width:16px; height:16px; border-radius:3px; } .lv .p.me { color:var(--accent); font-weight:600; }
+  .lv .p .nm2 { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; }
+  .lvwrap { position:relative; flex:0 0 auto; } .lvwrap em { position:absolute; right:-4px; bottom:-4px; font:600 9px/1 inherit; font-style:normal; background:#0b1118; border:1px solid var(--border); border-radius:6px; padding:1px 3px; color:var(--text); }
+  .lv .p .lk { display:flex; flex-direction:column; align-items:flex-end; font-size:12px; line-height:1.15; flex:0 0 auto; } .lv .p .lk .muted { font-size:10.5px; }
+  .items.lit { margin:0; flex:0 0 auto; } .items.lit img, .items.lit i { width:20px !important; height:20px !important; }
+  .lv .p.dead { opacity:.55; } .rsp { color:#e07a7a; font-size:11px; }
+  .obj { font-size:12px; color:var(--muted); padding:4px 8px; border-radius:6px; background:var(--card2); } .obj b { color:var(--text); } .obj.t100 { border-left:3px solid #4aa3ff; } .obj.t200 { border-left:3px solid #e07a7a; }
+  .objs { margin-bottom:8px; } .livedot { display:inline-block; width:7px; height:7px; border-radius:50%; background:#5fe0c6; margin:0 6px; animation:lpulse 1.6s infinite; vertical-align:middle; }
+  @keyframes lpulse { 50% { opacity:.3; } } .card.live h3 .b.sm { margin-left:8px; padding:2px 8px; }
+  @media (max-width:600px) { .lv .p { flex-wrap:wrap; } .items.lit { width:100%; padding-left:32px; } }
+  body.bigmode .card.live.big { position:fixed; inset:0; z-index:50; margin:0; border-radius:0; overflow:auto; padding:24px 32px; background:#070b11; }
+  body.bigmode .card.live.big .lv .p { font-size:17px; padding:8px 0; } body.bigmode .card.live.big .lv .p img { width:44px; height:44px; }
+  body.bigmode .card.live.big .lv .p .sp { width:24px; height:24px; } body.bigmode .card.live.big .items.lit img, body.bigmode .card.live.big .items.lit i { width:32px !important; height:32px !important; }
+  body.bigmode .card.live.big .lk { font-size:16px; } body.bigmode .card.live.big .obj { font-size:16px; padding:8px 12px; } body.bigmode .card.live.big h3 { font-size:16px; }
   .pl { position:relative; } .pl .vs { position:absolute; top:8px; right:8px; background:var(--card2); border:1px solid var(--border); color:var(--muted); border-radius:999px; font:600 10px/1 inherit; padding:3px 8px; cursor:pointer; opacity:0; transition:opacity .15s; }
   .pl:hover .vs, .pl.cmp .vs { opacity:1; } .pl.cmp { box-shadow:inset 0 0 0 1px var(--accent); } .pl .vs:hover { color:var(--text); border-color:var(--accent); }
   .st-modes { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:12px; }
@@ -339,6 +352,7 @@
       <div class="ranks">${ranks}</div>
       ${p.mastery.length ? `<div class="mast-h">Champion mastery</div><div class="mast">${p.mastery.map(m => `<div data-tip="t:${esc(`${champName(m.champId)}\nMastery ${m.level} · ${m.points.toLocaleString()} points${m.lastPlay ? '\nLast played ' + ago(m.lastPlay) : ''}`)}"><img src="${champImg(m.champId)}" alt=""><b>${m.points >= 1000 ? Math.round(m.points / 1000) + 'k' : m.points}</b>M${m.level}</div>`).join('')}</div>` : ''}</div>`;
     if (p.live) html += liveCard(p.live);
+    feedLoop(p);
     html += `<div class="card"><h3>Stats by mode <span>last ${p.matches.length} games</span></h3><div id="mstats"></div></div>`;
     html += `<div class="card"><h3>Recent games <span>last ${p.matches.length}</span></h3><div id="mfilt"></div><div id="mlist"></div></div>`;
     $('main').innerHTML = html;
@@ -490,10 +504,48 @@
     const since = g.start ? Math.max(0, (Date.now() - g.start) / 1000) : g.length;
     const teams = [100, 200].map(t => g.participants.filter(p => p.team === t));
     const others = g.participants.filter(p => p.team !== 100 && p.team !== 200);
-    const row = p => `<div class="p ${p.puuid && PROFILE && g.me && p.team === g.me && p.riotId && PROFILE.account.riotId === p.riotId ? 'me' : ''}"><img src="${champImg(p.champId)}" alt=""><img class="sp" src="${spellImg(p.spells[0])}" alt=""><img class="sp" src="${spellImg(p.spells[1])}" alt=""> ${esc(p.riotId || (p.bot ? 'Bot' : 'Hidden'))} <span class="muted">${esc(champName(p.champId))}</span></div>`;
+    const F = FEED && !FEED.none ? FEED : null;
+    const fp = p => F && (F.players.find(x => p.riotId && x.riotId.toLowerCase() === p.riotId.toLowerCase())
+      || F.players.find(x => x.team === p.team && DD && DD.champions && DD.champions[p.champId] && (x.champ.toLowerCase() === String(DD.champions[p.champId].id || DD.champions[p.champId].name).toLowerCase())));
+    const row = p => { const f = fp(p);
+      return `<div class="p ${p.puuid && PROFILE && g.me && p.team === g.me && p.riotId && PROFILE.account.riotId === p.riotId ? 'me' : ''} ${f && f.dead ? 'dead' : ''}"><span class="lvwrap"><img src="${champImg(p.champId)}" alt="" data-tip="c:${p.champId}">${f ? `<em>${f.level}</em>` : ''}</span><img class="sp" src="${spellImg(p.spells[0])}" alt="" data-tip="s:${p.spells[0]}"><img class="sp" src="${spellImg(p.spells[1])}" alt="" data-tip="s:${p.spells[1]}">
+        <span class="nm2">${esc(p.riotId || (p.bot ? 'Bot' : 'Hidden'))} <span class="muted">${esc(champName(p.champId))}</span>${f && f.dead ? ` <span class="rsp">☠ ${f.respawn}s</span>` : ''}</span>
+        ${f ? `<span class="lk"><b>${f.k}/${f.d}/${f.a}</b><span class="muted">${f.cs} CS</span></span><span class="items lit">${[0,1,2,3,4,5,6].map(i => f.items[i] ? itemTag(f.items[i]) : '<i></i>').join('')}</span>` : ''}</div>`; };
+    const objRow = t => { const o = F.obj[t]; return `<div class="obj t${t}"><b>${o.kills}</b> kills · 🗼 ${o.towers} · 🐉 ${o.dragons}${o.grubs ? ` · 🪲 ${o.grubs}` : ''}${o.heralds ? ` · 👁 ${o.heralds}` : ''} · 🟣 ${o.barons}${o.inhibs ? ` · ⛩ ${o.inhibs}` : ''}</div>`; };
     const on = g.account && PROFILE && g.account !== PROFILE.account.riotId ? ` on ${esc(g.account)}` : '';
-    return `<div class="card live"><h3>In game now${on} <span>${esc((DD && DD.queues[g.queueId]) || g.gameMode)} · <b data-since="${g.start ? g.start : Date.now() - g.length * 1000}">${dur(since)}</b></span></h3>
-      ${others.length ? `<div>${g.participants.map(row).join('')}</div>` : `<div class="lv"><div>${teams[0].map(row).join('')}</div><div>${teams[1].map(row).join('')}</div></div>`}</div>`;
+    const t0 = F ? Date.now() - F.time * 1000 - (F.age || 0) : (g.start ? g.start : Date.now() - g.length * 1000);
+    return `<div class="card live ${F ? 'fed' : ''} ${BIG ? 'big' : ''}" id="livecard"><h3>In game now${on} <span>${esc((DD && DD.queues[g.queueId]) || g.gameMode)} · <b data-since="${t0}">${dur(F ? F.time : since)}</b>
+        ${F ? '<i class="livedot" data-tip="t:Live from the game, every 5 s"></i>' : ''}<button class="b sm" id="bigbtn" data-tip="t:${BIG ? 'Exit full screen (Esc)' : 'Full screen, for a second monitor'}">${BIG ? '✕' : '⛶'}</button></span></h3>
+      ${F && !others.length ? `<div class="lv objs">${objRow(100)}${objRow(200)}</div>` : ''}
+      ${others.length ? `<div>${g.participants.map(row).join('')}</div>` : `<div class="lv"><div>${teams[0].map(row).join('')}</div><div>${teams[1].map(row).join('')}</div></div>`}
+      ${F ? '' : '<div class="muted" style="margin-top:8px;font-size:12px">K/D/A, CS and items show when someone in this game runs GamezNET on their PC.</div>'}</div>`;
+  }
+
+  // Live game feed: while a profile shows a live game, fetch the in-game snapshot every 5 s
+  // (memory-only on the backend) and swap just the live card.
+  let FEED = null, BIG = false, feedTimer = null, feedFor = null;
+  function drawLive() {
+    const el = $('livecard'); if (!el || !PROFILE || !PROFILE.live || !el.outerHTML) return;
+    const tmp = document.createElement('div'); tmp.innerHTML = liveCard(PROFILE.live);
+    el.replaceWith(tmp.firstElementChild); wireLive();
+  }
+  function wireLive() {
+    const b = $('bigbtn'); if (b) b.onclick = () => { BIG = !BIG; document.body.classList.toggle('bigmode', BIG);
+      try { if (BIG && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); else if (!BIG && document.fullscreenElement) document.exitFullscreen(); } catch {}
+      drawLive(); };
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && BIG) { BIG = false; document.body.classList.remove('bigmode'); drawLive(); } });
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && BIG) { BIG = false; document.body.classList.remove('bigmode'); drawLive(); } });
+  function feedLoop(p) {
+    wireLive();
+    if (feedFor !== SEL) { FEED = null; feedFor = SEL; }
+    clearInterval(feedTimer); feedTimer = null;
+    if (!p.live) { if (BIG) { BIG = false; document.body.classList.remove('bigmode'); } return; }
+    const tick = async () => {
+      if (document.visibilityState === 'hidden' || feedFor !== SEL) return;
+      try { const f = await call('/api/lol/ingame/' + encodeURIComponent(SEL)); const had = !!(FEED && !FEED.none); FEED = f; if (!f.none || had) drawLive(); } catch {}
+    };
+    tick(); feedTimer = setInterval(tick, 5000);
   }
 
   async function boot() {
