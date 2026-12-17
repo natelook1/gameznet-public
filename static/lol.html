@@ -81,8 +81,8 @@
   .aug { width:18px !important; height:18px !important; border-radius:50% !important; background:#1a2230; }
   /* Banner, styled after the POE2 page: slow drift, rising hextech sparks, a glow behind the logo.
      lol-art/hero.jpg is Nate's banner; until it exists the gradient underneath shows. */
-  .hero { position:relative; height:clamp(190px, 31vw, 400px); overflow:hidden; background:#04080d; isolation:isolate; margin-bottom:4px; }
-  .hero .bg { position:absolute; inset:-6%; background:url('lol-art/hero.jpg') center top/cover no-repeat,
+  .hero { position:relative; height:clamp(160px, 20vw, 360px); overflow:hidden; background:#04080d; isolation:isolate; margin-bottom:4px; }
+  .hero .bg { position:absolute; inset:-6%; background:url('lol-art/hero.jpg') left center/cover no-repeat,
     radial-gradient(ellipse at 22% 70%, rgba(10,200,185,.28), transparent 55%), radial-gradient(ellipse at 80% 10%, rgba(200,155,60,.18), transparent 50%),
     linear-gradient(160deg, #0a1a24 0%, #05101a 45%, #020509 100%); will-change:transform; animation:drift 40s ease-in-out infinite alternate; }
   @keyframes drift { 0% { transform:scale(1) translate(0,0); } 50% { transform:scale(1.06) translate(-1.5%,-1%); } 100% { transform:scale(1.03) translate(1.5%,.5%); } }
@@ -98,7 +98,7 @@
   .hero .meta { position:absolute; right:26px; bottom:86px; z-index:2; text-align:right; color:#c9ced6; font-size:12px; text-shadow:0 1px 4px #000; }
   .hero .meta b { color:#fff; font-weight:600; } .hero .meta .live { color:#5fe0c6; }
   @media (prefers-reduced-motion: reduce) { .hero .bg, .hero .glow, .hero .logo { animation:none !important; } }
-  @media (max-width: 820px) { .hero { height:clamp(140px, 38vw, 260px); } .hero .logo { height:60px; left:14px; bottom:40px; } .hero .title { left:84px; bottom:56px; font-size:18px; } .hero .meta { left:12px; right:12px; top:10px; bottom:auto; font-size:11px; } }
+  @media (max-width: 820px) { .hero { height:clamp(130px, 30vw, 220px); } .hero .logo { height:60px; left:14px; bottom:40px; } .hero .title { left:84px; bottom:56px; font-size:18px; } .hero .meta { left:12px; right:12px; top:10px; bottom:auto; font-size:11px; } }
   /* Dark scrollbars to match the app shell (tabs load in iframes, which default to white). */
   html { color-scheme: dark; scrollbar-color: #2a3746 transparent; scrollbar-width: thin; }
   ::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-track { background: transparent; }
