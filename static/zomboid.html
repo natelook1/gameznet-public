@@ -5,24 +5,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Project Zomboid</title>
   <link rel="icon" href="/static/gameznet.ico" type="image/x-icon">
+  <link href="https://fonts.googleapis.com/css2?family=Special+Elite&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
   <script src="https://gzstatic.looknet.ca/iso/openseadragon/openseadragon.js"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --bg: #0f0f13;
-      --surface: #1a1a21;
-      --surface2: #22222c;
-      --border: #2e2e3a;
-      --accent: #ef4444;
-      --accent-dim: #3a1414;
+      --bg: #0c0f0b;
+      --surface: #141a13;
+      --surface2: #1b2319;
+      --border: #2a3326;
+      --accent: #8fbf4a;
+      --accent-dim: rgba(143,191,74,0.14);
+      --bad: #c0392b;
+      --display: 'Special Elite', Georgia, serif;
       --green: #22c55e;
       --red: #ef4444;
       --orange: #f97316;
       --yellow: #eab308;
-      --text: #e2e2e8;
-      --muted: #6b6b7a;
+      --text: #e6e3d6;
+      --muted: #9aa08e;
     }
     html, body { height: 100%; height: 100dvh; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; display: flex; flex-direction: column; overflow: hidden; }
     .container { display: flex; flex: 1; min-height: 0; overflow: hidden; }
@@ -275,6 +278,115 @@
   ::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-thumb { background: #2a3746; border-radius: 4px; } ::-webkit-scrollbar-thumb:hover { background: #3a4a5e; }
   ::-webkit-scrollbar-corner { background: transparent; }
+
+    /* ── 2026-12 redesign: hero banner + tab strip (matches poe2/lol) ── */
+    html, body { display: block; height: auto; min-height: 100%; overflow: visible; }
+    html { overflow-y: auto; }
+    .hero { position: sticky; top: 0; z-index: 0; isolation: isolate; height: clamp(240px, 26vw, 360px); overflow: hidden; background: linear-gradient(160deg, #2b3a24, #141a13 60%, #3a1414); }
+    .hero .bg { position: absolute; inset: -6%; background: url('zomboid-art/hero.jpg') center 62%/cover no-repeat; animation: pzdrift 38s ease-in-out infinite alternate; will-change: transform; }
+    .hero .bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,.55), transparent 45%, transparent 65%, rgba(0,0,0,.5)); }
+    @keyframes pzdrift { 0% { transform: scale(1); } 50% { transform: scale(1.06) translate(-1.5%,-1%); } 100% { transform: scale(1.03) translate(1.5%,.5%); } }
+    .hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 70%, color-mix(in srgb, var(--bg) 55%, transparent) 92%, var(--bg)); pointer-events: none; }
+    .hero-over { position: absolute; top: 0; left: 0; right: 0; height: clamp(240px, 26vw, 360px); z-index: 1; pointer-events: none; }
+    .hero-over h1 { position: absolute; left: 28px; bottom: 84px; z-index: 2; font: 400 42px/1.05 var(--display); color: #fff; text-shadow: 0 3px 14px #000; }
+    .hero-over h1 span { color: var(--accent); }
+    .hero-over .meta { position: absolute; right: 28px; bottom: 84px; z-index: 2; text-align: right; color: #d6d9de; font-size: 12px; line-height: 1.7; text-shadow: 0 1px 4px #000; }
+    .hero-over .meta b { color: #fff; }
+    .hero-over .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); margin-right: 6px; vertical-align: 1px; }
+    .hero-over .dot.up { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .hero-over .dot.down { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
+    .tabs { position: relative; z-index: 3; max-width: 1224px; margin: -64px auto 0; padding: 6px 8px 0; display: flex; gap: 4px; align-items: flex-end; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin;
+      background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(6px); border-radius: 10px 10px 0 0; box-shadow: 0 -6px 18px rgba(0,0,0,.35); }
+    .tabs .nav-item { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted); font: 600 14px/1.4 inherit; font-family: inherit; padding: 8px 14px; cursor: pointer; white-space: nowrap; }
+    .tabs .nav-item:hover { background: none; color: var(--text); }
+    .tabs .nav-item.active { background: none; color: var(--text); border-bottom-color: var(--accent); }
+    .tabs .inf { margin-left: auto; align-self: center; padding: 0 4px 4px; flex: none; }
+    .tabs .inf[hidden] { display: none; }
+    .tabs .inf button { background: color-mix(in srgb, var(--bad) 25%, transparent); border: 1px solid var(--bad); color: #ffd5d1; border-radius: 999px; padding: 3px 10px; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+    .tabs .fsall { margin-left: auto; flex: none; align-self: center; margin-bottom: 4px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+    .tabs .inf:not([hidden]) + .fsall { margin-left: 6px; }
+    main.content { position: relative; z-index: 2; display: flex; flex: none; max-width: 1224px; margin: 0 auto; padding: 16px 16px 40px; overflow: visible; background: var(--bg); min-height: 60vh; }
+    .content.map-active { padding: 16px 16px 40px; overflow: visible; }
+    #view-map.active #map-inner { flex: none; height: min(72vh, 760px); }
+    .header-title, h3 { font-family: var(--display); font-weight: 400; letter-spacing: .2px; }
+    .stat-label { letter-spacing: .6px; }
+    .stat-card, .table-container, .lives-board, .lives-table-wrap, .storage-header-panel, .storage-card, .vehicle-card, .player-card, .adm-card { background: var(--surface); }
+    .stat-card.a1 { box-shadow: inset 0 3px 0 #4fb3d9; } .stat-card.a2 { box-shadow: inset 0 3px 0 #7bc67b; } .stat-card.a3 { box-shadow: inset 0 3px 0 #b48ce0; }
+    .stat-card.a4 { box-shadow: inset 0 3px 0 #e0ac3a; } .stat-card.a5 { box-shadow: inset 0 3px 0 #e2565c; } .stat-card.a6 { box-shadow: inset 0 3px 0 #8a96a6; }
+    .stat-value { color: var(--text); }
+    .player-card.infected { border-color: var(--bad); box-shadow: 0 0 16px color-mix(in srgb, var(--bad) 35%, transparent); }
+    .infection-alert { display: none; align-items: center; gap: 10px; background: color-mix(in srgb, var(--bad) 20%, var(--surface)); border: 1px solid var(--bad); border-radius: 8px; padding: 5px 6px 5px 12px; font-size: 13px; color: var(--text); }
+    .infection-alert.visible { display: flex; }
+    .infection-alert span { flex: 1; } .infection-alert i { font-style: normal; font-size: 16px; }
+    .infection-alert .x { background: none; border: 0; color: var(--text); font-size: 20px; line-height: 1; width: 32px; height: 32px; border-radius: 6px; cursor: pointer; }
+    .infection-alert .x:hover { background: #ffffff1a; }
+    #iso-floors button.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+    /* Full screen: tab bar pinned, hero art dimmed behind */
+    body.fs { overflow: hidden; }
+    body.fs .hero { position: fixed; inset: 0; height: auto; }
+    body.fs .hero-over { display: none; }
+    body.fs .hero::after { background: color-mix(in srgb, var(--bg) 60%, transparent); }
+    body.fs .tabs { position: fixed; top: 0; left: 0; right: 0; margin: 0; max-width: none; border-radius: 0; z-index: 60; }
+    body.fs main.content { position: fixed; inset: 46px 0 0 0; max-width: none; margin: 0; padding: 12px 16px; overflow: auto; z-index: 59; background: transparent; min-height: 0; }
+    body.fs main.content.map-active { display: flex; flex-direction: column; }
+    body.fs #view-map.active { flex: 1; min-height: 0; }
+    body.fs #view-map.active #map-inner { flex: 1; height: auto; min-height: 200px; }
+    @media (max-width: 820px) {
+      .hero, .hero-over { height: 170px; }
+      .hero-over h1 { font-size: 26px; left: 14px; bottom: 56px; }
+      .hero-over .meta { left: 12px; right: 12px; top: 10px; bottom: auto; text-align: left; }
+      .tabs { margin-top: -52px; }
+      .tabs .nav-item { padding: 8px 10px; font-size: 13px; }
+      main.content { padding: 12px 10px 40px; }
+      #view-map.active #map-inner { height: 70vh; }
+    }
+    @media (prefers-reduced-motion: reduce) { .hero .bg { animation: none; } }
+    .medal { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font: 700 11px/1 system-ui, sans-serif; color: #1a1a1a; margin-right: 8px; vertical-align: middle; flex: none; }
+    .medal.m1 { background: linear-gradient(#ffe27a, #d4a017); } .medal.m2 { background: linear-gradient(#f1f1f1, #a9adb3); } .medal.m3 { background: linear-gradient(#e7a970, #a0612c); }
+    .rank { display: inline-block; width: 20px; margin-right: 8px; text-align: center; color: var(--muted); font-size: 12px; }
+    .lvl { display: inline-block; min-width: 26px; text-align: center; border-radius: 5px; padding: 0 6px; font-weight: 700; color: #111; }
+    .lvl.l0 { background: #8a96a6; } .lvl.l1 { background: #7bc67b; } .lvl.l2 { background: #4fb3d9; } .lvl.l3 { background: #b48ce0; } .lvl.l4 { background: #e0ac3a; }
+    .kbar { display: flex; align-items: center; gap: 8px; }
+    .kbar i { display: block; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #e2565c, #e0ac3a); opacity: .8; }
+    .wico { width: 22px; height: 22px; object-fit: contain; vertical-align: middle; margin-right: 7px; flex: none; }
+    .wico.miss { display: inline-block; border-radius: 4px; background: #3a3f47; border: 1px solid #6b737e; }
+    .wlist { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+    .wlist span { display: inline-flex; align-items: center; white-space: nowrap; }
+    .wlist .wico { width: 18px; height: 18px; margin-right: 4px; }
+    @media (min-width: 1500px) {
+      .tabs, main.content { max-width: 1640px; }
+    }
+    @media (min-width: 2200px) {
+      .tabs, main.content { max-width: 2400px; }
+      .player-grid { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+    }
+    @media (min-width: 1300px) {
+      #view-overview.active { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; align-items: start; }
+      #view-overview > .stats-grid { grid-column: 1 / -1; }
+      #view-overview > div:last-child { margin-top: 0 !important; position: sticky; top: 12px; }
+      #view-overview #pz-feed { max-height: max(360px, calc(100vh - 600px)); overflow-y: auto; }
+      #view-players.active { display: grid; grid-template-columns: minmax(0, 1fr) minmax(560px, 0.85fr); gap: 20px; align-items: start; }
+      #view-players > * { min-width: 0; }
+      #view-players .lives-wrap { margin-top: 0; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; }
+      body.fs #view-overview > div:last-child, body.fs #view-players .lives-wrap { position: static; max-height: none; }
+    }
+    .kills-row { align-items: center; }
+    .player-card .player-name { cursor: pointer; flex-wrap: wrap; }
+    .pc-tog { margin-left: auto; font-size: 12px; font-weight: 400; color: var(--muted); }
+    .pc-tog::after { content: 'Details ▾'; } .player-card.open .pc-tog::after { content: 'Less ▴'; }
+    .player-card:not(.open) .pc-more { display: none; }
+    .player-card:not(.open) .skill-row:nth-child(n+6) { display: none; }
+    .player-card:not(.open) .gear-grid { grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 4px; }
+    .player-card:not(.open) .gear-slot { padding: 3px; }
+    .player-card:not(.open) .gear-name { display: none; }
+    .player-card:not(.open) .gear-icon { width: 28px; height: 28px; }
+    .player-grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+    .player-card.open { grid-column: span 2; }
+    body.fs .player-grid { grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 12px; }
+    @media (max-width: 820px) { .player-card.open { grid-column: auto; } }
+    @media (min-width: 1300px) { #view-players .lives-wrap > .section-title:first-child { display: none; } }
+    .chip { display: inline-block; border-radius: 999px; padding: 0 9px; font-size: 12px; font-weight: 700; line-height: 20px; color: #111; }
+    .c-food { background: #7bc67b; } .c-medical { background: #e98a8a; } .c-tools { background: #e0ac3a; } .c-ammo { background: #b48ce0; } .c-weapons { background: #e2565c; } .c-other { background: #8a96a6; }
 </style>
 <script>
 /* gzn-sse:begin - canonical copy is tools/gzn-sse.js; tools/inject-gzn-sse.js pastes it into
@@ -337,62 +449,47 @@ window.SharedEventSource = window.SharedEventSource || (function () {
 </script>
 </head>
 <body>
-  <div class="container">
-    <div class="sidebar">
-      <div class="logo">Project <span>Zomboid</span></div>
-
-      <div>
-        <div class="section-title">Views</div>
-        <div class="nav-item active" data-view="overview">📊 Overview</div>
-        <div class="nav-item" data-view="players">🧟 Players</div>
-        <div class="nav-item" data-view="stats">📈 Stats</div>
-        <div class="nav-item" data-view="vehicles">🚗 Vehicles</div>
-        <div class="nav-item" data-view="storage">📦 Storage</div>
-        <div class="nav-item" data-view="map">🗺️ Map</div>
-        <div class="nav-item" data-view="perf" id="nav-perf" style="display:none">⚡ Performance</div>
-        <div class="nav-item" data-view="admin" id="nav-admin" style="display:none">🛠 Admin</div>
-      </div>
-
-      <div>
-        <div class="section-title">Server</div>
-        <div class="sidebar-stat">
-          <div><strong>Status:</strong> <span id="sidebar-status" style="color: var(--muted);">Loading...</span></div>
-          <div><strong>Players:</strong> <span id="sidebar-players">--</span></div>
-          <div><strong>Updated:</strong> <span id="sidebar-updated">--</span></div>
-        </div>
-      </div>
-
-      <div id="sidebar-infection" class="infection-alert"></div>
-    </div>
-
-    <div class="main-content">
-      <div class="header">
-        <div class="header-title" id="page-title">Overview</div>
-      </div>
-
-      <div class="content">
+  <header class="hero"><div class="bg"></div></header>
+  <div class="hero-over">
+    <h1>Project <span>Zomboid</span></h1>
+    <div class="meta"><span class="dot" id="hero-dot"></span><b id="sidebar-status">Loading...</b> · B42 world<br><span id="hero-gametime"></span><b id="sidebar-players">--</b> players online<br>updated <span id="sidebar-updated">--</span></div>
+  </div>
+  <nav class="tabs" id="tabs">
+    <button type="button" class="nav-item active" data-view="overview">📊 Overview</button>
+    <button type="button" class="nav-item" data-view="players">🧟 Players</button>
+    <button type="button" class="nav-item" data-view="stats">📈 Stats</button>
+    <button type="button" class="nav-item" data-view="vehicles">🚗 Vehicles</button>
+    <button type="button" class="nav-item" data-view="storage">📦 Storage</button>
+    <button type="button" class="nav-item" data-view="map">🗺️ Map</button>
+    <button type="button" class="nav-item" data-view="perf" id="nav-perf" style="display:none">⚡ Performance</button>
+    <button type="button" class="nav-item" data-view="admin" id="nav-admin" style="display:none">🛠 Admin</button>
+    <span class="inf" id="inf-pill" hidden><button type="button" title="Show the infection alert"></button></span>
+    <button type="button" class="fsall" id="fs-btn"></button>
+  </nav>
+      <main class="content">
+        <div id="sidebar-infection" class="infection-alert"></div>
 
         <!-- Overview -->
         <div class="view active" id="view-overview">
           <div class="stats-grid">
-            <div class="stat-card">
+            <div class="stat-card a1">
               <div class="stat-label">Players</div>
               <div class="stat-value" id="stat-players">--</div>
             </div>
-            <div class="stat-card">
+            <div class="stat-card a5">
               <div class="stat-label">Infected Risk</div>
               <div class="stat-value" id="stat-infected" style="color: var(--green);">--</div>
             </div>
-            <div class="stat-card">
+            <div class="stat-card a2">
               <div class="stat-label">Vehicles</div>
               <div class="stat-value" id="stat-vehicles">--</div>
             </div>
-            <div class="stat-card">
+            <div class="stat-card a3">
               <div class="stat-label">In-Game Time</div>
               <div class="stat-value" id="stat-gametime" style="font-size: 18px;">--</div>
               <div style="font-size:11px;color:var(--muted);margin-top:4px;" id="stat-gameday"></div>
             </div>
-            <div class="stat-card">
+            <div class="stat-card a4">
               <div class="stat-label">Last Update</div>
               <div class="stat-value" id="stat-updated" style="font-size: 14px;">--</div>
             </div>
@@ -429,11 +526,11 @@ window.SharedEventSource = window.SharedEventSource || (function () {
         <!-- Stats -->
         <div class="view" id="view-stats">
           <div class="stats-grid">
-            <div class="stat-card">
+            <div class="stat-card a5">
               <div class="stat-label">Total Deaths</div>
               <div class="stat-value" id="stats-total-deaths">--</div>
             </div>
-            <div class="stat-card">
+            <div class="stat-card a2">
               <div class="stat-label">Most Hours Survived</div>
               <div class="stat-value" id="stats-top-hours" style="font-size: 18px;">--</div>
             </div>
@@ -482,15 +579,15 @@ window.SharedEventSource = window.SharedEventSource || (function () {
         <!-- Vehicles -->
         <div class="view" id="view-vehicles">
           <div class="stats-grid">
-            <div class="stat-card">
+            <div class="stat-card a1">
               <div class="stat-label">Total Vehicles</div>
               <div class="stat-value" id="veh-count">--</div>
             </div>
-            <div class="stat-card">
+            <div class="stat-card a2">
               <div class="stat-label">Drivable</div>
               <div class="stat-value" id="veh-drivable-count" style="color: var(--green);">--</div>
             </div>
-            <div class="stat-card">
+            <div class="stat-card a4">
               <div class="stat-label">Critical Condition</div>
               <div class="stat-value" id="veh-critical" style="color: var(--orange);">--</div>
             </div>
@@ -617,8 +714,8 @@ window.SharedEventSource = window.SharedEventSource || (function () {
                 <button id="map-layers-btn" onclick="toggleMapLayers()" title="Show/hide layer filters">☰ Layers</button>
                 <span style="flex:1"></span>
                 <button id="map-home-btn" onclick="mapHome()" title="Home: back to the players">🏠</button>
-                <button id="map-fullscreen-btn" onclick="toggleMapFullscreen()">⛶</button>
-                <button id="map-mode-btn" onclick="toggleMapMode()" style="background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.4);color:#ef4444;padding:3px 8px;border-radius:5px;cursor:pointer;font-size:12px;">Iso View</button>
+                <button id="map-fullscreen-btn" onclick="toggleMapFullscreen()" title="Map fills the whole window, no tabs">⤢ Map only</button>
+                <button id="map-mode-btn" onclick="toggleMapMode()" style="background:var(--accent-dim);border:1px solid var(--accent);color:var(--accent);padding:3px 8px;border-radius:5px;cursor:pointer;font-size:12px;">Iso View</button>
               </div>
               <div id="map-layers">
                   <div class="map-chip-group"><span class="map-chip-group-name">Survivors</span><label class="map-chip" title="Players (🟢 healthy, 🔴 infected)"><input type="checkbox" id="map-show-players" checked onchange="mapRedrawAll()"><span>🟢</span>Players</label><label class="map-chip" title="Graves: each player's last 3 deaths"><input type="checkbox" id="map-show-graves" checked onchange="mapRedrawAll()"><span>🪦</span>Graves</label><label class="map-chip" title="Show every death on record, not just each player's last 3"><input type="checkbox" id="map-show-allgraves" onchange="mapRedrawAll()"><span>📜</span>All deaths</label><label class="map-chip" title="Dead players' zombies, last seen spot"><input type="checkbox" id="map-show-reanimated" checked onchange="mapRedrawAll()"><span>🧟</span>Reanimated</label></div>
@@ -642,11 +739,9 @@ window.SharedEventSource = window.SharedEventSource || (function () {
           </div>
         </div>
 
-      </div>
-    </div>
-  </div>
+      </main>
 
-  <nav class="mobile-nav">
+  <nav class="mobile-nav" hidden>
     <div class="mobile-nav-item active" data-view="overview"><span class="tab-icon">📊</span><span>Overview</span></div>
     <div class="mobile-nav-item" data-view="players"><span class="tab-icon">🧟</span><span>Players</span></div>
     <div class="mobile-nav-item" data-view="stats"><span class="tab-icon">📈</span><span>Stats</span></div>
@@ -826,7 +921,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
         i.classList.toggle('active', i.dataset.view === name);
       });
       const titles = { overview:'Overview', players:'Players', stats:'Stats', vehicles:'Vehicles', storage:'Storage', map:'Map', perf:'Client performance', admin:'Server admin' };
-      document.getElementById('page-title').textContent = titles[name] || name;
+      
       document.querySelector('.content').classList.toggle('map-active', name === 'map');
       if (name === 'map') setTimeout(() => {
         if (!leafletMap) { initMap(); if (preferredMapMode() === 'iso' && _mapMode !== 'iso') toggleMapMode(true); }
@@ -849,9 +944,9 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     fetch(`${API_BASE}/api/pz/me`).then(r => r.ok ? r.json() : null).then(m => {
       if (!m || !m.admin) return;
       document.getElementById('nav-perf').style.display = '';
-      document.getElementById('mnav-perf').style.display = '';
+      
       document.getElementById('nav-admin').style.display = '';
-      document.getElementById('mnav-admin').style.display = '';
+      
       const v = new URL(location.href).searchParams.get('view');
       if (v === 'perf' || v === 'admin') setView(v, true);
     }).catch(() => {});
@@ -1011,11 +1106,23 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       return '#ef4444';
     }
 
+    function rankBadge(i) {
+      return i < 3 ? `<span class="medal m${i + 1}">${i + 1}</span>` : `<span class="rank">${i + 1}</span>`;
+    }
+    function skillTier(level) { return level >= 9 ? 4 : level >= 7 ? 3 : level >= 5 ? 2 : level >= 3 ? 1 : 0; }
+    // Weapon kills are keyed by display name; map back to the item type for its icon.
+    let _nameToType = null;
+    function weaponIcon(name) {
+      if (!_nameToType && NAME_MAP && Object.keys(NAME_MAP).length) {
+        _nameToType = {};
+        for (const [t, n] of Object.entries(NAME_MAP)) if (!_nameToType[n] || t.startsWith('Base.')) _nameToType[n] = t;
+      }
+      const f = _nameToType && ICON_MAP && ICON_MAP[_nameToType[name]];
+      return f ? `<img class="wico" src="https://gzstatic.looknet.ca/item-icons/${f}" loading="lazy" alt="" onerror="this.outerHTML='<span class=&quot;wico miss&quot; title=&quot;Icon not found&quot;></span>'">`
+               : '<span class="wico miss" title="Icon not found"></span>';
+    }
     function skillColor(level) {
-      if (level >= 8) return '#a855f7';
-      if (level >= 6) return '#22c55e';
-      if (level >= 3) return '#3b82f6';
-      return '#ef4444';
+      return ['#8a96a6', '#7bc67b', '#4fb3d9', '#b48ce0', '#e0ac3a'][skillTier(level)];
     }
 
     const NEG_TRAITS = new Set(['Deaf','Blind','Conspicuous','ProneToIllness','WeakStomach','Clumsy','SundayDriver','Obese','Underweight','Overweight','Cowardly','Hypochondriac','Unlucky','Pacifist','HardOfHearing','RestrictedDiet']);
@@ -1121,20 +1228,12 @@ window.SharedEventSource = window.SharedEventSource || (function () {
         // B42 mod clock carries a real date + weather; B41 erosion parse has start month/day
         const when = gt.date_str ? worldSummary(gt) : `${gt.start_month} ${gt.start_day}`;
         document.getElementById('stat-gameday').textContent = `${icon} ${gt.period} · Day ${gt.day} (${when})`;
+        document.getElementById('hero-gametime').textContent = `Day ${gt.day}, ${gt.time_str} in game · `;
       }
       document.getElementById('sidebar-players').textContent = onlineCount + ' / ' + players.length;
-      document.getElementById('sidebar-updated').textContent = new Date().toLocaleTimeString();
-      document.getElementById('sidebar-status').textContent = 'Online';
-      document.getElementById('sidebar-status').style.color = 'var(--green)';
-
-      // Infection sidebar alert
-      const alert = document.getElementById('sidebar-infection');
-      if (infected.length > 0) {
-        alert.textContent = '⚠️ Possible infection: ' + infected.map(p => p.name).join(', ');
-        alert.classList.add('visible');
-      } else {
-        alert.classList.remove('visible');
-      }
+      _pzUpdatedAt = Date.now(); pzUpdatedTick();
+      pzSetServer(true);
+      pzSetInfection(infected.map(p => p.name));
 
       const rows = players.map(p => {
         const hours = stats.hours?.[p.username] ?? p.hours ?? 0;
@@ -1187,7 +1286,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
           ${hands ? `<span>✋ ${hands}</span>` : ''}
           ${load ? `<span>🎒 ${load}</span>` : ''}
         </div>
-        ${needBars ? `<div><div class="section-title" style="margin-bottom:5px;">Condition</div>
+        ${needBars ? `<div class="pc-more"><div class="section-title" style="margin-bottom:5px;">Condition</div>
           <div class="skills-section">${needBars}</div></div>` : ''}`;
     }
 
@@ -1228,7 +1327,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       const who = l => `${escHtml(l.character || l.username)}${l.character ? ` <span style="color:var(--muted)">${escHtml(l.username)}</span>` : ''}`;
       const board = (title, rows, fmt) => `<div class="lives-board">
           <div class="section-title">${title}</div>
-          ${rows.length ? rows.map((r, i) => `<div class="kills-row"><span>${i + 1}. ${who(r)}${r.alive ? '' : ' ✝'}</span><span>${fmt(r.value)}</span></div>`).join('')
+          ${rows.length ? rows.map((r, i) => `<div class="kills-row"><span>${rankBadge(i)}${who(r)}${r.alive ? '' : ' ✝'}</span><span>${fmt(r.value)}</span></div>`).join('')
                         : '<div style="font-size:12px;color:var(--muted)">No data yet</div>'}
         </div>`;
       const lb = d.leaderboard || {};
@@ -1254,6 +1353,14 @@ window.SharedEventSource = window.SharedEventSource || (function () {
           <tbody>${rows}</tbody></table></div>`;
     }
 
+    // Compact player cards fit 3 across at 1920x1080; the name row opens the full card.
+    const _pcOpen = new Set();
+    document.addEventListener('click', e => {
+      const h = e.target.closest('.player-card .player-name'); if (!h) return;
+      const c = h.closest('.player-card'), u = c.dataset.u;
+      _pcOpen.has(u) ? _pcOpen.delete(u) : _pcOpen.add(u);
+      c.classList.toggle('open', _pcOpen.has(u));
+    });
     function renderPlayers() {
       const players = pzData.players || [];
       const stats = pzData.stats || {};
@@ -1349,7 +1456,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
         const killBreakdown = Object.entries(weaponKills || p.kills || {})
           .filter(([, v]) => v > 0)
           .sort((a, b) => b[1] - a[1])
-          .map(([cat, count]) => `<div class="kills-row"><span>${escHtml(cat)}</span><span>${count}</span></div>`).join('');
+          .map(([cat, count], i, all) => `<div class="kills-row"><span style="display:flex;align-items:center">${rankBadge(i)}${weaponIcon(cat)}${escHtml(cat)}</span><span class="kbar"><i style="width:${Math.max(6, Math.round(count / all[0][1] * 80))}px"></i>${count}</span></div>`).join('');
 
         const isOnline = liveNames.has(p.username) || liveNames.has(p.name);
         // Mod 2.2.0+: real infection countdown (game hours to zombification).
@@ -1368,12 +1475,13 @@ window.SharedEventSource = window.SharedEventSource || (function () {
         } else if (inf?.fake) {
           infHtml = `<div class="infection-alert visible" style="color:var(--muted)">😰 Hypochondria: fake symptoms, not infected</div>`;
         }
-        return `<div class="player-card${infected ? ' infected' : ''}${p.isDead ? ' dead' : ''}">
-          <div class="player-name">
+        return `<div class="player-card${infected ? ' infected' : ''}${p.isDead ? ' dead' : ''}${_pcOpen.has(p.username) ? ' open' : ''}" data-u="${escHtml(p.username)}">
+          <div class="player-name" title="Show or hide details">
             ${p.name}
             <span class="username">${p.username}</span>
             ${infected ? '<span class="infection-badge">INFECTED</span>' : ''}
             ${p.isDead ? '<span class="dead-badge">DEAD</span>' : isOnline ? '<span class="online-badge">ONLINE</span>' : ''}
+            <span class="pc-tog"></span>
           </div>
 
           <div style="display:flex;gap:16px;font-size:12px;color:var(--muted);">
@@ -1403,7 +1511,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
           </div>` : ''}
 
           ${traits.length ? `
-          <div>
+          <div class="pc-more">
             <div class="section-title" style="margin-bottom:5px;">Traits</div>
             <div class="tags-wrap">${traitTagsHtml}</div>
           </div>` : ''}
@@ -1415,7 +1523,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
           </div>` : ''}
 
           ${killBreakdown ? `
-          <div>
+          <div class="pc-more">
             <div class="section-title" style="margin-bottom:5px;">Kills by weapon</div>
             ${killBreakdown}
           </div>` : ''}
@@ -1461,17 +1569,17 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       const curLife = {};
       for (const l of (livesData.lives || [])) if (l.alive && (!curLife[l.username] || l.id > curLife[l.username].id)) curLife[l.username] = l;
       const weaponText = w => Object.entries(w || {}).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])
-        .slice(0, 4).map(([k, n]) => `${escHtml(k)} ${n}`).join(', ');
+        .slice(0, 4).map(([k, n]) => `<span title="${escHtml(k)}">${weaponIcon(k)}${n}</span>`).join('');
       const killRows = (livesData.players || [])
         .filter(p => p.kills > 0 || curLife[p.username]?.kills > 0)
         .sort((a, b) => (curLife[b.username]?.kills || 0) - (curLife[a.username]?.kills || 0) || b.kills - a.kills)
-        .map(p => {
+        .map((p, i) => {
           const cur = curLife[p.username];
           return `<div class="table-row" style="grid-template-columns:2fr 1fr 1fr 2fr;">
-          <div style="font-weight:600">${escHtml(cur?.character || p.username)}${cur?.character ? ` <span style="color:var(--muted);font-size:12px;font-weight:400;">${escHtml(p.username)}</span>` : ''}</div>
+          <div style="font-weight:600">${rankBadge(i)}${escHtml(cur?.character || p.username)}${cur?.character ? ` <span style="color:var(--muted);font-size:12px;font-weight:400;">${escHtml(p.username)}</span>` : ''}</div>
           <div>${cur ? cur.kills : '<span style="color:var(--muted)">dead</span>'}</div>
           <div>${p.kills}</div>
-          <div style="font-size:11px;color:var(--muted)">${weaponText(p.weapons) || '—'}</div>
+          <div class="wlist" style="font-size:12px;color:var(--muted)">${weaponText(p.weapons) || '—'}</div>
         </div>`;
         }).join('') || '<div class="table-row" style="grid-column:1/-1;text-align:center;color:var(--muted);">No kill data</div>';
       document.getElementById('stats-kills-table').innerHTML = killRows;
@@ -1491,8 +1599,10 @@ window.SharedEventSource = window.SharedEventSource || (function () {
         wEl.style.display = wRows.length ? '' : 'none';
         const tLine = Object.entries(tTotals).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])
           .map(([t, n]) => `${escHtml(t)} ${n}`).join(' · ');
+        const wMax = wRows.length ? wRows[0][1] : 1;
         document.getElementById('stats-weapons-table').innerHTML = wRows.map(([w, n], i) => `<div class="table-row" style="grid-template-columns:2fr 1fr 2fr;">
-            <div style="font-weight:600">${i + 1}. ${escHtml(w)}</div><div>${n} kills</div>
+            <div style="font-weight:600;display:flex;align-items:center">${rankBadge(i)}${weaponIcon(w)}${escHtml(w)}</div>
+            <div class="kbar"><i style="width:${Math.max(6, Math.round(n / wMax * 100))}px"></i>${n} kills</div>
             <div style="font-size:11px;color:var(--muted)">best: ${escHtml(wBest[w].who)} (${wBest[w].n})</div></div>`).join('')
           + (tLine ? `<div class="table-row" style="grid-template-columns:1fr;font-size:12px;color:var(--muted)">By type: ${tLine}</div>` : '');
       }
@@ -1513,7 +1623,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
         .slice(0, 12)
         .map(([skill, d]) => `<div class="stat-card">
           <div class="stat-label">${SKILL_DISPLAY[skill] || skill}</div>
-          <div class="stat-value" style="font-size:20px;color:${skillColor(d.level)}">${d.level}</div>
+          <div class="stat-value" style="font-size:20px"><span class="lvl l${skillTier(d.level)}">${d.level}</span></div>
           <div style="font-size:12px;color:var(--muted);margin-top:4px;">${d.name}</div>
         </div>`).join('');
 
@@ -1667,8 +1777,9 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     }
     function itemIcon(fullType) {
       const f = ICON_MAP && ICON_MAP[fullType];
-      if (!f) return '';
-      return `<img src="https://gzstatic.looknet.ca/item-icons/${f}" loading="lazy" onerror="this.style.display='none'">`;
+      const svg = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Crect x=%223%22 y=%223%22 width=%2218%22 height=%2218%22 rx=%224%22 fill=%22%233a3f47%22 stroke=%22%236b737e%22/%3E%3C/svg%3E';
+      if (!f) return `<img alt="" title="Icon not found" src="${svg}">`;
+      return `<img src="https://gzstatic.looknet.ca/item-icons/${f}" loading="lazy" onerror="this.onerror=null;this.title='Icon not found';this.src='${svg}'">`;
     }
 
     // Which crates hold a given item (from per-crate container data) — for click-to-locate.
@@ -1818,7 +1929,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
         const innerKeys = groupMode === 'cat'
           ? [...new Set(grp.map(r => r.town))].sort()
           : Object.keys(STORAGE_CAT_META);
-        const title = groupMode === 'cat' ? `${STORAGE_CAT_META[outer].icon} ${STORAGE_CAT_META[outer].label}` : `🏘️ ${outer}`;
+        const title = groupMode === 'cat' ? `<span class="chip c-${outer}">${STORAGE_CAT_META[outer].icon} ${STORAGE_CAT_META[outer].label}</span>` : `🏘️ ${outer}`;
         const sectionTotalCount = grp.reduce((s, r) => s + r.count, 0);
 
         const sections = innerKeys.map(inner => {
@@ -1826,7 +1937,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
           if (!sub.length) return '';
           sortRows(sub);
           const total = sub.reduce((s, r) => s + r.count, 0);
-          const label = groupMode === 'cat' ? `🏘️ ${inner}` : `${STORAGE_CAT_META[inner].icon} ${STORAGE_CAT_META[inner].label}`;
+          const label = groupMode === 'cat' ? `🏘️ ${inner}` : `<span class="chip c-${inner}">${STORAGE_CAT_META[inner].icon} ${STORAGE_CAT_META[inner].label}</span>`;
           
           return `
             <div class="storage-card">
@@ -3536,6 +3647,51 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       });
     }
 
+    // Hero meta, infection banner/pill and tab-bar full screen (2026-12 redesign)
+    var _pzUpdatedAt = 0, _pzInfNames = [];
+    function pzUpdatedTick() {
+      if (!_pzUpdatedAt) return;
+      const m = Math.floor((Date.now() - _pzUpdatedAt) / 60000);
+      document.getElementById('sidebar-updated').textContent = m < 1 ? 'just now' : m < 60 ? m + 'm ago' : Math.floor(m / 60) + 'h ago';
+    }
+    setInterval(pzUpdatedTick, 30000);
+    function pzSetServer(up) {
+      document.getElementById('sidebar-status').textContent = up ? 'Online' : 'Offline';
+      document.getElementById('hero-dot').className = 'dot ' + (up ? 'up' : 'down');
+    }
+    function pzSetInfection(names) {
+      _pzInfNames = names;
+      const band = document.getElementById('sidebar-infection'), pill = document.getElementById('inf-pill');
+      const key = names.slice().sort().join('|');
+      let dismissed = ''; try { dismissed = localStorage.getItem('pz.infectionDismissed') || ''; } catch {}
+      if (!names.length) { band.classList.remove('visible'); pill.hidden = true; return; }
+      band.innerHTML = `<i>☣</i><span>Possible infection: <b>${escHtml(names.join(', '))}</b></span><button type="button" class="x" title="Dismiss until this changes">×</button>`;
+      const hide = dismissed === key;
+      band.classList.toggle('visible', !hide);
+      pill.hidden = !hide;
+      pill.firstElementChild.textContent = `☣ ${names.length} · ${names.join(', ')}`;
+    }
+    document.getElementById('sidebar-infection').addEventListener('click', e => {
+      if (!e.target.closest('.x')) return;
+      try { localStorage.setItem('pz.infectionDismissed', _pzInfNames.slice().sort().join('|')); } catch {}
+      pzSetInfection(_pzInfNames);
+    });
+    document.getElementById('inf-pill').addEventListener('click', () => {
+      try { localStorage.removeItem('pz.infectionDismissed'); } catch {}
+      pzSetInfection(_pzInfNames);
+    });
+    function pzSetFull(on) {
+      document.body.classList.toggle('fs', on);
+      const b = document.getElementById('fs-btn');
+      b.textContent = on ? '✕ Exit full screen' : '⛶ Full screen';
+      b.title = on ? 'Exit full screen (Esc)' : 'Full screen: tabs and content fill the window';
+      window.dispatchEvent(new Event('resize'));
+      if (typeof leafletMap !== 'undefined' && leafletMap) setTimeout(() => leafletMap.invalidateSize(), 60);
+    }
+    document.getElementById('fs-btn').addEventListener('click', () => pzSetFull(!document.body.classList.contains('fs')));
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.fullscreenElement && document.body.classList.contains('fs')) pzSetFull(false); });
+    pzSetFull(false);
+
     function toggleMapFullscreen() {
       const el = document.getElementById('map-inner');
       if (!document.fullscreenElement) {
@@ -3547,7 +3703,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
 
     document.addEventListener('fullscreenchange', () => {
       const btn = document.getElementById('map-fullscreen-btn');
-      if (btn) btn.textContent = document.fullscreenElement ? '✕ Exit fullscreen' : '⛶ Fullscreen';
+      if (btn) btn.textContent = document.fullscreenElement ? '✕ Exit map' : '⤢ Map only';
       if (leafletMap) leafletMap.invalidateSize();
     });
 
@@ -3559,11 +3715,11 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       fetch(`${API_BASE}/api/pz/status`)
         .then(r => r.json())
         .then(d => {
-          if (d.error || !d.available) { document.getElementById('sidebar-status').textContent = 'Offline'; return; }
+          if (d.error || !d.available) { pzSetServer(false); return; }
           pzData.players = d.players || [];
           renderOverview(); renderPlayers(); renderStats();
           if (leafletMap) redrawPlayers();
-        }).catch(() => { document.getElementById('sidebar-status').textContent = 'Offline'; });
+        }).catch(() => pzSetServer(false));
 
       fetch(`${API_BASE}/api/pz/events?limit=50`)
         .then(r => r.ok ? r.json() : null)
