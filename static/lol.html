@@ -78,7 +78,7 @@
   .ldt .ldsp img { width:18px; height:18px; margin-right:2px; border-radius:3px; }
   .ldvs { text-align:center; color:var(--muted); font-size:13px; margin:10px 0; } .ldspin { display:inline-block; width:12px; height:12px; margin-right:8px; vertical-align:-1px; border:2px solid #c8aa6e; border-right-color:transparent; border-radius:50%; animation:ldspin 1s linear infinite; }
   @keyframes ldspin { to { transform:rotate(360deg); } }
-  body.bigmode .card.live.loading.big .ldart { max-height:none; } body.bigmode .card.live.loading.big .ldi { font-size:15px; } body.bigmode .card.live.loading.big .ldi b { font-size:19px; }
+  body.bigmode .card.live.loading.big .ldart { max-height:none; aspect-ratio:auto; height:calc((100vh - 170px) / 2); }   /* both rows fit the screen */ body.bigmode .card.live.loading.big .ldi { font-size:15px; } body.bigmode .card.live.loading.big .ldi b { font-size:19px; }
   @media (max-width:600px) { .card.live.loading .ldrow { grid-template-columns:repeat(5, minmax(0, 1fr)); gap:4px; } .ldt .ldi { font-size:9px; } .ldt .ldi b { font-size:10px; } }
   .lv { display:grid; grid-template-columns:1fr 1fr; gap:10px; } @media (max-width:600px){ .lv { grid-template-columns:1fr; } }
   .lv .p { display:flex; gap:6px; align-items:center; padding:3px 0; font-size:13px; } .lv .p img { width:26px; height:26px; border-radius:5px; }
