@@ -854,14 +854,34 @@
   const itemCost = id => (DD && DD.items && DD.items[id] && DD.items[id].gold) || 0;
   const soldLoss = f => (BUILD[f.riotId] || []).filter(e => e.sold).reduce((a, e) => a + itemCost(e.id) * 0.3, 0);
   function goldOf(f) { return f.items.slice(0, 6).reduce((a, id) => a + itemCost(id), 0) + soldLoss(f); }
+  // Estimated gold EARNED (2026-12-17). Riot only gives gold to the player running the app, so
+  // it's rebuilt from what the feed has: start gold, passive income, CS, kills, assists, towers,
+  // barons, support quest. Never below what the player has visibly spent on items.
+  // Rough constants; tune them against post-game goldEarned from the match API.
+  function goldEst(f, F) {
+    const t = Math.max(0, F.time || 0), aram = /ARAM/i.test(F.mode || ''), o = F.obj[f.team] || {};
+    // LoL wiki (Gold, Minion, Champion gold bounties pages, read 2026-12-17): start 500 / ARAM 1400;
+    // passive 20.4 per 10 s from 1:05 / ARAM 60 per 10 s from 1:00; an average wave is 115-148
+    // gold (V26.01), about 19-21 per minion; kill bounty 300 + 10 per level over 6 (to 420),
+    // assists share half of base (150-210). Turret, plate and jungle-camp gold aren't on those
+    // pages: 120 per tower per player and 24 per jungle CS are guesses.
+    const base = 300 + 10 * Math.max(0, (f.level || 1) - 6);
+    let g = (aram ? 1400 : 500) + (aram ? Math.max(0, t - 60) * 6 : Math.max(0, t - 65) * 2.04)
+      + f.cs * (f.smite ? 24 : 19 + Math.min(2, t / 900))
+      + f.k * base + f.a * base / 4 + (o.towers || 0) * 120 + (o.barons || 0) * 300;
+    if (f.pos === 'UTILITY') g += t / 60 * 12;
+    return Math.max(g, goldOf(f));
+  }
   function goldTip(f, F) { const sl = Math.round(soldLoss(f));
-    return `Gold spent: ${Math.round(goldOf(f)).toLocaleString()}\nItems held at full price${sl ? ` + ${sl.toLocaleString()} lost on sales` : ''}` + '\nUnspent gold isn\'t counted'; }
+    return `Gold earned (estimate): ~${Math.round(goldEst(f, F)).toLocaleString()}\nfrom game time, CS, kills, assists and objectives`
+      + `\nSpent on items: ${Math.round(goldOf(f)).toLocaleString()}${sl ? ` (incl. ${sl.toLocaleString()} lost on sales)` : ''}`; }
   function goldBar(F) {
-    const t = [100, 200].map(tm => F.players.filter(x => x.team === tm).reduce((a, x) => a + goldOf(x), 0)), sum = t[0] + t[1];
+    const tot = fn => [100, 200].map(tm => F.players.filter(x => x.team === tm).reduce((a, x) => a + fn(x, F), 0));
+    const t = tot(goldEst), sp = tot(goldOf), sum = t[0] + t[1];
     if (!sum) return '';
-    const sh = Math.round(100 * t[0] / sum), d = t[0] - t[1];
-    return `<div data-f="gd" class="gdw" data-tip="t:${esc(`Gold spent\nBlue ${Math.round(t[0]).toLocaleString()} · Red ${Math.round(t[1]).toLocaleString()}`)}"><div class="kbar gbar"><i style="width:${sh}%"></i></div>
-      <span>gold <b class="${d > 0 ? 'gb' : d < 0 ? 'gr' : ''}">${Math.abs(d) < 50 ? 'even' : '+' + gk(Math.abs(d)) + (d > 0 ? ' blue' : ' red')}</b></span></div>`;
+    const sh = Math.round(100 * t[0] / sum), d = t[0] - t[1], n = v => Math.round(v).toLocaleString();
+    return `<div data-f="gd" class="gdw" data-tip="t:${esc(`Gold earned (estimate)\nBlue ~${n(t[0])} · Red ~${n(t[1])}\n\nSpent on items\nBlue ${n(sp[0])} · Red ${n(sp[1])}`)}"><div class="kbar gbar"><i style="width:${sh}%"></i></div>
+      <span>gold <b class="${d > 0 ? 'gb' : d < 0 ? 'gr' : ''}">${Math.abs(d) < 100 ? 'even' : '~+' + gk(Math.abs(d)) + (d > 0 ? ' blue' : ' red')}</b></span></div>`;
   }
   // Killstreak sparks: more, brighter and more colourful by tier (3 / 5 / 7+). Positions and
   // timings come from a hash of the player, so a re-render keeps the same sparks (no restart).
@@ -918,7 +938,7 @@
         <div class="psp"><img src="${spellImg(p.spells[0])}" alt="" data-tip="s:${p.spells[0]}"><img src="${spellImg(p.spells[1])}" alt="" data-tip="s:${p.spells[1]}"></div>
         <div class="pn" data-f="pn">${rl < 5 ? `<img class="role" src="https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-clash/global/default/assets/images/position-selector/positions/icon-position-${['top', 'jungle', 'middle', 'bottom', 'utility'][rl]}.png" alt="${ROLE_TXT[rl]}" data-tip="t:${ROLE_TXT[rl]}">` : ''}<b>${rl < 5 ? '' : ''}${esc((p.riotId || 'Hidden').split('#')[0])}</b><span>${esc(champName(p.champId))}${f.dead ? ' · ' + (killedBy(f, F) || '<i class="dd">dead</i>') : ''}${st ? ` · <i class="skb s${st}">${['', '🔥 Killing spree', '⚡ Rampage', '☄ Legendary'][st]} ${sk}</i>` : ''}</span>${rankLine(p.riotId)}</div>
         <div class="pk" data-f="pk"><b class="${kc(kda)}">${f.k}<i>/</i><span class="dn">${f.d}</span><i>/</i>${f.a}</b><span><i class="${kc(kda)}">${kda.toFixed(1)} KDA</i> · <i class="${kp >= 60 ? 'k-hi' : kp >= 45 ? 'k-good' : kp >= 30 ? '' : 'k-bad'}">${kp}% KP</i></span></div>
-        <div class="pcs" data-f="pcs"><b>${f.cs}</b><span>${(f.cs / mins).toFixed(1)}/m</span><span class="pg" data-tip="t:${esc(goldTip(f, F))}">${gk(goldOf(f))}</span></div>
+        <div class="pcs" data-f="pcs"><b>${f.cs}</b><span>${(f.cs / mins).toFixed(1)}/m</span><span class="pg" data-tip="t:${esc(goldTip(f, F))}">~${gk(goldEst(f, F))}</span></div>
         <div class="pit" data-f="pit">${[0,1,2,3,4,5].map(i => !f.items[i] ? '<i></i>' : (newIt.get(f.items[i]) || 0) > now ? `<span class="newit">${itemTag(f.items[i])}</span>` : itemTag(f.items[i])).join('')}<span class="tr">${f.items[6] ? itemTag(f.items[6]) : '<i></i>'}</span></div></div>`; };
     return `<div class="scoreb"><div class="sbt t100"><span class="sbn" data-f="k1">${k1}</span><div class="obs" data-f="o1">${ob(100)}${buffs(F, 100)}</div></div>
         <div class="sbm"><div class="kbar"><i data-w="${share}" style="width:${share}%"></i></div><span>kills</span>${goldBar(F)}${spawnStrip(F)}</div>
@@ -953,12 +973,12 @@
     const fp = p => F.players.find(x => p.riotId && x.riotId.toLowerCase() === p.riotId.toLowerCase());
     const team = t => g.participants.filter(x => x.team === t).map(p => { const f = fp(p) || {};
       return `<div class="enp ${p === mine ? 'me' : ''}"><img src="${champImg(p.champId)}" alt="" data-tip="c:${p.champId}"><span>${esc((p.riotId || 'Hidden').split('#')[0])}</span><b>${f.k ?? '–'}/${f.d ?? '–'}/${f.a ?? '–'}</b><i>${f.cs ?? ''}</i></div>`; }).join('');
-    const tg = t => F.players.filter(x => x.team === t).reduce((a, x) => a + goldOf(x), 0);
+    const tg = t => F.players.filter(x => x.team === t).reduce((a, x) => a + goldEst(x, F), 0);
     const mf = mine && fp(mine), match = (PROFILE.matches || []).find(m => String(m.id).endsWith('_' + g.gameId));
     return `<div class="card live endscr ${res} ${BIG ? 'big' : ''}" id="livecard"><div class="enbg"></div>
       <div class="enhd"><div class="entitle">${[...title].map((ch, i) => `<span style="--i:${i}">${ch === ' ' ? '&nbsp;' : esc(ch)}</span>`).join('')}</div>
         <div class="ensub">${esc((DD && DD.queues[g.queueId]) || g.gameMode)} · ${dur(F.time)}${mine ? ` · ${esc(champName(mine.champId))}${mf ? ` ${mf.k}/${mf.d}/${mf.a}` : ''}` : ''}</div></div>
-      <div class="ensc"><div class="t100"><b>${F.obj[100].kills}</b><span>${gk(tg(100))} gold · 🗼 ${F.obj[100].towers}</span></div><em>vs</em><div class="t200"><b>${F.obj[200].kills}</b><span>${gk(tg(200))} gold · 🗼 ${F.obj[200].towers}</span></div></div>
+      <div class="ensc"><div class="t100"><b>${F.obj[100].kills}</b><span>~${gk(tg(100))} gold · 🗼 ${F.obj[100].towers}</span></div><em>vs</em><div class="t200"><b>${F.obj[200].kills}</b><span>~${gk(tg(200))} gold · 🗼 ${F.obj[200].towers}</span></div></div>
       <div class="enteams"><div class="t100 ${E.winner === 100 ? 'won' : ''}">${team(100)}</div><div class="t200 ${E.winner === 200 ? 'won' : ''}">${team(200)}</div></div>
       <div class="enbtn">${match ? `<a href="#" class="b" data-open="${esc(match.id)}">Scoreboard and build timeline ›</a>` : '<span class="muted">Full scoreboard once Riot posts the match…</span>'}<button class="b" id="endclose">Close</button></div></div>`;
   }
