@@ -275,7 +275,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.22.9"
+VERSION = "1.22.10"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -3622,12 +3622,9 @@ def _start_beep_alert():
 def _stop_beep_alert():
     _beep_alert_stop.set()
 
-@app.route("/api/remote/stream")
-def api_remote_stream():
-    """SSE proxy for real-time remote assistance events. Triggers winsound beep on pending requests."""
+def _remote_stream_gen(name):
+    """Backend /api/remote/stream, passed through; rings locally on a pending request."""
     import urllib.request as _ur
-    from flask import Response, stream_with_context
-    name = request.args.get("name", "")
     url = f"{_backend_url()}/api/remote/stream?name={_ur.quote(name)}"
     def _generate():
         import socket as _socket
@@ -3668,16 +3665,20 @@ def api_remote_stream():
             yield from _generate()
         finally:
             _remote_pages["n"] -= 1
-    return Response(stream_with_context(_counted()), mimetype="text/event-stream",
+    return _counted()
+
+
+@app.route("/api/remote/stream")
+def api_remote_stream():
+    """SSE proxy for real-time remote assistance events. Triggers winsound beep on pending requests."""
+    from flask import Response, stream_with_context
+    return Response(stream_with_context(_remote_stream_gen(request.args.get("name", ""))), mimetype="text/event-stream",
                     headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
-@app.route("/api/chat/stream")
-def api_chat_stream():
-    """SSE proxy for real-time chat — keeps connection alive through the VPN path."""
+def _chat_stream_gen(name):
+    """Backend /api/chat/stream, passed through; tray notice when a game server comes up."""
     import urllib.request as _ur
-    from flask import Response, stream_with_context
-    name = request.args.get("name", "")
     # channels=1: this client understands chat channels (older ones only get Global)
     url = f"{_backend_url()}/api/chat/stream?name={_ur.quote(name)}&channels=1"
     def _generate():
@@ -3715,7 +3716,14 @@ def api_chat_stream():
                 _socket.setdefaulttimeout(_prev_timeout)
         except Exception as e:
             yield f"data: {json.dumps({'error': str(e)})}\n\n".encode()
-    return Response(stream_with_context(_generate()), mimetype="text/event-stream",
+    return _generate()
+
+
+@app.route("/api/chat/stream")
+def api_chat_stream():
+    """SSE proxy for real-time chat — keeps connection alive through the VPN path."""
+    from flask import Response, stream_with_context
+    return Response(stream_with_context(_chat_stream_gen(request.args.get("name", ""))), mimetype="text/event-stream",
                     headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 @app.route("/api/pz/stream")
@@ -3726,12 +3734,17 @@ def api_pz_stream():
     """SSE proxy for the Zomboid and Conan pages' live updates. The backend needs
     the player token (game data is players-only since 2026-11-25), and
     EventSource can't send headers, so the pages stream through here and we add it."""
-    import urllib.request as _ur
     from flask import Response, stream_with_context
+    return Response(stream_with_context(_token_stream_gen(request.path, dict(request.args))), mimetype="text/event-stream",
+                    headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+def _token_stream_gen(path, args):
+    import urllib.request as _ur
     tok = _player_token() or ""
     # Pass the page's own query (e.g. the Satisfactory map's q=sd|hd) along with our token.
-    extra = "&".join(f"{_ur.quote(k)}={_ur.quote(v)}" for k, v in request.args.items() if k != "token")
-    url = f"{_backend_url()}{request.path}?token={_ur.quote(tok)}" + (f"&{extra}" if extra else "")
+    extra = "&".join(f"{_ur.quote(k)}={_ur.quote(v)}" for k, v in args.items() if k != "token")
+    url = f"{_backend_url()}{path}?token={_ur.quote(tok)}" + (f"&{extra}" if extra else "")
     def _generate():
         import zlib as _zlib
         try:
@@ -3754,6 +3767,70 @@ def api_pz_stream():
                     yield chunk
         except Exception as e:
             yield f"data: {json.dumps({'error': str(e)})}\n\n".encode()
+    return _generate()
+
+
+@app.route("/api/home/stream")
+def api_home_stream():
+    """Home's three streams (events, chat, remote help) on ONE browser connection.
+    Browsers allow 6 HTTP/1.1 connections per host and gameznet.local is plain HTTP, so
+    every stream a page holds open is one less for a second window (2026-12-17). The
+    upstreams are opened here, in Python, where no such limit applies. Each upstream
+    event is renamed "<src>.<event>" ("message" when it had no name); the page's
+    HomeStream splits them back out."""
+    from flask import Response, stream_with_context
+    import queue as _queue
+    name = request.args.get("name", "")
+    srcs = {"events": lambda: _token_stream_gen("/api/events/stream", {}),
+            "chat": lambda: _chat_stream_gen(name), "remote": lambda: _remote_stream_gen(name)}
+    q, stop = _queue.Queue(maxsize=2000), threading.Event()
+
+    def pump(src, make):
+        # Re-open a dropped upstream after a pause, until the page goes away.
+        while not stop.is_set():
+            buf = b""
+            gen = make()
+            try:
+                for chunk in gen:
+                    if stop.is_set():
+                        break
+                    buf += chunk.replace(b"\r\n", b"\n")
+                    while b"\n\n" in buf:
+                        msg, buf = buf.split(b"\n\n", 1)
+                        lines, ev, out = msg.split(b"\n"), b"message", []
+                        for ln in lines:
+                            if ln.startswith(b"event:"):
+                                ev = ln[6:].strip() or b"message"
+                            elif ln.startswith(b"data:") or ln.startswith(b"id:") or ln.startswith(b"retry:"):
+                                out.append(ln)
+                        if out:   # comments (keep-alive pings) stay upstream
+                            try:
+                                q.put_nowait(b"event: " + src.encode() + b"." + ev + b"\n" + b"\n".join(out) + b"\n\n")
+                            except _queue.Full:
+                                pass   # the page stopped reading; stop is about to be set
+            except Exception:
+                pass
+            finally:
+                try:
+                    gen.close()
+                except Exception:
+                    pass
+            if stop.wait(3):
+                break
+
+    for src, make in srcs.items():
+        threading.Thread(target=pump, args=(src, make), daemon=True).start()
+
+    def _generate():
+        try:
+            yield b": home stream\n\n"
+            while True:
+                try:
+                    yield q.get(timeout=20)
+                except _queue.Empty:
+                    yield b": ping\n\n"   # also how we notice the page has gone
+        finally:
+            stop.set()
     return Response(stream_with_context(_generate()), mimetype="text/event-stream",
                     headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 

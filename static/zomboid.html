@@ -3713,6 +3713,11 @@ window.SharedEventSource = window.SharedEventSource || (function () {
 
     let sseSource = null;
 
+    // The app says when our tab is hidden: drop the live stream then (it holds one of the
+    // browser's 6 connections to the app) and reopen it on return.
+    window.addEventListener('message', e => { const d = e.data; if (!d || typeof d.gznActive !== 'boolean') return;
+      if (!d.gznActive) { if (sseSource) { sseSource.close(); sseSource = null; } } else if (!sseSource) startSSE(); });
+
     function prefetch() {
       fetch(`${API_BASE}/api/pz/status`)
         .then(r => r.json())

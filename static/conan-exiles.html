@@ -1064,6 +1064,11 @@ window.SharedEventSource = window.SharedEventSource || (function () {
 
     let sseSource = null;
 
+    // The app says when our tab is hidden: drop the live stream then (it holds one of the
+    // browser's 6 connections to the app) and reopen it on return.
+    window.addEventListener('message', e => { const d = e.data; if (!d || typeof d.gznActive !== 'boolean') return;
+      if (!d.gznActive) { if (sseSource) { sseSource.close(); sseSource = null; } } else if (!sseSource) loadServerData(); });
+
     // Pre-fetch world + players via REST so data is available before SSE first fires
     function prefetchData() {
       fetch(`${API_BASE}/api/conan-exiles/world`).then(r => r.json()).then(data => {

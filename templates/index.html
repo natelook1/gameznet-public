@@ -4073,11 +4073,34 @@ window.SharedEventSource = window.SharedEventSource || (function () {
   // Players list: pushed by /api/events/stream (topic 'players'), with the 30 s poll as the
   // fallback while the stream is down. The stream's events are relayed to the tab iframes
   // on the 'gzn-bus' BroadcastChannel (the LoL page listens there).
+  // Home's events, chat and remote-help streams share ONE connection: /api/home/stream (the
+  // app's local server merges them, naming each event "<src>.<event>"). Browsers allow only 6
+  // connections per host on plain HTTP, and three separate streams per window left a second
+  // window hanging (2026-12-17). HomeStream.sub(src) returns a small EventSource look-alike.
+  window.HomeStream = window.HomeStream || (() => {
+    let es = null, forName = null; const subs = new Set();
+    function open() {
+      if (es) es.close();
+      forName = state.name || ''; es = new SharedEventSource('/api/home/stream?name=' + encodeURIComponent(forName));
+      es.onerror = ev => { for (const o of subs) if (o.onerror) try { o.onerror(ev); } catch (x) { console.error(x); } };
+      for (const o of subs) o._attach();
+    }
+    return { sub(src) {
+      const o = { onmessage: null, onerror: null, closed: false, _l: [],
+        _on(t, f) { es.addEventListener(src + '.' + t, e => { if (!o.closed) f(e); }); },
+        _attach() { o._on('message', e => { if (o.onmessage) o.onmessage(e); }); for (const [t, f] of o._l) o._on(t, f); },
+        addEventListener(t, f) { o._l.push([t, f]); if (es) o._on(t, f); },
+        close() { o.closed = true; subs.delete(o); } };
+      subs.add(o);
+      if (!es || forName !== (state.name || '')) open(); else o._attach();
+      return o;
+    } };
+  })();
   let _evStream = null, _evLastAt = 0;
   const _gznBus = window.BroadcastChannel ? new BroadcastChannel('gzn-bus') : null;
   function startEventStream() {
     if (_evStream || !window.EventSource) return;
-    _evStream = new SharedEventSource('/api/events/stream');
+    _evStream = HomeStream.sub('events');
     _evStream.addEventListener('players', e => {
       _evLastAt = Date.now();
       try { const list = JSON.parse(e.data); renderOnline(list); if (_gznBus) _gznBus.postMessage({ topic: 'players', data: list }); } catch {}
@@ -5044,7 +5067,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       }
     } catch {}
     
-    _chatStream = new SharedEventSource(`/api/chat/stream?name=${encodeURIComponent(state.name)}`);
+    _chatStream = HomeStream.sub('chat');
     _chatStream.onmessage = (e) => {
       try {
         const msg = JSON.parse(e.data);
@@ -5602,6 +5625,12 @@ window.SharedEventSource = window.SharedEventSource || (function () {
 
   // ── Tab switching ──────────────────────────────────────────────────────────
   function switchTab(name, btn) {
+    // Game pages hold a live stream; tell each one whether its tab is showing so a hidden
+    // one closes it (frees a browser connection, see HomeStream) and reopens on return.
+    for (const [tab, id] of [['zomboid', 'zomboid-iframe'], ['factory', 'factory-iframe'], ['conan', 'conan-iframe']]) {
+      const f = document.getElementById(id);
+      if (f && f.getAttribute('src')) try { f.contentWindow.postMessage({ gznActive: tab === name }, '*'); } catch (_) {}
+    }
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
     if (!btn) btn = document.querySelector(`.tab-btn.${name}-tab`) ||
                     document.querySelector('.tab-btn.home-tab');
@@ -7131,7 +7160,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
   function startRemoteStream() {
     if (_remoteStream) { _remoteStream.close(); _remoteStream = null; }
     if (!state.name) return;
-    _remoteStream = new SharedEventSource(`/api/remote/stream?name=${encodeURIComponent(state.name)}`);
+    _remoteStream = HomeStream.sub('remote');
     _remoteStream.onmessage = (e) => {
       try {
         const ev = JSON.parse(e.data);

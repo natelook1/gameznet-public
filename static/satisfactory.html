@@ -1467,6 +1467,10 @@ window.SharedEventSource = window.SharedEventSource || (function () {
   };
   updateHdButton();
   document.addEventListener('visibilitychange', () => { if (document.hidden) closeStream(); else if (!idlePaused) openStream(); });
+  // The app says when our tab is hidden: drop the live stream then (it holds one of the
+  // browser's 6 connections to the app) and reopen it on return.
+  window.addEventListener('message', e => { const d = e.data; if (!d || typeof d.gznActive !== 'boolean') return;
+    if (!d.gznActive) closeStream(); else if (!idlePaused && !document.hidden) openStream(); });
   // Real car positions from our server mod (modCars, stamped modAt), smoothed
   // between its reports the same way as everything else.
   function modPosAt(list, id, rt) {
