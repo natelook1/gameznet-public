@@ -200,7 +200,8 @@
     body.bigmode .card.live.big img.role { width:clamp(20px, 1.8vh, 30px) !important; height:clamp(20px, 1.8vh, 30px) !important; }
     body.bigmode .card.live.big .scoreb { grid-template-columns:1fr minmax(240px, 1.2fr) 1fr; }
   }
-  .rk { display:block; font-style:normal; font-size:11px; color:var(--muted); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  em.rk { display:block; font-style:normal; font-size:11px; color:var(--muted); margin-top:2px; background:none; padding:0; border-radius:0; white-space:normal; line-height:1.5; }
+  em.rk > * { white-space:nowrap; } em.rk i.wst { display:inline-block; line-height:1.3; }
   .pn .rk b, body.bigmode .card.live.big .pn .rk b { display:inline !important; font-size:inherit !important; white-space:nowrap !important; color:var(--text); } .rk i { font-style:normal; } .rk i.k-good { color:#5fe0c6; } .rk i.k-bad { color:#ff7b86; }
   .rk .rkc { width:16px; height:16px; vertical-align:-4px; margin-right:3px; }
   .rk .t-iron, .rk .t-bronze { color:#b58b6a; } .rk .t-silver { color:#c4ccd6; } .rk .t-gold { color:#f0d58c; } .rk .t-platinum { color:#5fe0c6; }
@@ -1079,7 +1080,7 @@
     if (r) { const apex = ['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(r.tier), g = r.w + r.l, wr = g ? Math.round(100 * r.w / g) : 0;
       bits.push(`<img class="rkc" src="https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-mini-crests/${r.tier.toLowerCase()}.png" alt="">`
         + `<b class="t-${r.tier.toLowerCase()}">${TIER_AB[r.tier] || r.tier}${apex ? '' : DIV_N[r.div] || ''}</b> ${r.lp} LP`);
-      bits.push(`<i class="${wr >= 55 ? 'k-good' : wr < 47 ? 'k-bad' : ''}" data-tip="t:${r.w}W ${r.l}L this season${r.queue === 'RANKED_FLEX_SR' ? ' (flex)' : ''}">${wr}% · ${g}g</i>`);
+      bits.push(`<i class="${wr >= 55 ? 'k-good' : wr < 47 ? 'k-bad' : ''}" data-tip="t:${r.w}W ${r.l}L this season${r.queue === 'RANKED_FLEX_SR' ? ' (flex)' : ''}">${wr}% of ${g}</i>`);
       if (r.hot) bits.push('<i class="wst" data-tip="t:Ranked win streak: 3 or more wins in a row">W3+</i>');   // not 🔥: that's the in-game kill spree
       if (r.fresh) bits.push('<i data-tip="t:Just promoted into this division">🆕</i>');
     } else bits.push('<span class="muted">Unranked</span>');
@@ -1109,6 +1110,7 @@
       const ge = (f.ev || []).find(e => e.n === 'GameEnd');
       if (ge && !(END && END.gameId === PROFILE.live.gameId)) END = { gameId: PROFILE.live.gameId, winner: +ge.x || 0, g: PROFILE.live, F: f, dismissed: false };
     }
+    if (f && !f.none && PREVF && !PREVF.none && f.time < PREVF.time && f.time + 60 > PREVF.time) return;   // an older snapshot (same game): ignore, see track() in lol.js
     if (f && !f.none) {
       gameAt = Date.now();
       const now = Date.now(), byId = new Map((PREVF && PREVF.players || []).map(p => [p.riotId, p]));
