@@ -3776,6 +3776,15 @@ window.SharedEventSource = window.SharedEventSource || (function () {
         .then(d => { if (d.updated) { pzData.world = d; mapDataRedraw(redrawModLayers); } }).catch(() => {});
     }
 
+    // The mod stops writing once the last player leaves, so no further 'players' event comes:
+    // drop a live list older than 2 minutes on our own.
+    let pzLiveAt = 0;
+    setInterval(() => {
+      if (pzData.livePlayers.length && pzLiveAt && Date.now() / 1000 - pzLiveAt > 120) {
+        pzData.livePlayers = []; pzLiveAt = 0;
+        try { renderOverview(); renderPlayers(); if (_mapMode === 'iso') isoRedrawMarkers(); else if (leafletMap) redrawPlayers(); } catch {}
+      }
+    }, 15000);
     function startSSE() {
       if (sseSource) sseSource.close();
       prefetch();
@@ -3784,8 +3793,11 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       sseSource.addEventListener('players', e => {
         try {
           const d = JSON.parse(e.data);
-          if (d.error || !d.updated) return;
-          pzData.livePlayers = d.players || [];
+          if (d.error) return;
+          // updated 0 = the server's feed is stale (nobody left on the server writes it): that's
+          // nobody online, not "keep the last list" (2026-12-17: showed a player online after he left).
+          pzData.livePlayers = d.updated ? (d.players || []) : [];
+          pzLiveAt = d.updated || 0;
           applyLiveWounds();
           renderOverview(); renderPlayers();
           if (_mapMode === 'iso') isoRedrawMarkers(); else if (leafletMap) redrawPlayers();
