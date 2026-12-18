@@ -268,7 +268,7 @@
   // The log shows the ascendancy in place of the class once one is picked.
   const ASCEND = { infernalist:'witch', bloodmage:'witch', lich:'witch', stormweaver:'sorceress', chronomancer:'sorceress', discipleofvarashta:'sorceress',
     titan:'warrior', warbringer:'warrior', smithofkitava:'warrior', deadeye:'ranger', pathfinder:'ranger', ritualist:'huntress', amazon:'huntress',
-    witchhunter:'mercenary', gemlinglegionnaire:'mercenary', tactician:'mercenary', invoker:'monk', acolyteofchayula:'monk', oracle:'druid', shaman:'druid' };
+    witchhunter:'mercenary', gemlinglegionnaire:'mercenary', tactician:'mercenary', invoker:'monk', acolyteofchayula:'monk', martialartist:'monk', oracle:'druid', shaman:'druid' };
   const cls = c => { const k = String(c || '').toLowerCase().replace(/[^a-z]/g, ''); return ASCEND[k] || k; };
   const ago = t => { const s = Math.floor(Date.now() / 1000) - t; if (s < 90) return 'just now'; if (s < 3600) return `${Math.round(s / 60)} min ago`; if (s < 86400) return `${Math.round(s / 3600)} h ago`; return `${Math.round(s / 86400)} d ago`; };
   const clock = t => new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -279,7 +279,7 @@
     if (!list.length) { el.innerHTML = '<div class="empty">Nobody has played yet. Start POE2 with GamezNET running and you show up here.</div>'; return 0; }
     list.sort((a, b) => (b.running - a.running) || ((b.playedAt || 0) - (a.playedAt || 0)));
     el.innerHTML = list.map(p => {
-      const c = cls(p.class);
+      const c = PORTRAITS[cls(p.class)] ? cls(p.class) : cls(p.baseClass);
       const av = PORTRAITS[c] ? `<div class="av" style="background-image:url(poe2-art/${c}.jpg)"></div>` : `<div class="av">${esc((p.class || p.player || '?')[0])}</div>`;
       const where = p.running
         ? `${esc(p.zone || 'Loading…')}${p.areaLevel ? ` (area ${p.areaLevel})` : ''}${p.afk ? '<span class="pill afk">AFK</span>' : '<span class="pill on">in game</span>'}`
