@@ -275,7 +275,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.22.22"
+VERSION = "1.22.23"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -3019,6 +3019,35 @@ def _do_start_host(requester: str, password: str) -> None:
         _host_start_status[requester] = {"status": "error", "error": str(e)}
     finally:
         _host_lock.release()
+
+
+_LOCAL_HOSTS = {"127.0.0.1", "localhost", "gameznet.local"}
+
+
+@app.before_request
+def _block_cross_site_writes():
+    """
+    Reject state-changing requests sent by some other website (SonarQube S4502, 2026-12-18).
+    The local server listens on 127.0.0.1 with no CSRF tokens, so without this any page the
+    player has open could POST here (install an addon zip, send chat, reset the app). Our own
+    pages send Origin http://127.0.0.1:7734 or http://gameznet.local:7734 (Sec-Fetch-Site
+    same-origin); local tools send no Origin at all. OAuth callbacks (/auth/) are left alone.
+    """
+    if request.method in ("GET", "HEAD", "OPTIONS") or request.path.startswith("/auth/"):
+        return None
+    site = request.headers.get("Sec-Fetch-Site", "")
+    origin = request.headers.get("Origin", "")
+    if site in ("", "same-origin", "none") and not origin:
+        return None
+    try:
+        host = urllib.parse.urlsplit(origin).hostname or ""
+    except Exception:
+        host = ""
+    if origin and host in _LOCAL_HOSTS:
+        return None
+    if not origin and site in ("same-origin", "none"):
+        return None
+    return jsonify({"error": "cross-site request blocked"}), 403
 
 
 def _require_local_secret():
