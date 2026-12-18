@@ -103,7 +103,7 @@
     background:linear-gradient(90deg, #0d141ccc 30%, #0d141cf2 60%), var(--spl) 0 22% / 60% auto no-repeat, #0d141c; border:1px solid #1d2733; }
   .pr.t100 { box-shadow:inset 3px 0 0 #3d8bff; } .pr.t200 { box-shadow:inset 3px 0 0 #c8414f; }
   .pr.me { border-color:#c8aa6e; box-shadow:inset 3px 0 0 #c8aa6e, 0 0 14px #c8aa6e33; } .pr.me .pn b { color:#f0d58c; }
-  .pr.dead > :not(.pc) { filter:grayscale(.9) brightness(.8); } .pr.dead .pc img { filter:grayscale(1); }
+  .pr.dead > :not(.pc):not(.pn), .pr.dead .pn > :not(span) { filter:grayscale(.9) brightness(.8); } .pr.dead .pc img { filter:grayscale(1); }
   .pr.dead { background-color:rgba(120,20,30,.22) !important; box-shadow:inset 4px 0 0 #e04556; }
   .pr.dead .pc img { opacity:.35; } .pr.dead .pc { outline:2px solid #e04556; outline-offset:-2px; border-radius:6px; }
   .pr.dead .pc .rs { filter:none; font-size:22px; color:#ff4d5e; background:rgba(0,0,0,.45); border-radius:6px; }
@@ -112,13 +112,14 @@
   .lv .p.dead { box-shadow:inset 3px 0 0 #e04556; background:rgba(120,20,30,.2); }
   .pn img.role { float:left; width:16px; height:16px; margin:1px 6px 0 0; opacity:.9; }
   /* Kill: a quick gold burst on the killer's portrait, then the 10 s glow. Death: a red flash. */
-  /* Killer badge on a dead player's portrait: the killer's champion in a red ring, crossed swords on it. */
-  .pc .kbyw { position:absolute; right:-8px; bottom:-8px; width:50%; height:50%; z-index:2; animation:kbyin .45s cubic-bezier(.3,1.6,.5,1); }
-  .card.live .pc .kbyw img, body.bigmode .card.live.big .pc .kbyw img { width:100% !important; height:100% !important; border-radius:50%; border:2px solid #ff4d5e; background:#111; object-fit:cover; box-shadow:0 0 8px #000, 0 0 10px #ff3b4f88; opacity:1 !important; filter:none !important; }
-  .pc .kbyw .nk { display:flex; width:100%; height:100%; align-items:center; justify-content:center; border-radius:50%; border:2px solid #ff4d5e; background:#1a0a0d; color:#ff4d5e; font-size:13px; }
-  .pc .kbyw .kbx { position:absolute; left:-30%; top:-22%; font-style:normal; font-size:15px; line-height:1; color:#ffd36b; text-shadow:0 0 4px #000, 0 0 8px #ff3b4f; transform:rotate(-12deg); }
-  body.bigmode .card.live.big .pc .kbyw .kbx { font-size:24px; }
-  @keyframes kbyin { from { transform:scale(0) rotate(-40deg); } to { transform:scale(1) rotate(0); } }
+  /* Killer chip in a dead player's name line: crossed swords, the killer's champion, its name. */
+  .kbyw { display:inline-flex; align-items:center; gap:4px; padding:1px 7px 1px 4px; border-radius:10px; background:rgba(255,59,79,.16); border:1px solid rgba(255,77,94,.55);
+    color:#ffb3bb; font-style:normal; vertical-align:middle; animation:kbyin .45s cubic-bezier(.3,1.6,.5,1); filter:none !important; }
+  .kbyw .kbx { font-style:normal; color:#ffd36b; text-shadow:0 0 6px #ff3b4f; font-size:1.05em; }
+  .card.live .kbyw img, body.bigmode .card.live.big .pn .kbyw img { width:18px !important; height:18px !important; border-radius:50%; border:1px solid #ff4d5e; opacity:1 !important; filter:none !important; }
+  .kbyw b { font-weight:600; font-size:inherit; white-space:nowrap; }
+  body.bigmode .card.live.big .pn .kbyw img { width:26px !important; height:26px !important; }
+  @keyframes kbyin { from { transform:scale(0); } to { transform:scale(1); } }
   .pr.kflash .pc { animation:kpunch .9s ease-out; } @keyframes kpunch { 0% { transform:scale(1); filter:drop-shadow(0 0 0 #f0d58c); } 25% { transform:scale(1.14); filter:drop-shadow(0 0 14px #f0d58c); } 100% { transform:scale(1); filter:none; } }
   .pr.dflash { animation:dfl 2.5s ease-out; } @keyframes dfl { 0% { background-color:#ff3b4f88; box-shadow:0 0 26px #ff3b4f99; } 100% { } }
   /* Team momentum: each enemy down makes the living side glow a little brighter (--tg 0-5). */
@@ -293,7 +294,7 @@
   ::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-thumb { background: #2a3746; border-radius: 4px; } ::-webkit-scrollbar-thumb:hover { background: #3a4a5e; }
   ::-webkit-scrollbar-corner { background: transparent; }
-  .hero .fs-btn { position:absolute; right:16px; bottom:14px; z-index:3; background:rgba(4,8,13,.75); color:#cdd6e0; border:1px solid rgba(255,255,255,.18); border-radius:6px; padding:5px 10px; font:inherit; font-size:13px; cursor:pointer; }
+  .hero .fs-btn { position:absolute; right:16px; top:14px; z-index:3;   /* top: the page below overlaps the hero bottom */ background:rgba(4,8,13,.75); color:#cdd6e0; border:1px solid rgba(255,255,255,.18); border-radius:6px; padding:5px 10px; font:inherit; font-size:13px; cursor:pointer; }
   .hero .fs-btn:hover { border-color:#c8aa6e; color:#fff; }
   @media (max-width: 820px) { .hero .fs-btn { display:none; } }
 </style>
@@ -835,9 +836,9 @@
       const sk = STREAK[f.riotId] || 0, st = f.dead ? 0 : sk >= 7 ? 3 : sk >= 5 ? 2 : sk >= 3 ? 1 : 0;
       const rl = roleOf(p), newIt = FX.items.get(f.riotId) || new Map(), kill = (FX.kills.get(f.riotId) || 0) > now, died = (FX.deaths.get(f.riotId) || 0) > now;
       return `<div class="pr t${p.team} ${me(p) ? 'me' : ''} ${f.dead ? 'dead' : ''} ${kill ? 'kflash' : ''} ${died ? 'dflash' : ''} ${st ? 'st' + st : ''}" data-k="${esc(f.riotId)}" style="--r:${ix + 2};--spl:url('${DDR}/img/champion/centered/${key}_0.jpg')">
-        <div class="pc" data-f="pc"><img src="${champImg(p.champId)}" alt="" data-tip="c:${p.champId}"><em>${f.level}</em>${f.dead ? `<span class="rs">${f.respawn}</span>${killedBy(f, F)}` : ''}</div>
+        <div class="pc" data-f="pc"><img src="${champImg(p.champId)}" alt="" data-tip="c:${p.champId}"><em>${f.level}</em>${f.dead ? `<span class="rs">${f.respawn}</span>` : ''}</div>
         <div class="psp"><img src="${spellImg(p.spells[0])}" alt="" data-tip="s:${p.spells[0]}"><img src="${spellImg(p.spells[1])}" alt="" data-tip="s:${p.spells[1]}"></div>
-        <div class="pn" data-f="pn">${rl < 5 ? `<img class="role" src="https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-clash/global/default/assets/images/position-selector/positions/icon-position-${['top', 'jungle', 'middle', 'bottom', 'utility'][rl]}.png" alt="${ROLE_TXT[rl]}" data-tip="t:${ROLE_TXT[rl]}">` : ''}<b>${rl < 5 ? '' : ''}${esc((p.riotId || 'Hidden').split('#')[0])}</b><span>${esc(champName(p.champId))}${f.dead ? ' · <i class="dd">dead</i>' : ''}${st ? ` · <i class="skb s${st}">${['', '🔥 Killing spree', '⚡ Rampage', '☄ Legendary'][st]} ${sk}</i>` : ''}</span>${rankLine(p.riotId)}</div>
+        <div class="pn" data-f="pn">${rl < 5 ? `<img class="role" src="https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-clash/global/default/assets/images/position-selector/positions/icon-position-${['top', 'jungle', 'middle', 'bottom', 'utility'][rl]}.png" alt="${ROLE_TXT[rl]}" data-tip="t:${ROLE_TXT[rl]}">` : ''}<b>${rl < 5 ? '' : ''}${esc((p.riotId || 'Hidden').split('#')[0])}</b><span>${esc(champName(p.champId))}${f.dead ? ' · ' + (killedBy(f, F) || '<i class="dd">dead</i>') : ''}${st ? ` · <i class="skb s${st}">${['', '🔥 Killing spree', '⚡ Rampage', '☄ Legendary'][st]} ${sk}</i>` : ''}</span>${rankLine(p.riotId)}</div>
         <div class="pk" data-f="pk"><b class="${kc(kda)}">${f.k}<i>/</i><span class="dn">${f.d}</span><i>/</i>${f.a}</b><span><i class="${kc(kda)}">${kda.toFixed(1)} KDA</i> · <i class="${kp >= 60 ? 'k-hi' : kp >= 45 ? 'k-good' : kp >= 30 ? '' : 'k-bad'}">${kp}% KP</i></span></div>
         <div class="pcs" data-f="pcs"><b>${f.cs}</b><span>${(f.cs / mins).toFixed(1)}/m</span></div>
         <div class="pit" data-f="pit">${[0,1,2,3,4,5].map(i => !f.items[i] ? '<i></i>' : (newIt.get(f.items[i]) || 0) > now ? `<span class="newit">${itemTag(f.items[i])}</span>` : itemTag(f.items[i])).join('')}<span class="tr">${f.items[6] ? itemTag(f.items[6]) : '<i></i>'}</span></div></div>`; };
@@ -1000,7 +1001,7 @@
   // Who killed a dead player, from the game's kill events (empty killer = tower, minions or jungle).
   function killedBy(f, F) { const e = KBY.get(f.champ); if (!e || F.time - e.t > 150) return '';
     const id = e.k && keyId(e.k);
-    return `<span class="kbyw" data-tip="t:${id ? 'Killed by ' + esc(e.k) : 'Executed (tower, minions or a monster)'}">${id ? `<img src="${champImg(id)}" alt="">` : '<b class="nk">☠</b>'}<i class="kbx">⚔</i></span>`; }
+    return `<span class="kbyw" data-tip="t:${id ? 'Killed by ' + esc(e.k) : 'Executed (tower, minions or a monster)'}"><i class="kbx">⚔</i>${id ? `<img src="${champImg(id)}" alt=""><b>${esc(champName(id) || e.k)}</b>` : '<b>executed</b>'}</span>`; }
   const chIcon = k => { const id = keyId(k); return id ? `<img class="evc" src="${champImg(id)}" alt="" data-tip="c:${id}">` : esc(k); };
   function setFeed(f) {
     if (f && !f.none) {

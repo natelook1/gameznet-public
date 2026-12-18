@@ -8923,6 +8923,10 @@ iframe.gzn-fs-frame { position: fixed !important; top: 4vh !important; left: 4vw
   border: 1px solid rgba(255,255,255,0.14) !important; border-radius: 8px !important; box-shadow: 0 16px 60px rgba(0,0,0,0.8) !important; z-index: 2147483000 !important; background: #0c0f0b; }
 @media (max-width: 1000px) { iframe.gzn-fs-frame { top: 2vh !important; left: 2vw !important; width: 96vw !important; height: 96vh !important; } }
 html.gzn-game-fs, html.gzn-game-fs body { overflow: hidden !important; }
+/* The page's .content keeps an entrance-animation transform and .shell is z-index 1: either one
+   traps the floated iframe under the backdrop (everything blurred). Lift both while floating. */
+html.gzn-game-fs .shell { z-index: auto !important; }
+html.gzn-game-fs .content { transform: none !important; animation: none !important; }
 </style>
 </body>
 </html>
