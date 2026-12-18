@@ -825,6 +825,8 @@
     return out.join('');
   }
   function spawnStrip(F) {
+    // Summoner's Rift only: ARAM (and Mayhem, mode KIWI) and Arena have no epic monsters.
+    if (F.mode && F.mode !== 'CLASSIC' && !/URF|ONEFORALL|NEXUSBLITZ/i.test(F.mode)) return '';
     const t = F.time, L = F.last || {}, base = Date.now() - (F.age || 0), o1 = F.obj[100], o2 = F.obj[200];
     const soul = o1.dragons >= 4 || o2.dragons >= 4;
     const chip = (ic, nm, next, gone) => { if (gone) return '';
