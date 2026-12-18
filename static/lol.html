@@ -602,6 +602,12 @@
       <div class="ranks">${ranks}</div>
       ${p.mastery.length ? `<div class="mast-h">Champion mastery</div><div class="mast">${p.mastery.map(m => `<div data-tip="t:${esc(`${champName(m.champId)}\nMastery ${m.level} · ${m.points.toLocaleString()} points${m.lastPlay ? '\nLast played ' + ago(m.lastPlay) : ''}`)}"><img src="${champImg(m.champId)}" alt=""><b>${m.points >= 1000 ? Math.round(m.points / 1000) + 'k' : m.points}</b>M${m.level}</div>`).join('')}</div>` : ''}</div>`;
     if (p.live && END && END.gameId !== p.live.gameId) END = null;   // a new game: forget the last end screen
+    // The server remembers results for 15 min: a page opened after the game still gets its end screen.
+    if (!p.live && p.ended && !(END && (END.at === p.ended.at || (p.ended.g && END.gameId === p.ended.g.gameId)))) {   // not one already shown (or closed)
+      const F = p.ended.F, g = p.ended.g || { gameId: 'e' + p.ended.at, queueId: null, gameMode: F.mode, account: p.account.riotId,
+        participants: F.players.map(x => ({ riotId: x.riotId, champId: keyId(x.champ), team: x.team, spells: [] })) };
+      END = { at: p.ended.at, gameId: g.gameId, winner: p.ended.winner, F, g, dismissed: false };
+    }
     if (p.live) html += liveCard(p.live);
     else if (endOn()) html += endCard(END);
     else if (p.justEnded) {
@@ -1108,7 +1114,7 @@
   function setFeed(f) {
     if (f && !f.none && PROFILE && PROFILE.live) {
       const ge = (f.ev || []).find(e => e.n === 'GameEnd');
-      if (ge && !(END && END.gameId === PROFILE.live.gameId)) END = { gameId: PROFILE.live.gameId, winner: +ge.x || 0, g: PROFILE.live, F: f, dismissed: false };
+      if (ge && !(END && END.gameId === PROFILE.live.gameId)) END = { at: null, gameId: PROFILE.live.gameId, winner: +ge.x || 0, g: PROFILE.live, F: f, dismissed: false };
     }
     if (f && !f.none && PREVF && !PREVF.none && f.time < PREVF.time && f.time + 60 > PREVF.time) return;   // an older snapshot (same game): ignore, see track() in lol.js
     if (f && !f.none) {
