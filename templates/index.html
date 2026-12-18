@@ -1318,6 +1318,8 @@
 #zomboid-section iframe { flex: 1; border: none; width: 100%; height: 100%; }
 .tab-btn.zomboid-tab.active { color: #ef4444; border-bottom-color: #ef4444; }
 .tab-btn.poe2-tab.active { color: #c8a45c; border-bottom-color: #c8a45c; }
+.op-watch { margin-left:6px; padding:1px 7px; border-radius:4px; background:rgba(200,170,110,.15); color:#c8aa6e; font-size:11px; font-weight:600; text-decoration:none; white-space:nowrap; }
+.op-watch:hover { background:rgba(200,170,110,.3); }
 .tab-btn.lol-tab.active { color: #c8aa6e; border-bottom-color: #c8aa6e; }
 #lol-section { display: none; flex-direction: column; flex: 1; overflow: hidden; min-height: 0; margin: -16px -32px; }
 #lol-section.lol-active { display: flex; }
@@ -4207,7 +4209,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
               ${!isOffline && p.game ? `<div class="op-status op-playing">🎮 ${esc(p.game)}</div>` : ''}
               ${lastSeenHtml}
             </div>
-            ${!isOffline && p.game_detail ? `<div class="op-steam-sub" style="color:var(--text);">${esc(p.game_detail)}</div>` : ''}
+            ${!isOffline && p.game_detail ? `<div class="op-steam-sub" style="color:var(--text);">${esc(p.game_detail)}${p.watch === 'lol' ? ` <a href="#lol/${encodeURIComponent(p.name)}" onclick="return gznWatchLol(${esc(JSON.stringify(p.name))})" class="op-watch" title="Open their live game on the LoL tab">▶ Watch now</a>` : ''}</div>` : ''}
             ${steamSub}
             ${gamesStrip}
           </div>
@@ -7938,6 +7940,14 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     const fr = document.getElementById('lol-iframe'); if (!fr || e.source !== fr.contentWindow) return;
     try { window.GZN_LOL_ROUTE = _lolSub(new URL(d.url).search); if (location.hash.split('/')[0].split('?')[0] === '#lol') _setRoute('lol', window.GZN_LOL_ROUTE); } catch {}
   });
+  // Home's "Watch now": the LoL tab on this player, live board full screen (lol.html ?watch=1).
+  window.gznWatchLol = function (name) {
+    const fr = document.getElementById('lol-iframe');
+    window.GZN_LOL_ROUTE = encodeURIComponent(name);
+    if (fr) fr.src = '/lol' + _lolQuery(window.GZN_LOL_ROUTE + '?watch=1');
+    switchTab('lol', document.querySelector('.tab-btn.lol-tab'));
+    return false;
+  };
   function _setRoute(name, sub) {
     const hash = '#' + name + (sub ? '/' + sub : '');
     if (location.hash !== hash) history.replaceState(null, '', hash);

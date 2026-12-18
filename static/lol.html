@@ -69,6 +69,17 @@
   .sb .team { color:var(--muted); text-transform:uppercase; font-size:11px; letter-spacing:.06em; padding-top:8px; }
   .sb tr.me td { color:var(--accent); } .sb .gz { color:#8fb3d9; }
   .live { border-color:#1f5d52; } .live h3 { color:#5fe0c6; }
+  .card.live.loading .ldrow { display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:8px; }
+  .ldt { position:relative; border-radius:6px; overflow:hidden; background:#0b1020; border:1px solid rgba(255,255,255,.08); }
+  .ldt.t100 { border-color:rgba(80,150,255,.45); } .ldt.t200 { border-color:rgba(255,90,100,.45); } .ldt.me { box-shadow:0 0 0 2px #c8aa6e; }
+  .ldt .ldart { display:block; width:100%; aspect-ratio:308/560; object-fit:cover; object-position:top; max-height:260px; background:#111; }
+  .ldt .ldi { position:absolute; left:0; right:0; bottom:0; padding:18px 6px 6px; background:linear-gradient(transparent, rgba(0,0,0,.9)); display:flex; flex-direction:column; gap:1px; font-size:11px; }
+  .ldt .ldi b { font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .ldt .ldi > span { color:var(--muted); }
+  .ldt .ldsp img { width:18px; height:18px; margin-right:2px; border-radius:3px; }
+  .ldvs { text-align:center; color:var(--muted); font-size:13px; margin:10px 0; } .ldspin { display:inline-block; width:12px; height:12px; margin-right:8px; vertical-align:-1px; border:2px solid #c8aa6e; border-right-color:transparent; border-radius:50%; animation:ldspin 1s linear infinite; }
+  @keyframes ldspin { to { transform:rotate(360deg); } }
+  body.bigmode .card.live.loading.big .ldart { max-height:none; } body.bigmode .card.live.loading.big .ldi { font-size:15px; } body.bigmode .card.live.loading.big .ldi b { font-size:19px; }
+  @media (max-width:600px) { .card.live.loading .ldrow { grid-template-columns:repeat(5, minmax(0, 1fr)); gap:4px; } .ldt .ldi { font-size:9px; } .ldt .ldi b { font-size:10px; } }
   .lv { display:grid; grid-template-columns:1fr 1fr; gap:10px; } @media (max-width:600px){ .lv { grid-template-columns:1fr; } }
   .lv .p { display:flex; gap:6px; align-items:center; padding:3px 0; font-size:13px; } .lv .p img { width:26px; height:26px; border-radius:5px; }
   .lv .p .sp { width:16px; height:16px; border-radius:3px; } .lv .p.me { color:var(--accent); font-weight:600; }
@@ -76,7 +87,7 @@
   .lvwrap { position:relative; flex:0 0 auto; } .lvwrap em { position:absolute; right:-4px; bottom:-4px; font:600 9px/1 inherit; font-style:normal; background:#0b1118; border:1px solid var(--border); border-radius:6px; padding:1px 3px; color:var(--text); }
   .lv .p .lk { display:flex; flex-direction:column; align-items:flex-end; font-size:12px; line-height:1.15; flex:0 0 auto; } .lv .p .lk .muted { font-size:10.5px; }
   .items.lit { margin:0; flex:0 0 auto; } .items.lit img, .items.lit i { width:20px !important; height:20px !important; }
-  .lv .p.dead { opacity:.55; } .rsp { color:#e07a7a; font-size:11px; }
+  .lv .p.dead { opacity:.45; filter:grayscale(1); } .rsp { color:#e07a7a; font-size:11px; }
   .obj { font-size:12px; color:var(--muted); padding:4px 8px; border-radius:6px; background:var(--card2); } .obj b { color:var(--text); } .obj.t100 { border-left:3px solid #4aa3ff; } .obj.t200 { border-left:3px solid #e07a7a; }
   .objs { margin-bottom:8px; } .livedot { display:inline-block; width:7px; height:7px; border-radius:50%; background:#5fe0c6; margin:0 6px; animation:lpulse 1.6s infinite; vertical-align:middle; }
   @keyframes lpulse { 50% { opacity:.3; } } .card.live h3 .b.sm { margin-left:8px; padding:2px 8px; }
@@ -92,8 +103,29 @@
     background:linear-gradient(90deg, #0d141ccc 30%, #0d141cf2 60%), var(--spl) 0 22% / 60% auto no-repeat, #0d141c; border:1px solid #1d2733; }
   .pr.t100 { box-shadow:inset 3px 0 0 #3d8bff; } .pr.t200 { box-shadow:inset 3px 0 0 #c8414f; }
   .pr.me { border-color:#c8aa6e; box-shadow:inset 3px 0 0 #c8aa6e, 0 0 14px #c8aa6e33; } .pr.me .pn b { color:#f0d58c; }
-  .pr.dead { filter:grayscale(.85); } .pr.dead .pc img { opacity:.5; }
+  .pr.dead > :not(.pc) { filter:grayscale(.9) brightness(.8); } .pr.dead .pc img { filter:grayscale(1); }
+  .pr.dead { background-color:rgba(120,20,30,.22) !important; box-shadow:inset 4px 0 0 #e04556; }
+  .pr.dead .pc img { opacity:.35; } .pr.dead .pc { outline:2px solid #e04556; outline-offset:-2px; border-radius:6px; }
+  .pr.dead .pc .rs { filter:none; font-size:22px; color:#ff4d5e; background:rgba(0,0,0,.45); border-radius:6px; }
+  .pr.dead .pn b { text-decoration:line-through; text-decoration-color:rgba(224,69,86,.8); text-decoration-thickness:2px; }
+  .pr.dead i.dd { color:#ff4d5e; font-weight:700; font-style:normal; text-transform:uppercase; letter-spacing:.5px; }
+  .lv .p.dead { box-shadow:inset 3px 0 0 #e04556; background:rgba(120,20,30,.2); }
   .pn img.role { float:left; width:16px; height:16px; margin:1px 6px 0 0; opacity:.9; }
+  /* Kill: a quick gold burst on the killer's portrait, then the 10 s glow. Death: a red flash. */
+  /* Killer badge on a dead player's portrait: the killer's champion in a red ring, crossed swords on it. */
+  .pc .kbyw { position:absolute; right:-8px; bottom:-8px; width:50%; height:50%; z-index:2; animation:kbyin .45s cubic-bezier(.3,1.6,.5,1); }
+  .card.live .pc .kbyw img, body.bigmode .card.live.big .pc .kbyw img { width:100% !important; height:100% !important; border-radius:50%; border:2px solid #ff4d5e; background:#111; object-fit:cover; box-shadow:0 0 8px #000, 0 0 10px #ff3b4f88; opacity:1 !important; filter:none !important; }
+  .pc .kbyw .nk { display:flex; width:100%; height:100%; align-items:center; justify-content:center; border-radius:50%; border:2px solid #ff4d5e; background:#1a0a0d; color:#ff4d5e; font-size:13px; }
+  .pc .kbyw .kbx { position:absolute; left:-30%; top:-22%; font-style:normal; font-size:15px; line-height:1; color:#ffd36b; text-shadow:0 0 4px #000, 0 0 8px #ff3b4f; transform:rotate(-12deg); }
+  body.bigmode .card.live.big .pc .kbyw .kbx { font-size:24px; }
+  @keyframes kbyin { from { transform:scale(0) rotate(-40deg); } to { transform:scale(1) rotate(0); } }
+  .pr.kflash .pc { animation:kpunch .9s ease-out; } @keyframes kpunch { 0% { transform:scale(1); filter:drop-shadow(0 0 0 #f0d58c); } 25% { transform:scale(1.14); filter:drop-shadow(0 0 14px #f0d58c); } 100% { transform:scale(1); filter:none; } }
+  .pr.dflash { animation:dfl 2.5s ease-out; } @keyframes dfl { 0% { background-color:#ff3b4f88; box-shadow:0 0 26px #ff3b4f99; } 100% { } }
+  /* Team momentum: each enemy down makes the living side glow a little brighter (--tg 0-5). */
+  .side { --tg:0; } .side .pr:not(.dead) { transition:box-shadow 1.2s, filter 1.2s; filter:brightness(calc(1 + var(--tg) * .05)) saturate(calc(1 + var(--tg) * .06)); }
+  .side.t100 .pr:not(.dead):not(.kflash) { box-shadow:0 0 calc(var(--tg) * 4px) rgba(80, 150, 255, calc(var(--tg) * .09)); }
+  .side.t200 .pr:not(.dead):not(.kflash) { box-shadow:0 0 calc(var(--tg) * 4px) rgba(255, 90, 100, calc(var(--tg) * .09)); }
+  @media (prefers-reduced-motion: reduce) { .pr.kflash .pc, .pr.dflash { animation:none; } }
   .pr.kflash { animation:kfl 10s ease-out; } @keyframes kfl { 0% { background-color:#f0d58c55; box-shadow:0 0 22px #f0d58c88; } 100% { } }
   .newit { position:relative; display:block; } .newit img { animation:nit 10s ease-out; border-color:#f0d58c !important; } @keyframes nit { 0%,40% { box-shadow:0 0 0 2px #f0d58c, 0 0 14px #f0d58c; transform:scale(1.12); } 100% { box-shadow:none; transform:none; } }
   .evlog { display:flex; gap:8px; overflow-x:auto; margin:-4px 0 12px; padding-bottom:4px; } .ev { flex:0 0 auto; display:flex; align-items:center; gap:5px; font-size:12px; background:#0d141c; border:1px solid #1d2733; border-radius:8px; padding:4px 9px; }
@@ -301,6 +333,8 @@
   // Shareable URLs: ?player=Cody&account=NAKeepa%23Beepa&mode=ranked&vs=Brayden&match=NA1_123
   // (account by Riot ID, so a link reads well; the backend accepts either form).
   let OPENMATCH = null, PENDOPEN = null;
+  // ?watch=1 (Home's "Watch now"): open this player's live game full screen once, then drop it.
+  let WATCH = new URLSearchParams(location.search).get('watch') === '1';
   function urlState() { const q = new URLSearchParams(location.search);
     return { player: q.get('player'), account: q.get('account'), mode: q.get('mode'), vs: q.get('vs'), match: q.get('match') }; }
   function navTo(push) {
@@ -537,6 +571,8 @@
     html += `<div class="card"><h3>Stats by mode <span>last ${p.matches.length} games</span></h3><div id="mstats"></div></div>`;
     html += `<div class="card"><h3>Recent games <span>last ${p.matches.length}</span></h3><div id="mfilt"></div><div id="mlist"></div></div>`;
     $('main').innerHTML = html;
+    if (WATCH) { WATCH = false;
+      if (p.live) { BIG = true; document.body.classList.add('bigmode'); drawLive(); try { window.lolSetFull && window.lolSetFull(true); } catch {} } }
     document.querySelectorAll('[data-acct]').forEach(b => b.onclick = () => { VIEW = b.dataset.acct; FILTER = 'all'; navTo(true); loadProfile(); });
     renderMatches();
     if (CMP === a.player) { CMP = null; CMPP = null; }
@@ -797,9 +833,9 @@
       const key = DD && DD.champions[p.champId] ? DD.champions[p.champId].id : '';
       const kda = (f.k + f.a) / Math.max(1, f.d), kp = tk ? Math.round(100 * (f.k + f.a) / tk) : 0;
       const sk = STREAK[f.riotId] || 0, st = f.dead ? 0 : sk >= 7 ? 3 : sk >= 5 ? 2 : sk >= 3 ? 1 : 0;
-      const rl = roleOf(p), newIt = FX.items.get(f.riotId) || new Map(), kill = (FX.kills.get(f.riotId) || 0) > now;
-      return `<div class="pr t${p.team} ${me(p) ? 'me' : ''} ${f.dead ? 'dead' : ''} ${kill ? 'kflash' : ''} ${st ? 'st' + st : ''}" data-k="${esc(f.riotId)}" style="--r:${ix + 2};--spl:url('${DDR}/img/champion/centered/${key}_0.jpg')">
-        <div class="pc" data-f="pc"><img src="${champImg(p.champId)}" alt="" data-tip="c:${p.champId}"><em>${f.level}</em>${f.dead ? `<span class="rs">${f.respawn}</span>` : ''}</div>
+      const rl = roleOf(p), newIt = FX.items.get(f.riotId) || new Map(), kill = (FX.kills.get(f.riotId) || 0) > now, died = (FX.deaths.get(f.riotId) || 0) > now;
+      return `<div class="pr t${p.team} ${me(p) ? 'me' : ''} ${f.dead ? 'dead' : ''} ${kill ? 'kflash' : ''} ${died ? 'dflash' : ''} ${st ? 'st' + st : ''}" data-k="${esc(f.riotId)}" style="--r:${ix + 2};--spl:url('${DDR}/img/champion/centered/${key}_0.jpg')">
+        <div class="pc" data-f="pc"><img src="${champImg(p.champId)}" alt="" data-tip="c:${p.champId}"><em>${f.level}</em>${f.dead ? `<span class="rs">${f.respawn}</span>${killedBy(f, F)}` : ''}</div>
         <div class="psp"><img src="${spellImg(p.spells[0])}" alt="" data-tip="s:${p.spells[0]}"><img src="${spellImg(p.spells[1])}" alt="" data-tip="s:${p.spells[1]}"></div>
         <div class="pn" data-f="pn">${rl < 5 ? `<img class="role" src="https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-clash/global/default/assets/images/position-selector/positions/icon-position-${['top', 'jungle', 'middle', 'bottom', 'utility'][rl]}.png" alt="${ROLE_TXT[rl]}" data-tip="t:${ROLE_TXT[rl]}">` : ''}<b>${rl < 5 ? '' : ''}${esc((p.riotId || 'Hidden').split('#')[0])}</b><span>${esc(champName(p.champId))}${f.dead ? ' · <i class="dd">dead</i>' : ''}${st ? ` · <i class="skb s${st}">${['', '🔥 Killing spree', '⚡ Rampage', '☄ Legendary'][st]} ${sk}</i>` : ''}</span>${rankLine(p.riotId)}</div>
         <div class="pk" data-f="pk"><b class="${kc(kda)}">${f.k}<i>/</i><span class="dn">${f.d}</span><i>/</i>${f.a}</b><span><i class="${kc(kda)}">${kda.toFixed(1)} KDA</i> · <i class="${kp >= 60 ? 'k-hi' : kp >= 45 ? 'k-good' : kp >= 30 ? '' : 'k-bad'}">${kp}% KP</i></span></div>
@@ -809,8 +845,20 @@
         <div class="sbm"><div class="kbar"><i data-w="${share}" style="width:${share}%"></i></div><span>kills</span>${spawnStrip(F)}</div>
         <div class="sbt t200"><div class="obs" data-f="o2">${buffs(F, 200)}${ob(200)}</div><span class="sbn" data-f="k2">${k2}</span></div></div>
       ${LOG.length ? `<div class="evlog">${LOG.slice(0, 8).map((e, i) => `<div class="ev t${e.team || 0}" data-ek="${esc(e.key)}" style="opacity:${1 - i * 0.09}"><span class="et">${dur(e.t)}</span>${e.html}</div>`).join('')}</div>` : ''}
-      <div class="lv2"><div class="side t100"><h4>Blue side</h4>${teams[0].map((p, i) => prow(p, k1, i)).join('')}</div><div class="side t200"><h4>Red side</h4>${teams[1].map((p, i) => prow(p, k2, i)).join('')}</div></div>
+      <div class="lv2"><div class="side t100" style="--tg:${F.players.filter(x => x.team === 200 && x.dead).length}"><h4>Blue side</h4>${teams[0].map((p, i) => prow(p, k1, i)).join('')}</div><div class="side t200" style="--tg:${F.players.filter(x => x.team === 100 && x.dead).length}"><h4>Red side</h4>${teams[1].map((p, i) => prow(p, k2, i)).join('')}</div></div>
       ${buildPath(F, [...teams[0], ...teams[1]])}`;
+  }
+  // Loading screen: from champ select until the game's own feed starts (it answers only once
+  // the map has loaded), show the ten loading-screen portraits instead of a bare roster.
+  function loadingCard(g, teams, since) {
+    const tile = p => { const key = DD && DD.champions[p.champId] ? DD.champions[p.champId].id : '';
+      const isMe = p.riotId && PROFILE && PROFILE.account.riotId === p.riotId;
+      return `<div class="ldt t${p.team} ${isMe ? 'me' : ''}">${key ? `<img class="ldart" src="${DDR}/img/champion/loading/${key}_0.jpg" alt="" data-tip="c:${p.champId}">` : '<div class="ldart"></div>'}
+        <div class="ldi"><b>${esc((p.riotId || (p.bot ? 'Bot' : 'Hidden')).split('#')[0])}</b><span>${esc(champName(p.champId))}</span>${rankLine(p.riotId)}
+        <span class="ldsp"><img src="${spellImg(p.spells[0])}" alt="" data-tip="s:${p.spells[0]}"><img src="${spellImg(p.spells[1])}" alt="" data-tip="s:${p.spells[1]}"></span></div></div>`; };
+    return `<div class="card live loading ${BIG ? 'big' : ''}" id="livecard"><h3>Loading in <span>${esc((DD && DD.queues[g.queueId]) || g.gameMode)} · <b data-since="${g.start || Date.now() - since * 1000}">${dur(since)}</b>
+        <button class="b sm" id="bigbtn" data-tip="t:${BIG ? 'Exit full screen (Esc)' : 'Full screen, for a second monitor'}">${BIG ? '✕' : '⛶'}</button></span></h3>
+      <div class="ldrow">${teams[0].map(tile).join('')}</div><div class="ldvs"><span class="ldspin"></span>Waiting for the game to load…</div><div class="ldrow">${teams[1].map(tile).join('')}</div></div>`;
   }
   function liveCard(g) {
     loadRanks(g);
@@ -818,6 +866,10 @@
     const teams = [100, 200].map(t => g.participants.filter(p => p.team === t));
     const others = g.participants.filter(p => p.team !== 100 && p.team !== 200);
     const F = FEED && !FEED.none ? FEED : null;
+    // Loading: the client says so, or it says "in game" but the game's feed (which runs on this
+    // player's PC) hasn't started yet in the first few minutes.
+    const ph = PROFILE && PROFILE.client && PROFILE.client.phase;
+    if (!others.length && teams[0].length && (!F || F.time <= 0) && (ph === 'GameStart' || (ph === 'InProgress' && since < 180))) return loadingCard(g, teams, since);
     const fp = p => F && (F.players.find(x => p.riotId && x.riotId.toLowerCase() === p.riotId.toLowerCase())
       || F.players.find(x => x.team === p.team && DD && DD.champions && DD.champions[p.champId] && (x.champ.toLowerCase() === String(DD.champions[p.champId].id || DD.champions[p.champId].name).toLowerCase())));
     const row = p => { const f = fp(p);
@@ -867,7 +919,7 @@
     const soft = n => { n.classList.remove('chg'); void n.offsetWidth; n.classList.add('chg'); };
     for (const r of nu.querySelectorAll('.pr[data-k]')) {
       const o = el.querySelector(`.pr[data-k="${CSS.escape(r.dataset.k)}"]`); if (!o) return false;
-      for (const c of ['dead', 'kflash', 'me', 'st1', 'st2', 'st3']) if (o.classList.contains(c) !== r.classList.contains(c)) o.classList.toggle(c);
+      for (const c of ['dead', 'kflash', 'dflash', 'me', 'st1', 'st2', 'st3']) if (o.classList.contains(c) !== r.classList.contains(c)) o.classList.toggle(c);
       // CS and CS/min change every push: update those quietly; fade in only real events
       // (K/D/A, level/death, items). KDA/KP text under K/D/A moves with team kills: only
       // fade when the K/D/A numbers themselves changed.
@@ -888,6 +940,7 @@
     }
     const os = el.querySelector('.spawns'), ns = nu.querySelector('.spawns');
     if (ns && (!os || os.dataset.sig !== ns.dataset.sig)) { if (os) os.replaceWith(ns); else el.querySelector('.sbm').appendChild(ns); soft(ns); }
+    for (const t of ['t100', 't200']) { const a = el.querySelector('.side.' + t), b = nu.querySelector('.side.' + t); if (a && b && a.getAttribute('style') !== b.getAttribute('style')) a.setAttribute('style', b.getAttribute('style')); }
     const bar = el.querySelector('.kbar i'), nb = nu.querySelector('.kbar i'); if (bar && nb) bar.style.width = nb.dataset.w + '%';
     const t = el.querySelector('h3 [data-since]'), nt = nu.querySelector('h3 [data-since]'); if (t && nt) t.dataset.since = nt.dataset.since;
     const ol = el.querySelector('.evlog'), nl = nu.querySelector('.evlog');
@@ -902,10 +955,14 @@
   }
   function wireLive() {
     wirePath();
-    const b = $('bigbtn'); if (b) b.onclick = () => { BIG = !BIG; document.body.classList.toggle('bigmode', BIG);
-      try { if (BIG && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); else if (!BIG && document.fullscreenElement) document.exitFullscreen(); } catch {}
-      drawLive(); };
   }
+  // One document-level handler: renderProfile rebuilds the card after feedLoop has run, so a
+  // handler set on the button itself was lost on any re-render (full screen needed an F5).
+  document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('#bigbtn')) return;
+    BIG = !BIG; document.body.classList.toggle('bigmode', BIG);
+    if (!BIG && document.body.classList.contains('fs')) try { window.lolSetFull && window.lolSetFull(false); } catch {}
+    try { if (BIG && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); else if (!BIG && document.fullscreenElement) document.exitFullscreen(); } catch {}
+    drawLive(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && BIG) { BIG = false; document.body.classList.remove('bigmode'); drawLive(); } });
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && BIG) { BIG = false; document.body.classList.remove('bigmode'); drawLive(); } });
   // Highlights: a fresh item glows and a kill flashes the row for 10 s; both also go in the
@@ -936,9 +993,13 @@
   }
   let STREAK = {};   // kills since last death, counted from when we started watching
   let BUILD = {}, BPSEL = null;   // live build path: riotId -> [{ t, id }] (t null = had it before we started watching)
-  const FX = { items: new Map(), kills: new Map() }; let PREVF = null, LOG = [], LOGSEEN = new Set(), fxT = null;
+  const FX = { items: new Map(), kills: new Map(), deaths: new Map() }, KBY = new Map();   // KBY: victim champ -> { k: killer champ, t } let PREVF = null, LOG = [], LOGSEEN = new Set(), fxT = null;
   const ROLE = { TOP: 0, JUNGLE: 1, MIDDLE: 2, BOTTOM: 3, UTILITY: 4 }, ROLE_TXT = ['Top', 'Jungle', 'Mid', 'ADC', 'Support'];
   let KEY2ID = null; const keyId = k => { if (!KEY2ID && DD) { KEY2ID = {}; for (const [id, c] of Object.entries(DD.champions)) KEY2ID[String(c.id).toLowerCase()] = id; } return KEY2ID && KEY2ID[String(k).toLowerCase()]; };
+  // Who killed a dead player, from the game's kill events (empty killer = tower, minions or jungle).
+  function killedBy(f, F) { const e = KBY.get(f.champ); if (!e || F.time - e.t > 150) return '';
+    const id = e.k && keyId(e.k);
+    return `<span class="kbyw" data-tip="t:${id ? 'Killed by ' + esc(e.k) : 'Executed (tower, minions or a monster)'}">${id ? `<img src="${champImg(id)}" alt="">` : '<b class="nk">☠</b>'}<i class="kbx">⚔</i></span>`; }
   const chIcon = k => { const id = keyId(k); return id ? `<img class="evc" src="${champImg(id)}" alt="" data-tip="c:${id}">` : esc(k); };
   function setFeed(f) {
     if (f && !f.none) {
@@ -947,7 +1008,7 @@
       if (PREVF && PREVF.time <= f.time) for (const p of f.players) {
         const o = byId.get(p.riotId); if (!o) continue;
         if (p.k > o.k) { FX.kills.set(p.riotId, now + 10000); STREAK[p.riotId] = (STREAK[p.riotId] || 0) + (p.k - o.k); }
-        if (p.d > o.d) STREAK[p.riotId] = 0;
+        if (p.d > o.d) { STREAK[p.riotId] = 0; FX.deaths.set(p.riotId, now + 2500); }
         if (p.d === 0) STREAK[p.riotId] = p.k;   // never died: the streak is every kill, even ones before we started watching
         const had = new Map(); for (const it of o.items) had.set(it, (had.get(it) || 0) + 1);   // counts: a 2nd copy of an item is a new buy too
         const bought = [];
@@ -967,6 +1028,7 @@
           }
         }
       }
+      for (const e of f.ev || []) if (e.n === 'ChampionKill' && e.v && (!KBY.has(e.v) || KBY.get(e.v).t <= e.t)) KBY.set(e.v, { k: e.k, t: e.t });
       for (const e of f.ev || []) { const key = e.t + e.n + e.k + e.v; if (LOGSEEN.has(key)) continue; LOGSEEN.add(key);
         if (PREVF === null && f.time - e.t > 90) continue;   // don't replay old history on first load
         const what = { ChampionKill: `${chIcon(e.k)} <b class="kx">⚔</b> ${chIcon(e.v)}`, DragonKill: `${chIcon(e.k)} took ${objIc('dragonT', e.x)} ${esc(e.x || '')} dragon`, BaronKill: `${chIcon(e.k)} took ${objIc('barons')} Baron`,
@@ -1004,7 +1066,7 @@
   }
   function feedLoop(p) {
     wireLive();
-    if (feedFor !== SEL) { FEED = null; PREVF = null; LOG = []; LOGSEEN = new Set(); FX.items.clear(); FX.kills.clear(); BUILD = {}; STREAK = {}; BPSEL = null; feedFor = SEL;
+    if (feedFor !== SEL) { FEED = null; PREVF = null; LOG = []; LOGSEEN = new Set(); FX.items.clear(); FX.kills.clear(); FX.deaths.clear(); KBY.clear(); BUILD = {}; STREAK = {}; BPSEL = null; feedFor = SEL;
       try { const b = JSON.parse(sessionStorage.getItem('gzn-lol-build') || 'null'); if (b && p.live && b.g === p.live.gameId) BUILD = b.b || {}; } catch {} }
     clearInterval(feedTimer); feedTimer = null;
     if (!p.live) { if (BIG) { BIG = false; document.body.classList.remove('bigmode'); try { if (document.fullscreenElement) document.exitFullscreen(); } catch {} } return; }   // game over: leave full screen too
@@ -1114,10 +1176,12 @@
     const b = document.getElementById('fs-btn');
     function setFull(on) {
       document.body.classList.toggle('fs', on);
+      if (!on && document.body.classList.contains('bigmode')) document.getElementById('bigbtn')?.click();
       b.textContent = on ? '\u2715 Exit full screen' : '\u26F6 Full screen';
       try { if (window.parent !== window) window.parent.gznGameFullscreen?.(on, window); } catch (_) {}
     }
     b.onclick = () => setFull(!document.body.classList.contains('fs'));
+    window.lolSetFull = setFull;   // Watch now opens the live board floated over the app
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('fs')) setFull(false); });
     window.addEventListener('message', e => { if (e.data && e.data.gznFullscreen === false && document.body.classList.contains('fs')) setFull(false); });
   })();
