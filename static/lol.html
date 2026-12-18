@@ -109,7 +109,7 @@
   .endscr.loss .entitle span { color:#e7c2c6; text-shadow:0 0 14px rgba(var(--ec),.55); animation-name:enfall; animation-duration:.9s; animation-timing-function:ease-out; }
   .ensub { color:var(--muted); margin-top:6px; font-size:14px; opacity:0; animation:enfade .6s ease-out .7s forwards; }
   .ensc { display:flex; justify-content:center; align-items:center; gap:28px; margin:18px 0 14px; opacity:0; animation:enfade .6s ease-out .9s forwards; }
-  .ensc > div { display:flex; flex-direction:column; } .ensc b { font-size:34px; } .ensc .t100 b { color:#7fb2ff; } .ensc .t200 b { color:#ff8a95; } .ensc span { font-size:12px; color:var(--muted); } .ensc em { color:var(--muted); font-style:normal; }
+  .ensc > div { display:flex; flex-direction:column; } .ensc b { font-size:34px; } .ensc .t100 b { color:#7fb2ff; } .ensc .t200 b { color:#ff8a95; } .ensc span { font-size:12px; color:var(--muted); } .ensc em { color:var(--muted); font-style:normal; } .ensc span i { font-style:normal; } .ensc span .oic { width:14px; height:14px; vertical-align:-3px; margin-right:2px; }
   .enteams { display:grid; grid-template-columns:1fr 1fr; gap:14px; text-align:left; opacity:0; animation:enfade .6s ease-out 1.1s forwards; }
   .enteams > div { border-radius:8px; padding:6px; background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.06); }
   .enteams > .won { border-color:rgba(var(--ec),.55); box-shadow:0 0 14px rgba(var(--ec),.18); }
@@ -603,8 +603,8 @@
       ${p.mastery.length ? `<div class="mast-h">Champion mastery</div><div class="mast">${p.mastery.map(m => `<div data-tip="t:${esc(`${champName(m.champId)}\nMastery ${m.level} · ${m.points.toLocaleString()} points${m.lastPlay ? '\nLast played ' + ago(m.lastPlay) : ''}`)}"><img src="${champImg(m.champId)}" alt=""><b>${m.points >= 1000 ? Math.round(m.points / 1000) + 'k' : m.points}</b>M${m.level}</div>`).join('')}</div>` : ''}</div>`;
     if (p.live && END && END.gameId !== p.live.gameId) END = null;   // a new game: forget the last end screen
     // The server remembers results for 15 min: a page opened after the game still gets its end screen.
-    if (!p.live && p.ended && !(END && (END.at === p.ended.at || (p.ended.g && END.gameId === p.ended.g.gameId)))) {   // not one already shown (or closed)
-      const F = p.ended.F, g = p.ended.g || { gameId: 'e' + p.ended.at, queueId: null, gameMode: F.mode, account: p.account.riotId,
+    if (!p.live && p.ended && !endClosed(p.ended.g && p.ended.g.gameId, p.ended.at) && !(END && (END.at === p.ended.at || (p.ended.g && END.gameId === p.ended.g.gameId)))) {   // not one already shown (or closed)
+      const F = p.ended.F, g = p.ended.g || { gameId: 'e' + p.ended.at, queueId: p.ended.queueId || null, gameMode: F.mode, account: p.account.riotId,
         participants: F.players.map(x => ({ riotId: x.riotId, champId: keyId(x.champ), team: x.team, spells: [] })) };
       END = { at: p.ended.at, gameId: g.gameId, winner: p.ended.winner, F, g, dismissed: false };
     }
@@ -964,6 +964,12 @@
   // closed or the next game starts. Without the event (nobody in the game runs GamezNET) the
   // plain "Game over" card below the profile is still the fallback.
   let END = null;
+  // Closed end screens (2026-12-17: one Defeat came back 4 times). The same game reaches the page
+  // two ways, the live feed's GameEnd (keyed by game id) and the server's remembered result
+  // (keyed by its time), and each used to bring it back after the other was closed. A close
+  // records the game id and the time; neither path reopens it. Kept for the tab's session.
+  const ENDX = (() => { try { return JSON.parse(sessionStorage.getItem('gzn-lol-endx')) || { ids: [], at: 0 }; } catch { return { ids: [], at: 0 }; } })();
+  const endClosed = (gid, at) => (gid != null && ENDX.ids.includes(String(gid))) || (at != null && ENDX.at >= at);
   const endOn = gid => END && !END.dismissed && (gid == null || END.gameId === gid);
   function endCard(E) {
     const g = E.g, F = E.F, acct = (g.account || (PROFILE && PROFILE.account.riotId) || '').toLowerCase();
@@ -977,13 +983,14 @@
     const mf = mine && fp(mine), match = (PROFILE.matches || []).find(m => String(m.id).endsWith('_' + g.gameId));
     return `<div class="card live endscr ${res} ${BIG ? 'big' : ''}" id="livecard"><div class="enbg"></div>
       <div class="enhd"><div class="entitle">${[...title].map((ch, i) => `<span style="--i:${i}">${ch === ' ' ? '&nbsp;' : esc(ch)}</span>`).join('')}</div>
-        <div class="ensub">${esc((DD && DD.queues[g.queueId]) || g.gameMode)} · ${dur(F.time)}${mine ? ` · ${esc(champName(mine.champId))}${mf ? ` ${mf.k}/${mf.d}/${mf.a}` : ''}` : ''}</div></div>
-      <div class="ensc"><div class="t100"><b>${F.obj[100].kills}</b><span>~${gk(tg(100))} gold · 🗼 ${F.obj[100].towers}</span></div><em>vs</em><div class="t200"><b>${F.obj[200].kills}</b><span>~${gk(tg(200))} gold · 🗼 ${F.obj[200].towers}</span></div></div>
+        <div class="ensub">${esc((DD && DD.queues[g.queueId]) || ({ KIWI: 'ARAM: Mayhem', CHERRY: 'Arena' })[g.gameMode] || g.gameMode)} · ${dur(F.time)}${mine ? ` · ${esc(champName(mine.champId))}${mf ? ` ${mf.k}/${mf.d}/${mf.a}` : ''}` : ''}</div></div>
+      <div class="ensc"><div class="t100"><b>${F.obj[100].kills}</b><span>~${gk(tg(100))} gold · <i data-tip="t:Towers destroyed">${objIc('towers')}${F.obj[100].towers}</i></span></div><em>vs</em><div class="t200"><b>${F.obj[200].kills}</b><span>~${gk(tg(200))} gold · <i data-tip="t:Towers destroyed">${objIc('towers')}${F.obj[200].towers}</i></span></div></div>
       <div class="enteams"><div class="t100 ${E.winner === 100 ? 'won' : ''}">${team(100)}</div><div class="t200 ${E.winner === 200 ? 'won' : ''}">${team(200)}</div></div>
       <div class="enbtn">${match ? `<a href="#" class="b" data-open="${esc(match.id)}">Scoreboard and build timeline ›</a>` : '<span class="muted">Full scoreboard once Riot posts the match…</span>'}<button class="b" id="endclose">Close</button></div></div>`;
   }
   function closeEnd() {
-    if (END) END.dismissed = true;
+    if (END) { END.dismissed = true; ENDX.ids = [...ENDX.ids.slice(-9), String(END.gameId)]; ENDX.at = Date.now();
+      try { sessionStorage.setItem('gzn-lol-endx', JSON.stringify(ENDX)); } catch {} }
     if (BIG) { BIG = false; document.body.classList.remove('bigmode'); try { if (document.fullscreenElement) document.exitFullscreen(); } catch {} if (document.body.classList.contains('fs')) try { window.lolSetFull && window.lolSetFull(false); } catch {} }
     if (PROFILE) renderProfile();
   }
@@ -1134,7 +1141,7 @@
   function setFeed(f) {
     if (f && !f.none && PROFILE && PROFILE.live) {
       const ge = (f.ev || []).find(e => e.n === 'GameEnd');
-      if (ge && !(END && END.gameId === PROFILE.live.gameId)) END = { at: null, gameId: PROFILE.live.gameId, winner: +ge.x || 0, g: PROFILE.live, F: f, dismissed: false };
+      if (ge && !endClosed(PROFILE.live.gameId) && !(END && END.gameId === PROFILE.live.gameId)) END = { at: null, gameId: PROFILE.live.gameId, winner: +ge.x || 0, g: PROFILE.live, F: f, dismissed: false };
     }
     if (f && !f.none && PREVF && !PREVF.none && f.time < PREVF.time && f.time + 60 > PREVF.time) return;   // an older snapshot (same game): ignore, see track() in lol.js
     if (f && !f.none) {
