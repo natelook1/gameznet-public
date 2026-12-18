@@ -993,7 +993,8 @@
   }
   let STREAK = {};   // kills since last death, counted from when we started watching
   let BUILD = {}, BPSEL = null;   // live build path: riotId -> [{ t, id }] (t null = had it before we started watching)
-  const FX = { items: new Map(), kills: new Map(), deaths: new Map() }, KBY = new Map();   // KBY: victim champ -> { k: killer champ, t } let PREVF = null, LOG = [], LOGSEEN = new Set(), fxT = null;
+  // KBY: victim champ -> { k: killer champ, t }
+  const FX = { items: new Map(), kills: new Map(), deaths: new Map() }, KBY = new Map(); let PREVF = null, LOG = [], LOGSEEN = new Set(), fxT = null;
   const ROLE = { TOP: 0, JUNGLE: 1, MIDDLE: 2, BOTTOM: 3, UTILITY: 4 }, ROLE_TXT = ['Top', 'Jungle', 'Mid', 'ADC', 'Support'];
   let KEY2ID = null; const keyId = k => { if (!KEY2ID && DD) { KEY2ID = {}; for (const [id, c] of Object.entries(DD.champions)) KEY2ID[String(c.id).toLowerCase()] = id; } return KEY2ID && KEY2ID[String(k).toLowerCase()]; };
   // Who killed a dead player, from the game's kill events (empty killer = tower, minions or jungle).
