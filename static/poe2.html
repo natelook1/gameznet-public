@@ -518,18 +518,18 @@
   function renderGuide() {
     const el = document.getElementById('guide'), whoEl = document.getElementById('guide-who');
     const people = lastPresence.filter(p => p.character);
-    // Every character from the stats; the current one per player takes its live presence,
+    // Your own characters only. Each comes from the stats; the current one per player takes its live presence,
     // the others their last logged zone (the zone key matches the route's key).
     const chars = [];
-    for (const pl of stats?.players || []) for (const c of pl.characters || []) {
+    for (const pl of (stats?.players || []).filter(x => builds?.me && x.player === builds.me)) for (const c of pl.characters || []) {
       const live = people.find(x => x.player === pl.player && x.character === c.character);
       const last = Object.entries(c.visits || {}).sort((a, b) => b[1][1] - a[1][1])[0]?.[0] || null;
       chars.push(live || { player: pl.player, character: c.character, level: c.level, zone: last, running: false });
     }
-    for (const x of people) if (!chars.some(c => c.player === x.player && c.character === x.character)) chars.push(x);
+    for (const x of people) if (builds?.me && x.player === builds.me && !chars.some(c => c.player === x.player && c.character === x.character)) chars.push(x);
     if (!chars.length) { el.innerHTML = '<div class="empty">Start POE2 with GamezNET running and the guide follows your zone.</div>'; whoEl.innerHTML = ''; guideChar = null; return; }
     const ckey = x => x.player + ':' + x.character;
-    if (!guideFor || !chars.some(c => ckey(c) === guideFor)) guideFor = ckey(people.find(x => x.player === builds?.me) || chars.find(x => x.player === builds?.me) || chars[0]);
+    if (!guideFor || !chars.some(c => ckey(c) === guideFor)) guideFor = ckey(chars.find(x => people.includes(x)) || chars[0]);
     const p = chars.find(x => ckey(x) === guideFor);
     const who = ckey(p);
     const mine = !!builds?.me && p.player === builds.me;

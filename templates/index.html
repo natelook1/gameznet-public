@@ -787,15 +787,15 @@
     .gn-ctx .ctx-item.danger { color:var(--red, #ef4444); }
     .gn-ctx .ctx-item.danger:hover { background:var(--red, #ef4444); color:var(--bg); }
     .gn-ctx .ctx-sep { height:1px; background:var(--border); margin:4px 0; }
-    .chat-tabs { display:flex; gap:4px; padding:6px 10px 4px; background:rgba(0,0,0,0.2); border-bottom:1px solid var(--border); overflow-x:auto; flex-shrink:0; }
+    .chat-tabs { display:flex; gap:4px; padding:0 10px 8px; border-bottom:1px solid var(--border); overflow-x:auto; flex-shrink:0; scrollbar-width:none; }
     .chat-tabs::-webkit-scrollbar { height:0; }
-    .chat-tab { font-size:10px; font-family:'Share Tech Mono',monospace; padding:3px 10px; border-radius:12px; background:var(--surface); border:1px solid var(--border2); color:var(--muted); cursor:pointer; white-space:nowrap; flex-shrink:0; position:relative; }
-    .chat-tab:hover { color:var(--text); border-color:var(--text-dim); }
-    .chat-tab.active { background:rgba(0,212,255,0.1); border-color:var(--accent); color:var(--accent); }
-    .chat-tab.unread { color:#fff; border-color:var(--danger); font-weight:bold; }
+    .chat-tab { font-size:13px; font-weight:600; padding:3px 10px; border-radius:8px; border:none; color:var(--text-dim); cursor:pointer; white-space:nowrap; flex-shrink:0; position:relative; }
+    .chat-tab:hover { color:var(--text); background:rgba(255,255,255,.05); }
+    .chat-tab.active { background:rgba(0,200,255,0.14); color:var(--accent); }
+    .chat-tab.unread { color:#fff; background:rgba(255,51,85,.28); }
     .chat-tab-close { margin-left:6px; opacity:0.5; }
     .chat-tab-close:hover { opacity:1; color:var(--danger); }
-    .chat-scroll-area { display:flex; flex-direction:column; gap:6px; flex:1; min-height:0; overflow-y:auto; padding:10px 12px; }
+    .chat-scroll-area { display:flex; flex-direction:column; flex:1; min-width:0; min-height:0; overflow-y:auto; padding:4px 0 8px; }
     /* Messages pane */
     .dc-messages-pane { flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
     .dc-chan-hdr { display: flex; align-items: center; gap: 10px; padding: 12px 20px; flex-shrink: 0; border-bottom: 1px solid var(--border); background: rgba(0,0,0,0.1); }
@@ -1261,7 +1261,8 @@
     .tab-btn:hover { color: var(--text); }
     .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
     .tab-btn.yt-tab.active { color: #ff4444; border-bottom-color: #ff4444; }
-    .tab-btn.dc-tab.active { color: #5865f2; border-bottom-color: #5865f2; }
+    .tab-btn.tool-tab.open { color: var(--accent); border-bottom-color: var(--accent); }
+    .tab-btn.dc-tab.open { color: #7983f5; border-bottom-color: #5865f2; }
     /* Players detected in a tab's game (process scan, Steam, or the game's own client), connected to our server or not. */
     .tab-btn { position: relative; }
     .game-tab-count { display: none; margin-left: 6px; min-width: 15px; padding: 0 4px; border-radius: 8px; background: #1f8f5f; color: #eafff4; font: 600 9px/15px 'Share Tech Mono', monospace; text-align: center; vertical-align: middle; letter-spacing: 0; }
@@ -1279,29 +1280,25 @@
     .tab-btn.factory-tab.active .factory-tab-logo { opacity: 1; filter: grayscale(0) drop-shadow(0 2px 6px rgba(250, 149, 73, 0.4)); }
     .tab-btn:is(.zomboid-tab, .dressmaker-tab):hover .factory-tab-logo { opacity: 0.8; filter: grayscale(0.5); }
     .tab-btn:is(.zomboid-tab, .dressmaker-tab).active .factory-tab-logo { opacity: 1; filter: none; }
-    .tab-btn.dc-tab { padding: 9px 28px; position: relative; line-height: 1; }
-    .dc-tab-logo { height: 56px; width: 56px; object-fit: contain; opacity: 1; filter: none; transition: all 0.15s; margin: -12px 0; }
-    .tab-btn.dc-tab:hover .dc-tab-logo { opacity: 0.8; filter: grayscale(0.5); }
-    .tab-btn.dc-tab.active .dc-tab-logo { opacity: 1; filter: grayscale(0) drop-shadow(0 2px 6px rgba(88, 101, 242, 0.4)); }
-    .tab-btn.dc-tab { display: inline-flex; align-items: center; }
+    .tool-ico { width: 18px; height: 18px; background: currentColor; -webkit-mask: var(--ico) center/contain no-repeat; mask: var(--ico) center/contain no-repeat; }
     .game-tab-count.dc-count { background: #5865f2; color: #fff; }
     /* One line per tab at any window width: icon, name, count. Narrower windows get tighter
        tabs and a shorter network pill first; below that the row scrolls sideways. */
-    .tab-btn, .tab-btn.dc-tab { display: inline-flex; align-items: center; justify-content: center; flex: none; gap: 6px; white-space: nowrap; line-height: 1.4; }
+    .tab-btn { display: inline-flex; align-items: center; justify-content: center; flex: none; gap: 6px; white-space: nowrap; line-height: 1.4; }
     .tab-btn .game-tab-count { margin-left: 0; }
     .tab-btn .factory-tab-logo { margin-right: 0; }
     .tab-nav { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
     .tab-nav::-webkit-scrollbar { display: none; }
     .tab-nav .net-pill { flex: none; white-space: nowrap; align-self: center; }
+    .tab-btn.dc-tab { margin-left: auto; }
+    .tab-nav:not(.tabs-locked) .net-pill { margin-left: 8px; }
     @media (max-width: 1320px) {
       .tab-btn { padding: 9px 11px; letter-spacing: 1px; }
-      .tab-btn.dc-tab { padding: 9px 12px; }
       .net-pill-ip { display: none; }
     }
     @media (max-width: 1060px) {
       .tab-nav { padding: 0 12px; }
       .tab-btn { padding: 9px 8px; letter-spacing: .5px; }
-      .tab-btn.dc-tab { padding: 9px 8px; }
       .net-pill > span:not(#net-pill-timer) { display: none; }
     }
     #discord-section {
@@ -1309,7 +1306,6 @@
       flex: 1; overflow: hidden; min-height: 0;
       padding: 0;
     }
-    #discord-section.dc-active { display: flex; }
 
     /* ── YouTube panel ── */
     #youtube-section {
@@ -1673,108 +1669,90 @@
     }
     .net-dropdown.open { display: flex; }
 
-    /* ── Floating Network Chat panel ── */
+    /* ── Floating chat panel: hugs the left or right edge, anchored to whichever of top/bottom is nearer ── */
     .chat-float {
-      position: fixed;
-      width: 320px;
-      height: 360px;
-      background: #0f1623;
-      border: 1px solid var(--border2);
-      box-shadow: -4px 0 24px rgba(0,0,0,0.7);
-      z-index: 800;
-      display: flex;
-      flex-direction: column;
-      user-select: none;
-      transition: top 0.15s ease, bottom 0.15s ease, height 0.2s ease, border-radius 0.15s ease;
+      --chat-w: 350px; --chat-h: 460px;
+      position: fixed; z-index: 800;
+      width: min(var(--chat-w), 100vw); height: min(var(--chat-h), calc(100vh - 16px));
+      background: #0d131e; border: 1px solid var(--border2);
+      box-shadow: 0 14px 44px rgba(0,0,0,0.55);
+      display: flex; flex-direction: column; overflow: hidden; user-select: none;
+      transition: height 0.18s ease, width 0.18s ease;
     }
-    .chat-float.chat-docked-right {
-      right: 0; border-right: none; border-radius: 8px 0 0 8px;
-    }
-    .chat-float.chat-docked-left {
-      left: 0; border-left: none; border-radius: 0 8px 8px 0;
-    }
-    .chat-float.chat-minimized {
-      height: 36px; width: 130px; overflow: hidden;
-      border-radius: 18px !important;
-      border-color: var(--border2) !important;
-    }
-    .chat-float.chat-minimized.chat-docked-right { border-radius: 18px 0 0 18px !important; border-right: none !important; }
-    .chat-float.chat-minimized.chat-docked-left  { border-radius: 0 18px 18px 0 !important; border-left: none !important; }
-    .chat-float.chat-minimized .chat-float-hdr { border-bottom: none; cursor: pointer; justify-content: space-between; padding: 0 12px 0 14px; height: 36px; }
-    .chat-float.chat-minimized .chat-float-title { flex: 0 0 auto; font-size: 11px; letter-spacing: 2px; color: var(--text); }
-    .chat-float.chat-minimized .chat-mute-only { display: none; }
-    .chat-float.chat-minimized .chat-float-body { display: none; }
-    .chat-float.chat-minimized .chat-float-btn { font-size: 11px; color: var(--text-dim); }
-    .chat-float.chat-minimized:hover { border-color: var(--accent) !important; }
-    .chat-float.chat-minimized:hover .chat-float-title { color: var(--accent); }
-    .chat-float.chat-minimized:hover .chat-float-btn { color: var(--accent); }
-    .chat-float.chat-dragging {
-      border-radius: 6px !important; border: 1px solid var(--accent) !important;
-      box-shadow: 0 8px 32px rgba(0,212,255,0.2); transition: none !important;
-      width: 300px !important;
-    }
-    .chat-float-hdr {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 7px 10px;
-      border-bottom: 1px solid var(--border);
-      cursor: grab;
-      flex-shrink: 0;
-    }
+    .chat-float.chat-docked-right { right: 0; border-right: none; border-radius: 14px 0 0 14px; }
+    .chat-float.chat-docked-left  { left: 0; border-left: none; border-radius: 0 14px 14px 0; }
+    .chat-float.chat-dragging { border-radius: 14px; border-color: var(--accent); transition: none; opacity: .96; }
+    .chat-float.chat-sizing { transition: none; }
+    body:has(.chat-dragging, .chat-sizing) iframe { pointer-events: none; } /* game pages would swallow the mouse mid-drag */
+    .chat-float-hdr { display: flex; align-items: center; gap: 4px; padding: 0 8px 0 14px; height: 46px; cursor: grab; flex-shrink: 0; }
     .chat-float-hdr:active { cursor: grabbing; }
-    .chat-float-title {
-      flex: 1;
-      font-family: 'Share Tech Mono', monospace;
-      font-size: 10px;
-      letter-spacing: 1.5px;
-      text-transform: uppercase;
-      color: var(--text-dim);
+    .chat-float-title { flex: 1; font-size: 16px; font-weight: 600; color: #e6eef7; }
+    .chat-float-title::before { content: ''; display: inline-block; width: 17px; height: 17px; margin-right: 9px; vertical-align: -3px; background: var(--accent); -webkit-mask: var(--i-chat) center/contain no-repeat; mask: var(--i-chat) center/contain no-repeat; }
+    .chat-float-badge, .chat-float-dm-badge { display: none; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: #04121a; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; white-space: nowrap; }
+    .chat-float-dm-badge { background: var(--danger); color: #fff; }
+    :root {
+      --i-chat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-8.5L6 22v-4H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z'/%3E%3C/svg%3E");
+      --i-people: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='9' cy='8' r='4'/%3E%3Cpath d='M1.5 20c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.500z'/%3E%3Cpath d='M15.500 4.300a4 4 0 0 1 0 7.400M18 14c2.700.900 4.500 3 4.500 6h-3.500c0-2.400-.400-4.400-1-6z'/%3E%3C/svg%3E");
+      --i-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.400' stroke-linecap='round'%3E%3Ccircle cx='10.500' cy='10.500' r='6.500'/%3E%3Cpath d='M15.500 15.500 21 21'/%3E%3C/svg%3E");
+      --i-bell: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a1.500 1.500 0 0 1 1.500 1.500v.700A6.500 6.500 0 0 1 18.500 10.500V15l2 3h-17l2-3v-4.500a6.500 6.500 0 0 1 5-6.300v-.700A1.500 1.500 0 0 1 12 2zM9.500 19.500h5a2.500 2.500 0 0 1-5 0z'/%3E%3C/svg%3E");
+      --i-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.400' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E");
+      --i-close: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.400' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E");
+      --i-send: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 20.500 22 12 3 3.500 3 10l12 2-12 2z'/%3E%3C/svg%3E");
     }
-    .chat-float-dm-badge {
-      background: var(--danger);
-      color: #fff;
-      font-size: 9px;
-      font-weight: bold;
-      padding: 1px 5px;
-      border-radius: 8px;
-      display: none;
-      white-space: nowrap;
-    }
-    .chat-float-badge {
-      background: var(--accent);
-      color: #000;
-      font-size: 9px;
-      font-family: 'Share Tech Mono', monospace;
-      padding: 1px 5px;
-      border-radius: 8px;
-      display: none;
-    }
-    .chat-float-btn {
-      background: transparent;
-      border: none;
-      outline: none;
-      -webkit-appearance: none;
-      appearance: none;
-      color: var(--text-dim);
-      font-size: 14px;
-      cursor: pointer;
-      padding: 0 2px;
-      line-height: 1;
-    }
-    .chat-float-btn:focus { outline: none; }
-    .chat-float-btn:hover { color: var(--text); }
-    .chat-float-body { display: flex; flex-direction: column; gap: 8px; padding: 10px; flex: 1; min-height: 0; }
+    .ico-btn { width: 30px; height: 30px; flex: none; display: inline-flex; align-items: center; justify-content: center; background: none; border: none; border-radius: 8px; color: var(--text-dim); cursor: pointer; position: relative; }
+    .ico-btn::before { content: ''; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--ico) center/contain no-repeat; mask: var(--ico) center/contain no-repeat; }
+    .ico-btn:hover { background: rgba(255,255,255,0.07); color: var(--text); }
+    .ico-btn.active { background: rgba(0,200,255,0.14); color: var(--accent); }
+    .ico-btn:focus-visible, .chat-send-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    #chat-mute-btn.muted { color: var(--danger); }
+    #chat-mute-btn.muted::after { content: ''; position: absolute; width: 20px; height: 2px; background: currentColor; transform: rotate(45deg); border-radius: 1px; }
+    .chat-float.chat-minimized { width: auto; height: 40px; cursor: pointer; }
+    .chat-float.chat-minimized.chat-docked-right { border-radius: 20px 0 0 20px; }
+    .chat-float.chat-minimized.chat-docked-left  { border-radius: 0 20px 20px 0; }
+    .chat-float.chat-minimized .chat-float-hdr { height: 38px; padding: 0 14px; gap: 7px; cursor: pointer; }
+    .chat-float.chat-minimized .chat-float-title { font-size: 14px; }
+    .chat-float.chat-minimized :is(.ico-btn, .chat-float-body, .chat-size) { display: none; }
+    .chat-float.chat-minimized:hover { border-color: var(--accent); background: #111a28; }
+    .chat-float-body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+    /* Drag the free corner to resize. */
+    .chat-size { position: absolute; width: 16px; height: 16px; z-index: 5; }
+    .chat-docked-right .chat-size { left: 0; } .chat-docked-left .chat-size { right: 0; }
+    .chat-size.at-top { top: 0; } .chat-size.at-bottom { bottom: 0; }
+    .chat-size::after { content: ''; position: absolute; inset: 4px; border: 2px solid transparent; transition: border-color .15s; }
+    .chat-size:hover::after { border-color: var(--accent); }
+    .chat-docked-right .chat-size { cursor: nwse-resize; } .chat-docked-left .chat-size { cursor: nesw-resize; }
+    .chat-docked-right .chat-size.at-bottom { cursor: nesw-resize; } .chat-docked-left .chat-size.at-bottom { cursor: nwse-resize; }
+    .chat-docked-right .chat-size::after { border-right-width: 0; } .chat-docked-left .chat-size::after { border-left-width: 0; }
+    .chat-size.at-top::after { border-bottom-width: 0; } .chat-size.at-bottom::after { border-top-width: 0; }
+    #chat-boxes-container { flex: 1; display: flex; min-height: 0; position: relative; }
+
+    /* ── Discord and Files: a panel over the page you're on, not a page of their own ── */
+    #tool-back { position: fixed; inset: 0; z-index: 780; background: rgba(3,6,11,.5); display: none; }
+    #tool-drawer { position: fixed; right: 0; bottom: 0; z-index: 790; width: min(960px, 94vw); display: none; flex-direction: column; background: var(--bg2); border-left: 1px solid var(--border2); box-shadow: -18px 0 50px rgba(0,0,0,.55); }
+    #tool-drawer.open { display: flex; animation: tool-in .2s ease; }
+    #tool-back.open { display: block; animation: tool-fade .2s ease; }
+    @keyframes tool-in { from { transform: translateX(40px); opacity: 0; } }
+    @keyframes tool-fade { from { opacity: 0; } }
+    .tool-hdr { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 10px 0 18px; border-bottom: 1px solid var(--border); flex: none; font-size: 16px; font-weight: 600; color: #e6eef7; }
+    .tool-hdr .tool-ico { color: var(--accent); } .tool-hdr b { flex: 1; font-weight: 600; }
+    #tool-drawer .upload-zone { margin: 16px; padding: 18px; border: 1px dashed var(--border2); border-radius: 12px; background: rgba(255,255,255,.015); flex: none; }
+    #tool-drawer .upload-content { display: flex; flex-direction: column; align-items: center; text-align: center; }
+    @media (max-width: 860px) { #tool-drawer .dc-member-sidebar { display: none; } }
+    @media (prefers-reduced-motion: reduce) { #tool-drawer.open, #tool-back.open { animation: none; } .chat-float { transition: none; } }
+
     .chat-section { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
     /* ── Messages ── */
-    .chat-msg { display: flex; flex-direction: column; gap: 2px; font-size: 12px; line-height: 1.4; position: relative; padding: 3px 6px; border-radius: 4px; }
-    .chat-msg:hover { background: rgba(255,255,255,0.03); }
+    .chat-msg { display: flex; flex-direction: column; gap: 1px; font-size: 14px; line-height: 1.4; position: relative; padding: 2px 10px 2px 50px; margin-top: 10px; min-height: 32px; user-select: text; }
+    .chat-msg.consec { margin-top: 0; min-height: 0; }
+    .chat-msg.consec .chat-msg-header, .chat-msg.consec .chat-av { display: none; }
+    .chat-av { position: absolute; left: 10px; top: 3px; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; color: #07111b; user-select: none; }
+    .chat-msg:hover { background: rgba(255,255,255,0.025); }
     .chat-msg:hover .chat-msg-actions { opacity: 1; }
     .chat-msg-header { display: flex; align-items: baseline; gap: 8px; }
-    .chat-msg-name { font-family: 'Share Tech Mono', monospace; color: var(--accent); font-size: 11px; white-space: nowrap; flex-shrink: 0; }
-    .chat-msg-name.self { color: var(--accent2); }
-    .chat-msg-time { font-size: 10px; color: var(--muted); white-space: nowrap; flex-shrink: 0; opacity: 0; transition: opacity 0.15s; }
-    .chat-msg:hover .chat-msg-time { opacity: 1; }
+    .chat-msg-name { color: #e6eef7; font-weight: 600; font-size: 14px; white-space: nowrap; }
+    .chat-msg-name.self { color: var(--accent); }
+    .chat-msg-time { font-size: 11px; color: var(--text-dim); white-space: nowrap; }
+
     .chat-msg-body { color: var(--text); word-break: break-word; }
     .chat-msg-body.deleted { color: var(--muted); font-style: italic; }
     /* ── Hover action buttons ── */
@@ -1793,11 +1771,11 @@
     /* ── Read receipt ── */
     .chat-msg-read { font-size: 9px; color: var(--accent); opacity: 0.7; text-align: right; }
     /* ── Date separator ── */
-    .chat-date-sep { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+    .chat-date-sep { display: flex; align-items: center; gap: 10px; padding: 12px 12px 2px; }
     .chat-date-sep-line { flex: 1; height: 1px; background: var(--border2); }
-    .chat-date-sep-label { font-size: 10px; color: var(--muted); white-space: nowrap; font-family: 'Share Tech Mono', monospace; letter-spacing: 1px; }
+    .chat-date-sep-label { font-size: 11px; color: var(--text-dim); white-space: nowrap; }
     /* ── Typing indicator ── */
-    .chat-typing { font-size: 10px; color: var(--text-dim); font-style: italic; padding: 2px 6px; min-height: 16px; flex-shrink: 0; }
+    .chat-typing { font-size: 12px; color: var(--text-dim); padding: 0 14px; min-height: 18px; flex-shrink: 0; }
     /* ── Attachment image ── */
     .chat-msg-img { max-width: 180px; max-height: 140px; border-radius: 4px; cursor: pointer; margin-top: 3px; display: block; }
     /* ── Link preview ── */
@@ -1818,78 +1796,45 @@
     .chat-paste-thumb { max-height: 48px; max-width: 80px; border-radius: 3px; object-fit: cover; }
     .chat-paste-clear { background: none; border: none; cursor: pointer; color: var(--text-dim); font-size: 16px; }
     /* ── Search panel ── */
-    .chat-search-panel { display: none; flex-direction: column; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--border2); background: rgba(0,0,0,0.15); flex-shrink: 0; }
+    .chat-search-panel { display: none; flex-direction: column; gap: 6px; padding: 2px 10px 8px; flex-shrink: 0; }
     .chat-search-panel.visible { display: flex; }
-    .chat-search-input { background: var(--surface); border: 1px solid var(--border2); border-radius: 4px; color: var(--text); font-family: 'Share Tech Mono', monospace; font-size: 11px; padding: 5px 8px; outline: none; width: 100%; box-sizing: border-box; }
+    .chat-search-input { background: #141d2b; border: 1px solid transparent; border-radius: 9px; color: var(--text); font: inherit; font-size: 13px; padding: 7px 11px; outline: none; width: 100%; box-sizing: border-box; }
     .chat-search-input:focus { border-color: var(--accent); }
     .chat-search-results { display: flex; flex-direction: column; gap: 4px; max-height: 110px; overflow-y: auto; }
-    .chat-search-result { font-size: 11px; padding: 3px 4px; border-radius: 3px; cursor: pointer; color: var(--text-dim); }
+    .chat-search-result { font-size: 13px; padding: 4px 8px; border-radius: 6px; cursor: pointer; color: var(--text-dim); }
     .chat-search-result:hover { background: rgba(255,255,255,0.06); color: var(--text); }
     .chat-search-result mark { background: rgba(0,212,255,0.25); color: var(--accent); border-radius: 2px; }
     /* ── Conversation list / inbox ── */
     .chat-inbox-panel { display: none; flex-direction: column; flex: 1; min-height: 0; }
     .chat-inbox-panel.visible { display: flex; }
     .chat-inbox-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
-    .chat-inbox-row { display: flex; align-items: center; gap: 8px; padding: 7px 12px; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.04); }
+    .chat-inbox-row { display: flex; align-items: center; gap: 10px; padding: 8px 14px; cursor: pointer; }
     .chat-inbox-row:hover { background: rgba(255,255,255,0.04); }
-    .chat-inbox-avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 12px; font-family: 'Share Tech Mono', monospace; color: #000; flex-shrink: 0; position: relative; }
+    .chat-inbox-avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700; color: #07111b; flex-shrink: 0; position: relative; }
     .chat-inbox-online-dot { position: absolute; bottom: 0; right: 0; width: 8px; height: 8px; border-radius: 50%; background: #2ecc40; border: 1px solid var(--bg); }
     .chat-inbox-info { flex: 1; min-width: 0; }
-    .chat-inbox-name { font-size: 11px; font-family: 'Share Tech Mono', monospace; color: var(--text); }
-    .chat-inbox-preview { font-size: 10px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .chat-inbox-name { font-size: 14px; font-weight: 600; color: var(--text); }
+    .chat-inbox-preview { font-size: 12px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .chat-inbox-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
-    .chat-inbox-time { font-size: 9px; color: var(--muted); }
+    .chat-inbox-time { font-size: 11px; color: var(--text-dim); }
     .chat-inbox-badge { background: var(--danger); color: #fff; font-size: 9px; font-weight: bold; padding: 1px 5px; border-radius: 8px; }
     /* ── Emoji picker ── */
     .chat-emoji-picker { position: absolute; right: 0; bottom: 100%; background: var(--surface); border: 1px solid var(--border2); border-radius: 6px; padding: 6px; display: flex; flex-wrap: wrap; gap: 2px; width: 176px; z-index: 900; box-shadow: 0 4px 16px rgba(0,0,0,0.5); }
     .chat-emoji-picker button { background: none; border: none; cursor: pointer; font-size: 16px; padding: 3px 4px; border-radius: 3px; line-height: 1; }
     .chat-emoji-picker button:hover { background: rgba(255,255,255,0.1); }
     /* ── Input area ── */
-    .chat-empty { color: var(--muted); font-size: 12px; }
-    .chat-input-row { display: flex; align-items: flex-end; gap: 8px; }
-    .chat-input {
-      flex: 1;
-      background: var(--surface);
-      border: 1px solid var(--border2);
-      border-radius: 4px;
-      color: var(--text);
-      font-family: 'Share Tech Mono', monospace;
-      font-size: 12px;
-      padding: 7px 10px;
-      outline: none;
-      transition: border-color 0.2s;
-      resize: none;
-      min-height: 32px;
-      max-height: 96px;
-      overflow-y: auto;
-      line-height: 1.4;
-      display: block;
-    }
-    .chat-input:focus { border-color: var(--accent); }
+    .chat-empty { margin: auto; text-align: center; color: var(--text-dim); font-size: 14px; }
+    .chat-input-row { display: flex; align-items: flex-end; gap: 4px; margin: 2px 10px 10px; padding: 4px; border-radius: 13px; background: #141d2b; border: 1px solid transparent; transition: border-color .15s; }
+    .chat-input-row:focus-within { border-color: rgba(0,200,255,.5); }
+    .chat-input { flex: 1; min-width: 0; background: none; border: none; outline: none; resize: none; color: var(--text); font: inherit; font-size: 14px; line-height: 1.4; padding: 5px 8px; min-height: 30px; max-height: 110px; overflow-y: auto; display: block; }
+    .chat-input::placeholder { color: var(--text-dim); }
     .chat-input:disabled { opacity: 0.4; cursor: not-allowed; }
-    .chat-send-btn {
-      background: transparent;
-      border: 1px solid var(--accent);
-      color: var(--accent);
-      font-family: 'Share Tech Mono', monospace;
-      font-size: 11px;
-      letter-spacing: 1px;
-      padding: 7px 14px;
-      border-radius: 4px;
-      cursor: pointer;
-      transition: background 0.15s;
-      flex-shrink: 0;
-      align-self: flex-end;
-    }
-    .chat-send-btn:hover { background: rgba(0,212,255,0.1); }
+    .chat-send-btn { width: 32px; height: 32px; flex: none; border: none; border-radius: 10px; background: var(--accent); color: #04121a; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background .15s; }
+    .chat-send-btn::before { content: ''; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--i-send) center/contain no-repeat; mask: var(--i-send) center/contain no-repeat; }
+    .chat-send-btn:hover { background: #4ad9ff; }
     .chat-send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
     /* ── Tab online dot ── */
     .chat-tab-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #2ecc40; margin-right: 3px; vertical-align: middle; position: relative; top: -1px; }
-    /* ── Toolbar ── */
-    .chat-toolbar { display: flex; align-items: center; gap: 4px; padding: 3px 10px 0; flex-shrink: 0; }
-    .chat-toolbar-btn { background: none; border: none; cursor: pointer; font-size: 13px; color: var(--text-dim); padding: 2px 4px; border-radius: 3px; line-height: 1; }
-    .chat-toolbar-btn:hover { color: var(--text); background: rgba(255,255,255,0.06); }
-    .chat-toolbar-btn.active { color: var(--accent); }
 
     /* ── Compact identity card (col-right) ── */
     .player-identity-card { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
@@ -2380,10 +2325,6 @@ window.SharedEventSource = window.SharedEventSource || (function () {
   <!-- Tab nav (shown once provisioned) -->
   <div class="tab-nav" id="tab-nav">
     <button class="tab-btn home-tab active" onclick="switchTab('home', this)">HOME<span class="game-tab-count home-count" id="gtc-home"></span></button>
-    <button class="tab-btn dc-tab" onclick="switchTab('discord', this)" style="position:relative;">
-      <img src="/static/discord-logo-old.png" class="dc-tab-logo" alt="Discord"><span class="game-tab-count dc-count" id="tab-dc-online"></span>
-    </button>
-    <button class="tab-btn files-tab" onclick="switchTab('files', this)">📁 FILES</button>
     <!-- Conan tab hidden 2026-12-16 (server not running or updated); LoL sits in its place. Remove style="display:none" to bring it back. -->
     <button class="tab-btn conan-tab" onclick="switchTab('conan', this)" style="display:none">⚔️ CONAN</button>
     <button class="tab-btn zomboid-tab lol-tab" onclick="switchTab('lol', this)"><img src="/static/lol-tab.png" class="factory-tab-logo" alt="League of Legends"> LoL<span class="game-tab-count" id="gtc-lol"></span></button>
@@ -2396,6 +2337,9 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       <img src="/static/WoW_icon.svg" class="wow-tab-logo" alt="WoW"> WOW<span class="game-tab-count" id="gtc-wow"></span>
     </button>
     <button class="tab-btn dressmaker-tab" id="addons-tab-btn" style="display:none" onclick="switchTab('dressmaker', this)"><img src="/static/dressmaker.jpg" class="factory-tab-logo" alt="Dressmaker"> DRESSMAKER</button>
+    <!-- Not games: small buttons on the right, beside the network pill. -->
+    <button class="tab-btn tool-tab dc-tab" onclick="switchTab('discord', this)" title="Discord" aria-label="Discord"><i class="tool-ico" style="--ico:url(/static/icons/discord.svg)"></i><span class="game-tab-count dc-count" id="tab-dc-online"></span></button>
+    <button class="tab-btn tool-tab files-tab" onclick="switchTab('files', this)" title="Files" aria-label="Files"><i class="tool-ico" style="--ico:url(/static/icons/folder.svg)"></i></button>
     <div class="net-pill" id="net-pill" onclick="toggleNetDropdown()">
       <div class="net-pill-dot"></div>
       <span>CONNECTED</span>
@@ -2469,25 +2413,29 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     </div>
   </div>
 
+  <!-- Discord and Files open here; their sections are moved in when first opened (openTool). -->
+  <div id="tool-back" onclick="closeTool()"></div>
+  <aside id="tool-drawer" aria-label="Discord">
+    <div class="tool-hdr"><i class="tool-ico"></i><b></b><button class="ico-btn" style="--ico:var(--i-close)" onclick="closeTool()" title="Close (Esc)" aria-label="Close"></button></div>
+  </aside>
+
   <!-- Floating Network Chat -->
   <div class="chat-float" id="chat-float" style="display:none;">
     <div class="chat-float-hdr" id="chat-float-hdr">
-      <span class="chat-float-title" id="chat-float-title">⬡ Network Chat</span>
+      <span class="chat-float-title" id="chat-float-title">Chat</span>
       <span class="chat-float-badge" id="chat-float-badge"></span>
       <span class="chat-float-dm-badge" id="chat-float-dm-badge"></span>
-      <button id="chat-mute-btn" class="chat-float-btn chat-mute-only" onclick="toggleChatMute()" title="Toggle sound">🔔</button>
-      <button class="chat-float-btn" id="chat-toggle-btn" onclick="toggleChatFloat()" title="Minimize">—</button>
+      <button class="ico-btn" id="chat-inbox-btn" style="--ico:var(--i-people)" onclick="toggleChatInbox()" title="Conversations" aria-label="Conversations"></button>
+      <button class="ico-btn" id="chat-search-btn" style="--ico:var(--i-search)" onclick="toggleChatSearch()" title="Search" aria-label="Search"></button>
+      <button class="ico-btn" id="chat-mute-btn" style="--ico:var(--i-bell)" onclick="toggleChatMute()" title="Sound is on" aria-label="Sound"></button>
+      <button class="ico-btn" id="chat-toggle-btn" style="--ico:var(--i-down)" onclick="toggleChatFloat()" title="Minimize" aria-label="Minimize"></button>
     </div>
-    <div class="chat-float-body" style="padding:0; display:flex; flex-direction:column; flex:1; min-height:0;">
+    <div class="chat-size" id="chat-size" title="Drag to resize"></div>
+    <div class="chat-float-body">
       <div class="chat-tabs" id="chat-tabs-container">
         <div class="chat-tab active" onclick="setChatTarget('global')"># Global</div>
       </div>
       <div id="chat-channel-picker" style="display:none"></div>
-      <div class="chat-toolbar">
-        <button class="chat-toolbar-btn" id="chat-inbox-btn" onclick="toggleChatInbox()" title="Conversations">☰</button>
-        <button class="chat-toolbar-btn" id="chat-search-btn" onclick="toggleChatSearch()" title="Search">🔍</button>
-        <span style="flex:1"></span>
-      </div>
       <div class="chat-search-panel" id="chat-search-panel">
         <input class="chat-search-input" id="chat-search-input" placeholder="Search messages..." />
         <div class="chat-search-results" id="chat-search-results"></div>
@@ -2495,9 +2443,9 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       <div class="chat-inbox-panel" id="chat-inbox-panel">
         <div class="chat-inbox-list" id="chat-inbox-list"></div>
       </div>
-      <div id="chat-boxes-container" style="flex:1; display:flex; min-height:0; background:var(--surface); position:relative;">
+      <div id="chat-boxes-container">
         <div class="chat-scroll-area" id="chat-box-global">
-          <div class="chat-empty" id="chat-empty-global">○ No messages yet</div>
+          <div class="chat-empty" id="chat-empty-global">No messages yet.<br>Say hi.</div>
         </div>
       </div>
       <div class="chat-typing" id="chat-typing-indicator"></div>
@@ -2511,9 +2459,9 @@ window.SharedEventSource = window.SharedEventSource || (function () {
         <span style="font-size:10px;color:var(--text-dim);flex:1;" id="chat-paste-name"></span>
         <button class="chat-paste-clear" onclick="clearPasteImage()">✕</button>
       </div>
-      <div class="chat-input-row" style="padding:8px 10px; border-top:1px solid var(--border2); background:rgba(0,0,0,0.1); position:relative;">
+      <div class="chat-input-row">
         <textarea class="chat-input" id="chat-input" placeholder="Type a message..." maxlength="2000" disabled rows="1"></textarea>
-        <button class="chat-send-btn" id="chat-send-btn" onclick="sendChat()" disabled>SEND</button>
+        <button class="chat-send-btn" id="chat-send-btn" onclick="sendChat()" disabled title="Send (Enter)" aria-label="Send"></button>
       </div>
     </div>
   </div>
@@ -3396,6 +3344,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       const homeBtn = document.querySelector('#tab-nav .home-tab');
       if (homeBtn && !homeBtn.classList.contains('active')) switchTab('home', homeBtn);
       document.getElementById('chat-float').style.display = 'none';
+      closeTool();
       document.getElementById('net-pill').classList.remove('visible');
       document.getElementById('net-dropdown').classList.remove('open');
       stopSessionTimer();
@@ -4477,7 +4426,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       box.id = `chat-box-${target}`;
       box.className = 'chat-scroll-area';
       box.style.display = 'none';
-      box.innerHTML = `<div class="chat-empty" id="chat-empty-${target}">○ No messages yet</div>`;
+      box.innerHTML = `<div class="chat-empty" id="chat-empty-${target}">No messages yet.<br>Say hi.</div>`;
       document.getElementById('chat-boxes-container').appendChild(box);
     }
     return box;
@@ -4491,6 +4440,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     // Hide inbox panel when switching to a conversation
     document.getElementById('chat-inbox-panel').classList.remove('visible');
     document.getElementById('chat-inbox-btn').classList.remove('active');
+    document.getElementById('chat-boxes-container').style.display = '';
 
     chatActiveTarget = target;
     chatUnread[target] = 0;
@@ -4545,6 +4495,8 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     else renderChatTabs();
   };
 
+  // A steady colour per player.
+  const chatHue = n => `hsl(${([...String(n || '')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9973, 7) * 137) % 360} 62% 66%)`;
   function appendMessages(msgs) {
     appendDMMessages('global', msgs);
   }
@@ -4573,7 +4525,11 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       }
 
       const el = document.createElement('div');
-      el.className = 'chat-msg';
+      // Same person again within 5 minutes: no second name and picture.
+      const prev = box.lastElementChild, at = Date.parse(m.sent_at) || Date.now();
+      const consec = !m.reply_to_id && prev?.classList.contains('chat-msg') && prev.dataset.fromName === m.from_name && at - prev.dataset.at < 300000;
+      el.className = 'chat-msg' + (consec ? ' consec' : '');
+      el.dataset.at = at;
       el.dataset.key = dedupeKey;
       if (m.id) el.dataset.msgId = m.id;
       el.dataset.msgType = target === 'global' ? 'global' : 'dm';
@@ -4599,8 +4555,9 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       const bodyClass = m.deleted ? ' deleted' : '';
 
       el.innerHTML = `
+        <span class="chat-av" style="background:${chatHue(m.from_name)}">${chatEsc((m.from_name || '?')[0].toUpperCase())}</span>
         <div class="chat-msg-header">
-          <span class="chat-msg-name${isSelf ? ' self' : ''}">${m.from_name}</span>
+          <span class="chat-msg-name${isSelf ? ' self' : ''}">${chatEsc(m.from_name)}</span>
           <span class="chat-msg-time" title="${m.sent_at ? new Date(m.sent_at).toLocaleString() : ''}">${m.sent_at && !m.sent_at.includes('optimistic') ? chatTimeStr(m.sent_at) : ''}</span>
         </div>
         ${replyHtml}
@@ -4839,7 +4796,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
         const initials = (c.other || '?')[0].toUpperCase();
         const timeStr = c.last_at ? chatTimeStr(c.last_at) : '';
         return `<div class="chat-inbox-row" onclick="openChatTab('${c.other}')">
-          <div class="chat-inbox-avatar">${initials}${online ? '<div class="chat-inbox-online-dot"></div>' : ''}</div>
+          <div class="chat-inbox-avatar" style="background:${chatHue(c.other)}">${initials}${online ? '<div class="chat-inbox-online-dot"></div>' : ''}</div>
           <div class="chat-inbox-info">
             <div class="chat-inbox-name">@${c.other}</div>
             <div class="chat-inbox-preview">${(c.last_body||'').replace(/</g,'&lt;').slice(0,40)}</div>
@@ -4856,15 +4813,13 @@ window.SharedEventSource = window.SharedEventSource || (function () {
   function updateGlobalChatBadge() {
     const badge    = document.getElementById('chat-float-badge');
     const dmBadge  = document.getElementById('chat-float-dm-badge');
-    const titleEl  = document.getElementById('chat-float-title');
     const minimized = document.getElementById('chat-float').classList.contains('chat-minimized');
     const globalUnread = chatUnread['global'] || 0;
     const dmUnread = Object.entries(chatUnread).filter(([k]) => k !== 'global').reduce((a, [, v]) => a + v, 0);
-    if (titleEl) titleEl.textContent = minimized ? 'CHAT' : '⬡ Network Chat';
     if (minimized) {
       if (globalUnread > 0) { badge.textContent = globalUnread; badge.style.display = ''; }
       else badge.style.display = 'none';
-      if (dmUnread > 0) { dmBadge.textContent = `✉ ${dmUnread}`; dmBadge.style.display = ''; }
+      if (dmUnread > 0) { dmBadge.textContent = dmUnread; dmBadge.title = 'Unread messages to you or in your channels'; dmBadge.style.display = ''; }
       else dmBadge.style.display = 'none';
     } else {
       badge.style.display = 'none';
@@ -4966,17 +4921,13 @@ window.SharedEventSource = window.SharedEventSource || (function () {
 
   function updateMuteBtn() {
     const btn = document.getElementById('chat-mute-btn');
-    if (btn) btn.textContent = chatMuted ? '🔕' : '🔔';
+    if (btn) { btn.classList.toggle('muted', chatMuted); btn.title = chatMuted ? 'Sound is off' : 'Sound is on'; }
   }
 
-  let _muteLabelTimer = null;
   function toggleChatMute() {
     chatMuted = !chatMuted;
     localStorage.setItem('gz-chat-muted', chatMuted ? '1' : '0');
-    const btn = document.getElementById('chat-mute-btn');
-    if (btn) btn.textContent = chatMuted ? '🔕 MUTED' : '🔔 SOUND';
-    clearTimeout(_muteLabelTimer);
-    _muteLabelTimer = setTimeout(updateMuteBtn, 1500);
+    updateMuteBtn();
   }
 
   let _audioCtx = null;
@@ -5643,7 +5594,50 @@ window.SharedEventSource = window.SharedEventSource || (function () {
   updateClock();
 
   // ── Tab switching ──────────────────────────────────────────────────────────
+  // Discord and Files open in a panel over the current page; the same button, Esc or a click outside closes it.
+  const TOOLS = { discord: ['Discord', 'discord-section', '/static/icons/discord.svg'], files: ['Files', 'files-section', '/static/icons/folder.svg'] };
+  let _toolOpen = null;
+  function openTool(name) {
+    const d = document.getElementById('tool-drawer'), [label, , icon] = TOOLS[name];
+    _toolOpen = name;
+    d.setAttribute('aria-label', label); d.querySelector('b').textContent = label; d.querySelector('.tool-ico').style.setProperty('--ico', `url(${icon})`);
+    for (const t in TOOLS) {
+      const el = document.getElementById(TOOLS[t][1]);
+      if (el.parentElement !== d) d.append(el);
+      el.style.display = t === name ? 'flex' : 'none';
+      document.querySelector(`.tool-tab.${t === 'discord' ? 'dc' : t}-tab`).classList.toggle('open', t === name);
+    }
+    placeTool(); d.classList.add('open'); document.getElementById('tool-back').classList.add('open');
+    window.chatApplyPos?.();
+    if (name === 'discord' && Notification.permission === 'default') Notification.requestPermission();
+    if (name === 'files' && !window._filesInitialized) { filesLoadAll(); window._filesInitialized = true; }
+  }
+  function closeTool() {
+    if (!_toolOpen) return;
+    _toolOpen = null;
+    for (const id of ['tool-drawer', 'tool-back']) document.getElementById(id).classList.remove('open');
+    document.querySelectorAll('.tool-tab').forEach(b => b.classList.remove('open'));
+    window.chatApplyPos?.();
+    if (!_routing && TOOLS[location.hash.slice(1)]) {   // opened from a #discord link: back to the page underneath
+      const tab = (/'(\w+)'/.exec(document.querySelector('.tab-btn.active')?.getAttribute('onclick') || '') || [])[1] || 'home';
+      _setRoute(tab, window.GZN_GAME_VIEW[tab]);
+    }
+  }
+  // Under the tab bar, so the tabs stay in reach.
+  function placeTool() {
+    const top = Math.max(0, document.getElementById('tab-nav').getBoundingClientRect().bottom) + 'px';
+    document.getElementById('tool-drawer').style.top = document.getElementById('tool-back').style.top = top;
+  }
+  window.addEventListener('resize', () => { if (_toolOpen) placeTool(); });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !_toolOpen) return;
+    if (document.getElementById('upload-modal').style.display === 'flex') return closeUploadModal();
+    closeTool();
+  });
+
   function switchTab(name, btn) {
+    if (TOOLS[name]) { if (_toolOpen === name && !_routing) closeTool(); else openTool(name); return; }
+    closeTool();
     // Game pages hold a live stream; tell each one whether its tab is showing so a hidden
     // one closes it (frees a browser connection, see HomeStream) and reopens on return.
     for (const [tab, id] of [['zomboid', 'zomboid-iframe'], ['factory', 'factory-iframe'], ['conan', 'conan-iframe']]) {
@@ -5651,13 +5645,12 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       if (f && f.getAttribute('src')) try { f.contentWindow.postMessage({ gznActive: tab === name }, '*'); } catch (_) {}
     }
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-    if (!btn) btn = document.querySelector(`.tab-btn.${name}-tab`) ||
+    // By its own click target: the LoL and PoE2 buttons carry zomboid-tab too, for its styling.
+    btn = document.querySelector(`.tab-btn[onclick^="switchTab('${name}'"]`) || btn ||
                     document.querySelector('.tab-btn.home-tab');
     if (btn) btn.classList.add('active');
     if (!_routing) _setRoute(name, name === 'lol' ? window.GZN_LOL_ROUTE || '' : window.GZN_GAME_VIEW[name]);   // back on a tab: keep the page it is on
     const dash = document.getElementById('dashboard-section');
-    const dc   = document.getElementById('discord-section');
-    const files = document.getElementById('files-section');
     const factory = document.getElementById('factory-section');
     const conan = document.getElementById('conan-section');
     const zomboid = document.getElementById('zomboid-section');
@@ -5665,22 +5658,14 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     const showroom = document.getElementById('showroom-section');
     dash.style.display = 'none';
     showroom.classList.remove('showroom-active');
-    dc.classList.remove('dc-active');
     factory.classList.remove('factory-active');
     if (name !== 'factory' && _factoryPollTimer) { clearInterval(_factoryPollTimer); _factoryPollTimer = null; clearInterval(_factoryVersionTimer); _factoryVersionTimer = null; }
     conan.classList.remove('conan-active');
     zomboid.classList.remove('zomboid-active');
     document.getElementById('poe2-section').classList.remove('poe2-active');
     document.getElementById('lol-section').classList.remove('lol-active');
-    files.style.display = 'none';
     wow.style.display = 'none';
-    if (name === 'discord') {
-      dc.classList.add('dc-active');
-      if (Notification.permission === 'default') Notification.requestPermission();
-    } else if (name === 'files') {
-      files.style.display = 'flex';
-      if (!window._filesInitialized) { filesLoadAll(); window._filesInitialized = true; }
-    } else if (name === 'factory') {
+    if (name === 'factory') {
       factory.classList.add('factory-active');
       factoryInit();
     } else if (name === 'conan') {
@@ -6681,6 +6666,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       if (m.referenced_message) {
         extra += `<div class="dc-reply"><img src="${getDiscordAvatar(m.referenced_message.author)}" onerror="this.style.display='none'" loading="lazy"><span class="dc-reply-author">${m.referenced_message.author.username}</span><span>${dcMarkdown(m.referenced_message.content).slice(0,120)}</span></div>`;
       }
+      const quote = extra; extra = '';   // the replied-to line goes above the name; pictures, cards and reactions below the text
       if (m.attachments?.length) {
         extra += '<div class="dc-attachments">';
         for (const a of m.attachments) {
@@ -6723,9 +6709,9 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       const isMentioned = myName && m.content && (m.content.toLowerCase().includes(`@${myName}`) || m.content.includes('@everyone') || m.content.includes('@here'));
       const mentionCls = isMentioned ? ' dc-mentioned' : '';
       if (consec) {
-        html += `<div class="dc-msg-group consec${mentionCls}" id="dc-msg-${m.id}"><div class="dc-msg-body">${extra}<div class="dc-msg-content">${content}</div></div></div>`;
+        html += `<div class="dc-msg-group consec${mentionCls}" id="dc-msg-${m.id}"><div class="dc-msg-body">${quote}<div class="dc-msg-content">${content}</div>${extra}</div></div>`;
       } else {
-        html += `<div class="dc-msg-group${mentionCls}" id="dc-msg-${m.id}"><div class="dc-msg-avcol"><img class="dc-msg-av" src="${getDiscordAvatar(m.author)}" onerror="this.src='https://cdn.discordapp.com/embed/avatars/0.png'" loading="lazy"></div><div class="dc-msg-body">${extra}<div class="dc-msg-hdr"><span class="dc-msg-author" style="${rcs}">${m.author.username}</span>${m.author.bot?'<span class="dc-bot-badge">BOT</span>':''}<span class="dc-msg-ts">${dcTime(ts)}</span></div><div class="dc-msg-content">${content}</div></div></div>`;
+        html += `<div class="dc-msg-group${mentionCls}" id="dc-msg-${m.id}"><div class="dc-msg-avcol"><img class="dc-msg-av" src="${getDiscordAvatar(m.author)}" onerror="this.src='https://cdn.discordapp.com/embed/avatars/0.png'" loading="lazy"></div><div class="dc-msg-body">${quote}<div class="dc-msg-hdr"><span class="dc-msg-author" style="${rcs}">${m.author.username}</span>${m.author.bot?'<span class="dc-bot-badge">BOT</span>':''}<span class="dc-msg-ts">${dcTime(ts)}</span></div><div class="dc-msg-content">${content}</div>${extra}</div></div>`;
       }
     }
     return html;
@@ -6748,7 +6734,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     s = s.replace(/&lt;@&amp;(\d+)&gt;/g, '<span class="dc-mention">@role</span>');
     s = s.replace(/&lt;#(\d+)&gt;/g, (_,id) => `<span class="dc-chan-mention">#${dcState.channelNames[id]||'channel'}</span>`);
     s = s.replace(/&lt;t:(\d+)(?::[a-zA-Z])?&gt;/g, (_,ts) => { const d = new Date(parseInt(ts)*1000); return `<span style="background:rgba(255,255,255,0.07);border-radius:3px;padding:0 3px">${d.toLocaleString()}</span>`; });
-    s = s.replace(/(https?:\/\/[^\s<&"]+)/g, '<a href="$1" target="_blank" rel="noopener" class="dc-link">$1</a>');
+    s = s.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s<>")]+)\)|(https?:\/\/[^\s<&"]+)/g, (_, t, u, bare) => `<a href="${u || bare}" target="_blank" rel="noopener" class="dc-link">${t || bare}</a>`);
     s = s.replace(/\n/g, '<br>');
     return s;
   }
@@ -7394,31 +7380,35 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     const hdr   = document.getElementById('chat-float-hdr');
     const badge = document.getElementById('chat-float-badge');
     let minimized = JSON.parse(localStorage.getItem('gz-chat-min') || 'false');
-    let dock = JSON.parse(localStorage.getItem('gz-chat-dock') || 'null') || { side: 'right', top: 180 };
+    // dock: the edge it hugs, and its distance from the top or bottom, whichever was nearer when dropped.
+    // The same edge holds it open and minimized, so it stays where it was put.
+    let dock = JSON.parse(localStorage.getItem('gz-chat-dock') || 'null') || { side: 'right', from: 'bottom', off: 60 };
+    if (!dock.from) dock = dock.top > window.innerHeight / 2   // saved by an older version
+      ? { side: dock.side, from: 'bottom', off: Math.max(0, window.innerHeight - dock.top - 36) } : { side: dock.side, from: 'top', off: dock.top };
+    let size = JSON.parse(localStorage.getItem('gz-chat-size') || 'null') || { w: 350, h: 460 };
+    const grip = document.getElementById('chat-size'), GAP = 8;
 
     function applyPos() {
+      const H = window.innerHeight, h = minimized ? 40 : Math.min(size.h, H - 2 * GAP);
+      panel.style.setProperty('--chat-w', size.w + 'px'); panel.style.setProperty('--chat-h', size.h + 'px');
       panel.style.top = panel.style.bottom = panel.style.left = panel.style.right = '';
-      const inBottomHalf = dock.top > window.innerHeight / 2;
-      if (inBottomHalf) {
-        // Anchor to bottom edge of pill — panel expands upward
-        const pillBottom = Math.min(dock.top + 36, window.innerHeight - 48);
-        panel.style.bottom = (window.innerHeight - pillBottom) + 'px';
-      } else {
-        // Anchor to top — panel expands downward
-        panel.style.top = Math.max(44, dock.top) + 'px';
-      }
-      const toggleBtn = document.getElementById('chat-toggle-btn');
-      if (toggleBtn) toggleBtn.textContent = minimized ? (inBottomHalf ? '⌃' : '⌄') : '—';
-      if (dock.side === 'left') {
-        panel.style.left = '0';
-        panel.classList.remove('chat-docked-right');
-        panel.classList.add('chat-docked-left');
-      } else {
-        panel.style.right = '0';
-        panel.classList.remove('chat-docked-left');
-        panel.classList.add('chat-docked-right');
-      }
+      panel.style[dock.from] = Math.max(GAP, Math.min(dock.off, H - GAP - h)) + 'px';   // always fully on screen
+      // Discord and Files open on the right, so chat waits on the left meanwhile.
+      const side = document.getElementById('tool-drawer').classList.contains('open') ? 'left' : dock.side;
+      panel.classList.toggle('chat-docked-left', side === 'left'); panel.classList.toggle('chat-docked-right', side !== 'left');
+      grip.className = 'chat-size ' + (dock.from === 'bottom' ? 'at-top' : 'at-bottom');
     }
+    window.chatApplyPos = applyPos;
+    window.addEventListener('resize', applyPos);
+
+    grip.addEventListener('mousedown', e => {
+      e.preventDefault(); e.stopPropagation();
+      const r = panel.getBoundingClientRect(), x = e.clientX, y = e.clientY, dx = panel.classList.contains('chat-docked-left') ? 1 : -1, dy = dock.from === 'top' ? 1 : -1;
+      panel.classList.add('chat-sizing');
+      const move = v => { size = { w: Math.round(Math.max(280, Math.min(640, r.width + dx * (v.clientX - x)))), h: Math.round(Math.max(260, Math.min(window.innerHeight - 2 * GAP, r.height + dy * (v.clientY - y)))) }; applyPos(); };
+      const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); panel.classList.remove('chat-sizing'); localStorage.setItem('gz-chat-size', JSON.stringify(size)); };
+      document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
+    });
     function applyMin() {
       panel.classList.toggle('chat-minimized', minimized);
       localStorage.setItem('gz-chat-min', JSON.stringify(minimized));
@@ -7437,7 +7427,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     // Distinguish drag vs click by movement distance
     let dragging = false, didDrag = false, ox = 0, oy = 0, sx = 0, sy = 0;
     hdr.addEventListener('mousedown', e => {
-      if (e.target.closest('.chat-float-btn')) return;
+      if (e.target.closest('.ico-btn')) return;
       dragging = true; didDrag = false;
       const r = panel.getBoundingClientRect();
       ox = e.clientX - r.left;
@@ -7465,13 +7455,14 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       dragging = false;
       if (!didDrag) {
         // It was a click — toggle expand/collapse if minimized
-        if (minimized && !e.target.closest('.chat-float-btn')) toggleChatFloat();
+        if (minimized) toggleChatFloat();
         return;
       }
       panel.classList.remove('chat-dragging');
       const r = panel.getBoundingClientRect();
-      dock.side = (r.left + r.width / 2) < window.innerWidth / 2 ? 'left' : 'right';
-      dock.top  = r.top;
+      dock = { side: (r.left + r.width / 2) < window.innerWidth / 2 ? 'left' : 'right' };
+      const below = window.innerHeight - r.bottom;
+      if (below < r.top) { dock.from = 'bottom'; dock.off = Math.max(0, Math.round(below)); } else { dock.from = 'top'; dock.off = Math.max(0, Math.round(r.top)); }
       panel.style.left = '';
       applyPos();
       localStorage.setItem('gz-chat-dock', JSON.stringify(dock));
