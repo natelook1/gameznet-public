@@ -178,11 +178,11 @@
   .gz-foot { font-size:10px; color:var(--muted); margin-top:8px; }
   #prog svg { width:100%; height:auto; display:block; }
   #prog .axis { stroke:var(--border); } #prog .tick { fill:var(--muted); font-size:10px; }
-  #prog .legend { display:flex; flex-wrap:wrap; gap:6px 14px; margin-top:8px; font-size:12px; }
-  #prog .legend i { display:inline-block; width:10px; height:3px; border-radius:2px; background:var(--cls, var(--accent)); margin-right:6px; vertical-align:middle; }
-  #prog .acts2 { margin-top:10px; font-size:12px; color:var(--muted); }
-  #prog .acts2 div { padding:3px 0; border-top:1px solid var(--border); }
-  #prog .acts2 b { color:var(--text); font-weight:500; }
+  #prog > svg { overflow:visible; } #prog .tick.mk { fill:var(--text); font-size:8px; font-weight:700; } #prog .tick.bl { fill:var(--text); font-size:8.5px; font-weight:700; }
+  #prog .pcs { display:grid; grid-template-columns:repeat(auto-fit, minmax(250px, 1fr)); gap:8px; margin-top:12px; }
+  #prog .pc { display:grid; grid-template-columns:auto minmax(0,1fr); gap:12px; align-items:start; padding:10px 12px 12px; border:1px solid var(--border); border-left:3px solid var(--cls, var(--accent)); border-radius:10px; background:linear-gradient(100deg, color-mix(in srgb, var(--cls, var(--accent)) 14%, var(--card2)), var(--card2) 60%); }
+  #prog .pc .av { width:42px; height:42px; } #prog .pc .name { font-weight:600; font-size:13px; overflow-wrap:anywhere; } #prog .pc .cl { color:var(--cls, var(--accent)); font-size:12px; font-weight:600; } #prog .pc .fx { color:var(--muted); font-size:12px; }
+  #prog .pc .ac { display:flex; flex-wrap:wrap; gap:4px; margin-top:5px; } #prog .pc .ac span { font-size:11px; padding:1px 8px; border-radius:999px; background:var(--bg); border:1px solid var(--border); color:var(--muted); } #prog .pc .ac b { color:var(--cls, var(--accent)); font-weight:600; }
   #runs td.n small { display:block; color:var(--muted); }
   .foot { grid-column:1 / -1; color:var(--muted); font-size:11px; }
   .foot a { color:var(--muted); }
@@ -441,21 +441,27 @@
     document.querySelectorAll('#prog-mode button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
     renderStats();
   };
-  const day = t => new Date(t * 1000).toLocaleDateString([], { month: 'short', day: 'numeric' });
+  const day = t => { const d = new Date(t * 1000); return d.toLocaleDateString([], { month: 'short', day: 'numeric', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }); };
+  // The first level-up we have isn't always level 2: a player can join GamezNET mid-campaign.
+  // Lines start at the level it proves, not at a made-up level 1.
+  // A second player of the same class gets a color of their own, so two lines never look the same.
+  const ALT = ['#f2a3c0', '#f0c36a', '#8fb8ff', '#e8835f'];
   function renderProgression(chars, many) {
     const el = document.getElementById('prog');
     chars = chars.filter(c => c.levels?.length);
     if (!chars.length) { el.innerHTML = '<div class="empty">No level-ups yet.</div>'; return; }
     const tl = progMode === 'time';
-    const W = 460, H = 200, L = 30, R = 10, T = 10, B = 24;
+    const W = 460, H = 220, L = 26, R = 26, T = 16, B = 24;
     // Each line's points as [x, level]: x is played seconds, or epoch seconds on the timeline.
+    const seen = {}; let alts = 0;
     const series = chars.map(c => {
+      const from = Math.max(1, c.levels[0].level - 1), k = cls(c.class), tint = (seen[k] = (seen[k] ?? -1) + 1) ? ` style="--cls:${ALT[alts++ % ALT.length]}"` : '';
       const last = c.levels.at(-1).level;
       const pts = tl
-        ? [[c.firstSeen || c.levels[0].t, 1], ...c.levels.map(l => [l.t, l.level]), [Math.max(c.lastPlayed || 0, c.levels.at(-1).t), last]]
-        : [[0, 1], ...c.levels.map(l => [l.played, l.level]), [c.secs, last]];
-      const acts = (c.actsReached || []).filter(a => a.act !== 'Act 1').map(a => ({ x: tl ? a.t : a.played, level: a.level || 1, act: a.act }));
-      return { c, pts, acts };
+        ? [[from > 1 ? c.levels[0].t : c.firstSeen || c.levels[0].t, from], ...c.levels.map(l => [l.t, l.level]), [Math.max(c.lastPlayed || 0, c.levels.at(-1).t), last]]
+        : [[from > 1 ? c.levels[0].played : 0, from], ...c.levels.map(l => [l.played, l.level]), [c.secs, last]];
+      const acts = (c.actsReached || []).filter(a => a.act !== 'Act 1').map(a => ({ x: tl ? a.t : a.played, level: a.level || from, act: a.act })).filter(a => a.x >= pts[0][0]);
+      return { c, pts, acts, from, tint };
     });
     const now = Math.floor(Date.now() / 1000);
     const minX = tl ? Math.min(...series.map(s => s.pts[0][0])) : 0;
@@ -464,36 +470,52 @@
     const x = v => L + (v - minX) / (maxX - minX) * (W - L - R), y = v => T + (1 - (v - 1) / (maxY - 1)) * (H - T - B);
     let ticks = '';
     if (tl) {
-      const span = maxX - minX, step = span <= 2 * 86400 ? 6 * 3600 : span <= 10 * 86400 ? 86400 : 7 * 86400;
-      const first = Math.ceil(minX / step) * step;
-      for (let t = first; t <= maxX; t += step) {
-        const d = new Date(t * 1000);
-        const lab = step < 86400 ? (d.getHours() === 0 || t === first ? day(t) + ' ' : '') + d.toLocaleTimeString([], { hour: 'numeric' }) : day(t);
-        ticks += `<line class="axis" x1="${x(t)}" x2="${x(t)}" y1="${T}" y2="${H - B}" stroke-dasharray="2 3"/><text class="tick" x="${x(t)}" y="${H - 8}" text-anchor="middle">${esc(lab)}</text>`;
+      // At most 7 labels, on local midnights (or even hours while it's all within a day or two).
+      const days = (maxX - minX) / 86400, hours = days <= 0.5 ? 2 : days <= 1 ? 4 : days <= 2 ? 12 : 0;
+      const stepD = [1, 2, 3, 7, 14, 30, 60, 90, 180].find(n => days / n <= 6) || 365;
+      const d = new Date(minX * 1000); d.setHours(0, 0, 0, 0);
+      const next = () => { if (hours) d.setHours(d.getHours() + hours); else d.setDate(d.getDate() + stepD); };
+      if (!hours) d.setDate(d.getDate() + 1);
+      for (let t = d / 1000; t <= maxX; next(), t = d / 1000) {
+        if (t < minX) continue;
+        const lab = d.getHours() ? d.toLocaleTimeString([], { hour: 'numeric' }) : day(t), at = x(t), [tx, anchor] = at > W - 32 ? [W - 2, 'end'] : at < 32 ? [2, 'start'] : [at, 'middle'];
+        ticks += `<line class="axis" x1="${x(t)}" x2="${x(t)}" y1="${T}" y2="${H - B}" stroke-dasharray="2 3"/><text class="tick" x="${tx}" y="${H - 8}" text-anchor="${anchor}">${esc(lab)}</text>`;
       }
     } else {
       const stepH = maxX <= 3 * 3600 ? 1800 : maxX <= 12 * 3600 ? 3600 : 4 * 3600;
       for (let h = 0; h <= maxX; h += stepH) ticks += `<line class="axis" x1="${x(h)}" x2="${x(h)}" y1="${T}" y2="${H - B}" stroke-dasharray="2 3"/><text class="tick" x="${x(h)}" y="${H - 8}" text-anchor="middle">${h / 3600}h</text>`;
     }
     const stepL = maxY > 30 ? 10 : 5;
-    for (const l of [1, ...Array.from({ length: maxY / stepL }, (_, i) => (i + 1) * stepL)]) ticks += `<text class="tick" x="${L - 6}" y="${y(l) + 3}" text-anchor="end">${l}</text>`;
+    for (const l of [1, ...Array.from({ length: maxY / stepL }, (_, i) => (i + 1) * stepL)]) ticks += `<text class="tick" x="${L - 6}" y="${y(l) + 3}" text-anchor="end">${l}</text>${l > 1 ? `<line class="axis" x1="${L}" x2="${W - R}" y1="${y(l)}" y2="${y(l)}" opacity=".45"/>` : ''}`;
     const label = c => `${many ? esc(c.player) + ' · ' : ''}${esc(c.character)}`;
-    const lines = series.map(({ c, pts, acts }) => {
+    // Portraits sit at the end of each line; ones that would overlap are pushed apart.
+    const heads = series.map((s, i) => ({ i, x: x(s.pts.at(-1)[0]), y: y(s.pts.at(-1)[1]) })).sort((a, b) => a.y - b.y);
+    heads.forEach((h, n) => { for (const o of heads.slice(0, n)) if (Math.abs(o.x - h.x) < 24 && h.y - o.y < 27) h.y = o.y + 27; });
+    // Too many for the height: let them use the full height evenly instead of running off the bottom.
+    const low = Math.max(...heads.map(h => h.y)), floor = H - B - 4;
+    if (low > floor) heads.forEach(h => { h.y = T + (h.y - T) * (floor - T) / (low - T); });
+    const lines = series.map(({ c, pts, acts, from, tint }, i) => {
       const d = pts.map(([a, b], i) => `${i ? 'L' : 'M'}${x(a).toFixed(1)},${y(b).toFixed(1)}`).join('');
-      const marks = acts.map(a => `<circle cx="${x(a.x)}" cy="${y(a.level)}" r="3.5" fill="var(--bg)" stroke="var(--cls, var(--accent))" stroke-width="2"><title>${esc(a.act)}</title></circle>`).join('');
+      const area = `${d}L${x(pts.at(-1)[0]).toFixed(1)},${H - B}L${x(pts[0][0]).toFixed(1)},${H - B}Z`;
+      const marks = acts.map(a => { const n = /\d+/.exec(a.act)?.[0]; return `<g><title>${label(c)}: ${esc(a.act)}</title><circle cx="${x(a.x)}" cy="${y(a.level)}" r="6" fill="var(--bg)" stroke="var(--cls, var(--accent))" stroke-width="1.5"/>${n ? `<text class="tick mk" x="${x(a.x)}" y="${y(a.level) + 3}" text-anchor="middle">${n}</text>` : ''}</g>`; }).join('');
       // Timeline: a filled dot where the character was created.
-      const born = tl ? `<circle cx="${x(pts[0][0])}" cy="${y(1)}" r="3.5" fill="var(--cls, var(--accent))"><title>${label(c)} first seen ${esc(day(pts[0][0]))} ${esc(clock(pts[0][0]))}</title></circle>` : '';
-      return `<g class="${cls(c.class)}"><path d="${d}" fill="none" stroke="var(--cls, var(--accent))" stroke-width="2"/>${born}${marks}</g>`;
-    }).join('');
-    const pace = c => { const l = c.levels.at(-1); return l.played > 0 ? (((l.level - 1) / (l.played / 3600)).toFixed(1) + ' levels/h') : ''; };
-    const legend = c => tl
-      ? `${label(c)} · started ${esc(day(c.firstSeen || c.levels[0].t))}, level ${esc(c.levels.at(-1).level)} now`
-      : `${label(c)} · level ${esc(c.levels.at(-1).level)} in ${hrs(c.secs)}${pace(c) ? ` · ${pace(c)}` : ''}`;
-    const actRows = chars.filter(c => c.actsReached?.some(a => a.act !== 'Act 1')).map(c =>
-      `<div><b>${label(c)}</b>: ${c.actsReached.filter(a => a.act !== 'Act 1').map(a => `${esc(a.act)} ${tl ? 'on ' + esc(day(a.t)) : 'at ' + hrs(a.played)}, level ${esc(a.level ?? '?')}`).join(' · ')}</div>`).join('');
-    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Level by ${tl ? 'date' : 'hours played'}">${ticks}<line class="axis" x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}"/>${lines}</svg>
-      <div class="legend">${chars.map(c => `<span class="${cls(c.class)}"><i></i>${legend(c)}</span>`).join('')}</div>
-      <div class="acts2">${actRows || 'Circles mark reaching a new act.'}</div>`;
+      const born = tl && from === 1 ? `<circle cx="${x(pts[0][0])}" cy="${y(1)}" r="3.5" fill="var(--cls, var(--accent))"><title>${label(c)} first seen ${esc(day(pts[0][0]))} ${esc(clock(pts[0][0]))}</title></circle>` : '';
+      const h = heads.find(h => h.i === i), k = cls(c.class), lv = c.levels.at(-1).level;
+      const head = `<g class="head"><title>${label(c)}, level ${esc(lv)}</title><circle cx="${h.x}" cy="${h.y}" r="11" fill="var(--card2)"/>${PORTRAITS[k]
+        ? `<clipPath id="pgc${i}"><circle cx="${h.x}" cy="${h.y}" r="11"/></clipPath><image href="poe2-art/${k}.jpg" x="${h.x - 11}" y="${h.y - 11}" width="22" height="22" clip-path="url(#pgc${i})" preserveAspectRatio="xMidYMid slice"/>`
+        : `<text class="tick bl" x="${h.x}" y="${h.y + 3}" text-anchor="middle">${esc((c.class || '?')[0])}</text>`}
+        <circle cx="${h.x}" cy="${h.y}" r="11" fill="none" stroke="var(--cls, var(--accent))" stroke-width="1.8"/><rect x="${h.x - 8}" y="${h.y + 6}" width="16" height="10" rx="5" fill="var(--bg)" stroke="var(--cls, var(--accent))"/><text class="tick bl" x="${h.x}" y="${h.y + 14}" text-anchor="middle">${esc(lv)}</text></g>`;
+      return { line: `<g class="${k}"${tint}><linearGradient id="pga${i}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--cls, var(--accent))" stop-opacity="${Math.min(0.28, 0.9 / series.length).toFixed(2)}"/><stop offset="1" stop-color="var(--cls, var(--accent))" stop-opacity="0"/></linearGradient><path d="${area}" fill="url(#pga${i})"/><path d="${d}" fill="none" stroke="var(--cls, var(--accent))" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${born}${marks}</g>`, head: `<g class="${k}"${tint}>${head}</g>` };
+    });
+    const pace = c => { const l = c.levels.at(-1); const a = c.levels[0], f = a.level > 2 ? a : { level: 1, played: 0 }, s = l.played - f.played; return s > 0 ? (((l.level - f.level) / (s / 3600)).toFixed(1) + ' levels/h') : ''; };
+    const facts = ({ c, from }) => tl
+      ? (from > 1 ? `tracked from level ${esc(from)}, ${esc(day(c.levels[0].t))}` : `started ${esc(day(c.firstSeen || c.levels[0].t))}`)
+      : `${hrs(c.secs)} ${from > 1 ? 'tracked' : 'played'}${pace(c) ? ` · ${pace(c)}` : ''}`;
+    // An act someone was already in when tracking began isn't one we saw them reach.
+    const reached = (c, from) => (c.actsReached || []).filter(a => a.act !== 'Act 1' && (from === 1 || a.t >= c.levels[0].t));
+    const actChips = ({ c, from }) => reached(c, from).map(a => `<span title="at level ${esc(a.level ?? '?')}"><b>${esc(a.act)}</b> ${tl ? esc(day(a.t)) : 'at ' + hrs(a.played)} · lvl ${esc(a.level ?? '?')}</span>`).join('');
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Level by ${tl ? 'date' : 'hours played'}">${ticks}<line class="axis" x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}"/>${lines.map(l => l.line).join('')}${lines.map(l => l.head).join('')}</svg>
+      <div class="pcs">${series.map(s => { const a = actChips(s), lv = s.c.levels.at(-1).level; return `<div class="pc ${cls(s.c.class)}"${s.tint}><div class="avl">${face(s.c.class)}<span class="lv" title="Level ${esc(lv)}" aria-label="Level ${esc(lv)}" role="img">${esc(lv)}</span></div><div><div class="name">${label(s.c)}</div><div class="cl">${esc(s.c.class || '')}</div><div class="fx">${facts(s)}</div>${a ? `<div class="ac">${a}</div>` : ''}</div></div>`; }).join('')}</div>`;
   }
 
   // Leveling guide: the campaign route (static/poe2-route.json, from ExileXP,
@@ -1094,8 +1116,8 @@
       <div class="rules">${lfSet.rules.map((r, i) => `<div class="rule" data-a="${r.action}"><b>${r.kind === 'class' ? 'All ' : ''}${esc(r.name)}</b><select data-i="${i}" aria-label="What to do with ${esc(r.name)}">${Object.entries(LF_ACTS).filter(([a]) => a !== 'hide' || lfCanHide(r)).map(([a, n]) => `<option value="${a}"${a === r.action ? ' selected' : ''}>${n}</option>`).join('')}</select><button data-x="${i}" aria-label="Remove the rule for ${esc(r.name)}">✕</button></div>`).join('')}</div>
       ${lfSet.rules.some(r => r.kind === 'class' && r.action === 'hide') ? '<p class="hint" style="margin-top:8px">Hiding a whole type still shows its uniques.</p>' : ''}
       <div class="savebar"><button class="save"${lfBusy || (on && !lfDirty && !lf.update) ? ' disabled' : ''}>${lfBusy ? 'Saving…' : 'Save filter'}</button><span class="msg ${cl}" role="status">${esc(text || (lfDirty ? 'Not saved yet' : ''))}</span>${on ? '<button class="rm">Remove filter from this PC</button>' : ''}</div>
-      <details${help ? ' open' : ''}><summary>How to turn it on in the game</summary><ol><li>Save your filter here.</li><li>In Path of Exile 2, press Esc and open <b>Options</b>, then the <b>Game</b> tab.</li><li>Find <b>Item Filter</b> and choose <b>GamezNET</b>. The game remembers it.</li><li>After you change something here, press the reload button next to Item Filter.</li></ol>
-      <p>If GamezNET isn't in the list, press reload there first. To stop using it, choose another filter or none. GamezNET only writes this one file and never touches your other filters: ${esc(lf.folder)}\\${esc(lf.file)}</p></details>`;
+      <details${help ? ' open' : ''}><summary>How to turn it on in the game</summary><ol><li>Save your filter here.</li><li>In Path of Exile 2, press Esc and open <b>Options</b>, then the <b>Game</b> tab.</li><li>Under <b>Guidance</b>, set <b>Item Filter</b> to <b>GamezNET</b>. Leave <b>Hide Filtered Ground Items</b> ticked.</li><li>Press <b>Save</b> at the bottom. The game remembers your choice.</li><li>After you change something here, press the round arrow next to Item Filter.</li></ol>
+      <p>If GamezNET isn't in the list, press the round arrow there first. To stop using it, choose another filter or none. GamezNET only writes this one file and never touches your other filters: ${esc(lf.folder)}\\${esc(lf.file)}</p></details>`;
     lfEl.querySelector('#lf-q').value = typed; lfHits();
   }
   function lfHits() {
@@ -1129,7 +1151,7 @@
       const r = await post('/api/local/poe2/filter' + (rm ? '/remove' : ''), rm ? {} : lfSet);
       lf = r; if (!rm) { lfSet = r.settings; lfDirty = false; }
       const left = r.skipped?.length ? ` Left out, because the filter doesn't know them: ${r.skipped.join(', ')}.` : '';
-      lfMsg = rm ? ['ok', 'Removed. Choose another filter in the game if you had this one on.'] : ['ok', (first ? 'Saved. Now turn it on in the game, steps below.' : 'Saved. Press reload next to Item Filter in the game.') + left];
+      lfMsg = rm ? ['ok', 'Removed. Choose another filter in the game if you had this one on.'] : ['ok', (first ? 'Saved. Now turn it on in the game, steps below.' : 'Saved. In the game, press the round arrow next to Item Filter to reload it.') + left];
       lfHelp = first && !rm; if (!Array.isArray(lfNames)) lfLoadNames();
     } catch (x) { lfMsg = ['err', /^\d+$/.test(x.message) || x instanceof TypeError ? 'Couldn\'t save. Is GamezNET still running?' : x.message]; }
     lfBusy = false; lfDraw();
