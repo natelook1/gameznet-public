@@ -943,10 +943,13 @@
     document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
     document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.dataset.pane === t));
     if (location.hash.slice(1) !== t) history.replaceState(null, '', '#' + t);
+    // Inside the app's tab: show it in the app's address too (#poe2/<tab>).
+    try { if (window.parent !== window && window.parent.gznGameRoute) window.parent.gznGameRoute('poe2', t === 'overview' ? '' : t); } catch {}
   }
   document.getElementById('tabs').onclick = e => { const t = e.target.closest('button')?.dataset.tab; if (t) showTab(t); };
   window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
-  showTab(location.hash.slice(1));
+  window.gznShowView = showTab;   // the app calls this for a link opened while the page is up
+  showTab(location.hash.slice(1) || new URLSearchParams(location.search).get('view'));
 
   let artIn = false;
   async function load() {

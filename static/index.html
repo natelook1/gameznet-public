@@ -283,7 +283,7 @@
   import { h, render } from '/vendor/preact.mjs';
   import { useState, useEffect, useRef } from '/vendor/hooks.mjs';
   import htm from '/vendor/htm.mjs';
-  import { WowTab } from '/wow.js?v=1.22.26';
+  import { WowTab } from '/wow.js?v=1.22.27';
   const html = htm.bind(h);
 
   // Direct to the API host, not via the CF Pages worker (Workers quota).
@@ -1080,7 +1080,7 @@
   function ZomboidTab() {
     return html`
       <div style="display:flex; flex-direction:column; flex:1; overflow:hidden; min-height:0; height:100%;">
-        <iframe src=${'/zomboid' + gznGameViewQuery('zomboid')} style="flex:1; border:none; width:100%; height:100%; min-height:600px;" allowfullscreen></iframe>
+        <iframe data-route="zomboid" src=${useState(() => '/zomboid' + gznGameViewQuery('zomboid'))[0]} style="flex:1; border:none; width:100%; height:100%; min-height:600px;" allowfullscreen></iframe>
       </div>
     `;
   }
@@ -1091,7 +1091,7 @@
   function MapTab() {
     return html`
       <div style="display:flex; flex-direction:column; flex:1; overflow:hidden; min-height:0; height:100%;">
-        <iframe src=${'/satisfactory' + gznGameViewQuery('factory')} style="flex:1; border:none; width:100%; height:100%; min-height:600px;" allowfullscreen></iframe>
+        <iframe data-route="factory" src=${useState(() => '/satisfactory' + gznGameViewQuery('factory'))[0]} style="flex:1; border:none; width:100%; height:100%; min-height:600px;" allowfullscreen></iframe>
       </div>
     `;
   }
@@ -1100,7 +1100,7 @@
   function Poe2Tab() {
     return html`
       <div style="display:flex; flex-direction:column; flex:1; overflow:hidden; min-height:0; height:100%;">
-        <iframe src="/poe2" style="flex:1; border:none; width:100%; height:100%; min-height:600px;"></iframe>
+        <iframe data-route="poe2" src=${useState(() => '/poe2' + gznGameViewQuery('poe2'))[0]} style="flex:1; border:none; width:100%; height:100%; min-height:600px;"></iframe>
       </div>
     `;
   }
@@ -1108,7 +1108,7 @@
   function LolTab() {
     return html`
       <div style="display:flex; flex-direction:column; flex:1; overflow:hidden; min-height:0; height:100%;">
-        <iframe src="/lol" style="flex:1; border:none; width:100%; height:100%; min-height:600px;"></iframe>
+        <iframe data-route="lol" src=${useState(() => '/lol' + lolQuery(window.GZN_GAME_VIEW.lol))[0]} style="flex:1; border:none; width:100%; height:100%; min-height:600px;"></iframe>
       </div>
     `;
   }
@@ -1569,11 +1569,38 @@
     const v = window.GZN_GAME_VIEW[route];
     return v ? '?view=' + encodeURIComponent(v) : '';
   }
+  // Same LoL links as the desktop app: #lol/<player>[/<Name#TAG>][?mode=…] <-> /lol?player=…&account=…
+  function lolQuery(sub) {
+    if (!sub) return '';
+    const [path, extra] = sub.split('?'), [player, account] = path.split('/').map(x => decodeURIComponent(x || ''));
+    const q = new URLSearchParams(extra || '');
+    if (player) q.set('player', player); if (account) q.set('account', account);
+    const qs = q.toString(); return qs ? '?' + qs : '';
+  }
+  function lolSub(search) {
+    const q = new URLSearchParams(search), player = q.get('player'), account = q.get('account');
+    if (!player) return '';
+    q.delete('player'); q.delete('account');
+    const rest = q.toString();
+    return encodeURIComponent(player) + (account ? '/' + encodeURIComponent(account) : '') + (rest ? '?' + rest : '');
+  }
+  const GAME_ROUTES = ['factory', 'zomboid', 'poe2', 'wow', 'lol'];
+  // A link opened while that tab is already up: move the page there.
+  function openGameView(r, sub) {
+    if (window.GZN_GAME_VIEW[r] === sub) return;
+    window.GZN_GAME_VIEW[r] = sub;
+    if (r === 'wow') { window.GZN_WOW_ROUTE = sub; if (window.wowShowSubTab) window.wowShowSubTab(sub); return; }
+    const fr = document.querySelector(`iframe[data-route="${r}"]`); if (!fr) return;
+    if (r === 'lol') { fr.src = '/lol' + lolQuery(sub); return; }
+    let show; try { show = fr.contentWindow.gznShowView; } catch {}
+    if (show) show(sub); else fr.src = new URL(fr.src).pathname + gznGameViewQuery(r);
+  }
   function tabFromHash() {
-    const [r, sub] = (location.hash || '').replace(/^#\/?/, '').split('/');
+    const raw = (location.hash || '').replace(/^#\/?/, ''), r = raw.split(/[/?]/)[0];
+    const sub = r === 'lol' ? raw.slice(4) : raw.split('/')[1];
     const t = ROUTE_TO_TAB[r] || r;
     if (!MOBILE_TABS.includes(t)) return 'home';
-    if ((r === 'factory' || r === 'zomboid') && sub) window.GZN_GAME_VIEW[r] = sub;
+    if (GAME_ROUTES.includes(r) && sub) openGameView(r, sub);
     return t;
   }
   function writeTabRoute(t) {
@@ -1587,14 +1614,21 @@
     const [tab, setTab] = useState(tabFromHash);
     useEffect(() => { writeTabRoute(tab); }, [tab]);
     useEffect(() => {
-      const onHash = () => setTab(tabFromHash());
+      const onHash = () => { const t = tabFromHash(); setTab(t); writeTabRoute(t); };
       window.addEventListener('hashchange', onHash);
       // The game pages call this when their own page changes.
       window.gznGameRoute = (route, view) => {
         window.GZN_GAME_VIEW[route] = view || '';
         if ((TAB_TO_ROUTE[tabRef.current] || tabRef.current) === route) writeTabRoute(tabRef.current);
       };
-      return () => window.removeEventListener('hashchange', onHash);
+      window.wowRouteSubTab = sub => { window.GZN_WOW_ROUTE = sub; window.gznGameRoute('wow', sub); };
+      const onMsg = e => {   // lol.html posts its address
+        const fr = document.querySelector('iframe[data-route="lol"]');
+        if (!fr || e.origin !== location.origin || e.source !== fr.contentWindow || !e.data || e.data.type !== 'gzn-url') return;
+        try { window.gznGameRoute('lol', lolSub(new URL(e.data.url).search)); } catch {}
+      };
+      window.addEventListener('message', onMsg);
+      return () => { window.removeEventListener('hashchange', onHash); window.removeEventListener('message', onMsg); };
     }, []);
     const tabRef = useRef(tab); tabRef.current = tab;
     const [dmUnread, setDmUnread] = useState(0);

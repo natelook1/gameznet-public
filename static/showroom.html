@@ -425,7 +425,7 @@
       if (push) {
         const q = name === 'detail' && current ? '?d=' + current.id : name === 'photos' ? '' : '?view=' + name;
         history.replaceState(null, '', location.pathname.replace(/\/showroom\/d\/[^/]+$/, '/showroom') + q);
-        try { parent !== window && parent.gznGameRoute && parent.gznGameRoute('showroom', name === 'detail' && current ? 'd:' + current.id : name === 'photos' ? '' : name); } catch {}
+        try { parent !== window && parent.gznGameRoute && parent.gznGameRoute('dressmaker', name === 'detail' && current ? 'd:' + current.id : name === 'photos' ? '' : name); } catch {}
       }
       if (name === 'photos') return;
       if (!threeReady) await threeP;

@@ -3645,7 +3645,9 @@ window.SharedEventSource = window.SharedEventSource || (function () {
   if (layerOn.areas || layerOn.activity) loadAreas();
   resize();
   if (startView && startView !== 'map') showView(startView, true);
-  addEventListener('popstate', () => showView(new URLSearchParams(location.search).get('view') || 'map', true));
+  const openView = v => { showView(v || 'map', true); viewUrl(activeView, 'map'); };   // no new history entry, but the app's address follows
+  window.gznShowView = openView;   // the app calls this for a link opened while the page is up
+  addEventListener('popstate', () => openView(new URLSearchParams(location.search).get('view')));
 })();
 </script>
 </body>

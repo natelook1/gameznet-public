@@ -6555,7 +6555,8 @@ export function WowTab({ me }) {
   // can drive the same path pull-to-refresh uses on mobile.
   useEffect(() => {
     if (typeof window !== 'undefined') window.wowFullRefresh = fullRefresh;
-    return () => { if (typeof window !== 'undefined' && window.wowFullRefresh === fullRefresh) delete window.wowFullRefresh; };
+    if (typeof window !== 'undefined') window.wowShowSubTab = id => { if (tabs.some(t => t.id === id)) setSubTab(id); };   // a #wow/<sub> link opened while mounted
+    return () => { if (typeof window !== 'undefined' && window.wowFullRefresh === fullRefresh) { delete window.wowFullRefresh; delete window.wowShowSubTab; } };
   });
 
   const ptrHeight = refreshing ? 44 : Math.min(44, pullY * 0.6);

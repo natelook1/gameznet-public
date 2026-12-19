@@ -23,7 +23,7 @@ window.GznTree = (() => {
         b[0] = Math.min(b[0], n[4]); b[1] = Math.min(b[1], n[5]); b[2] = Math.max(b[2], n[4]); b[3] = Math.max(b[3], n[5]);
       }
       for (const k in box) box[k] = [(box[k][0] + box[k][2]) / 2, (box[k][1] + box[k][3]) / 2];
-      const N = t.nodes.map(([id, hash, name, kind, x, y, icon, asc, stats]) => ({ id, hash, name, kind, x: x - (box[asc]?.[0] || 0), y: y - (box[asc]?.[1] || 0), icon, asc, stats }));
+      const N = t.nodes.map(([id, hash, name, kind, x, y, icon, asc, stats, keys, locks]) => ({ id, hash, name, kind, x: x - (box[asc]?.[0] || 0), y: y - (box[asc]?.[1] || 0), icon, asc, stats, keys: keys || [], locks: locks || [] }));
       const adj = N.map(() => []);
       const E = t.edges.map(([a, b, cx, cy]) => {
         adj[a].push(b); adj[b].push(a);
@@ -57,6 +57,11 @@ window.GznTree = (() => {
     }
     return { on, missing, option };
   }
+  // Some nodes only open up once others are taken (Oracle's hidden paths).
+  const unlocked = (i, on) => T.N[i].locks.every(k => on.has(k));
+  // Oracle's Entwined Realities: small nodes and notables near a taken keystone need no path.
+  const FREE = 'AscendancyDruid1Notable1';
+  const free = (i, on) => on.has(T.at.get(FREE)) && T.N[i].kind !== 'k' && T.N[i].keys.some(k => on.has(k));
   const isMain = i => !T.N[i].asc && T.N[i].kind !== 'c';
   const big = i => 'nkj'.includes(T.N[i].kind || '-');
   const startsOf = (cls, asc) => [T.starts[cls], T.ascStart[asc]].filter(i => i !== undefined);
@@ -75,20 +80,24 @@ window.GznTree = (() => {
   // jewel socket first, each with the points on the way. The files hold no order, so this is ours.
   function order(before, after, cls) {
     const a = new Set([...after].filter(isMain)), have = [...before].filter(i => a.has(i)), todo = new Set([...a].filter(i => !before.has(i)));
-    const steps = [], roots = new Set([T.starts[cls], ...have].filter(i => i !== undefined));
+    const steps = [], alone = [], roots = new Set([T.starts[cls], ...have].filter(i => i !== undefined));
     while (todo.size) {
-      const p = path(roots, big, j => todo.has(j)) || path(roots, () => true, j => todo.has(j));
+      let p = path(roots, big, j => todo.has(j)) || path(roots, () => true, j => todo.has(j));
+      if (!p) { const f = [...todo].filter(j => free(j, after)); if (f.length) p = [f.find(big) ?? f[0]]; }
       if (!p) {
         // A gap: on this patch's tree the build doesn't join up. Add the fewest nodes that close it.
-        const g = path(roots, j => todo.has(j), isMain);
+        const g = path(roots, j => todo.has(j), j => isMain(j) && unlocked(j, after));
         if (!g) { steps.push({ nodes: [...todo], goal: null, loose: true }); break; }
-        g.pop(); steps.push({ nodes: g, goal: null, bridge: true }); g.forEach(i => roots.add(i)); continue;
+        // A single notable or socket far from everything isn't walked to: gear can grant it.
+        const end = g.pop(); if (g.length > 2 && 'nj'.includes(T.N[end].kind || '-') && !T.adj[end].some(i => after.has(i))) { alone.push(end); todo.delete(end); continue; }
+        steps.push({ nodes: g, goal: null, bridge: true }); g.forEach(i => roots.add(i)); continue;
       }
       const end = p[p.length - 1], last = steps[steps.length - 1];
       if (!big(end) && last && last.goal === null && !last.bridge) last.nodes.push(...p); else steps.push({ nodes: p, goal: big(end) ? end : null });
       for (const i of p) { todo.delete(i); roots.add(i); }
     }
-    let n = 0; for (const s of steps) { s.from = n + 1; n += s.nodes.length; s.to = n; }
+    if (alone.length) steps.push({ nodes: alone, goal: null, alone: true });
+    let n = 0; for (const s of steps) { if (s.alone) continue; s.from = n + 1; n += s.nodes.length; s.to = n; }
     return steps;
   }
 
@@ -99,8 +108,8 @@ window.GznTree = (() => {
     return `<i class="tsp" style="width:${size}px;height:${size}px;background:url('${esc(T.sheet)}') ${-f[0] * k}px ${-f[1] * k}px/${1176 * k}px auto"></i>`;
   }
   const nodeHtml = (i, cls, size = 20) => `<span class="tnd k${T.N[i].kind}" title="${esc(look(i, cls).stats.map(s => T.stats[s]).join('\n'))}">${sprite(i, size, cls)}${esc(look(i, cls).name)}</span>`;
-  const orderHtml = (steps, cls) => `<ol class="tord">${steps.map(s => `<li><b>${s.from === s.to ? s.from : `${s.from}–${s.to}`}</b><span>${s.loose ? 'Not joined to the rest: ' : s.bridge ? '<em>Missing from the file, needed to get on:</em> ' : ''}${s.goal !== null ? nodeHtml(s.goal, cls)
-    : s.nodes.slice(0, 4).map(i => nodeHtml(i, cls)).join(' ') + (s.nodes.length > 4 ? ` and ${s.nodes.length - 4} more` : '')}</span></li>`).join('')}</ol>`;
+  const orderHtml = (steps, cls) => `<ol class="tord">${steps.map(s => `<li><b>${s.alone ? '·' : s.from === s.to ? s.from : `${s.from}–${s.to}`}</b><span>${s.alone ? '<em>No path in the file; may come from gear, like an anointed amulet:</em> ' : s.loose ? 'Not joined to the rest: ' : s.bridge ? '<em>Missing from the file, needed to get on:</em> ' : ''}${s.goal !== null ? nodeHtml(s.goal, cls)
+    : s.nodes.slice(0, s.alone ? 99 : 4).map(i => nodeHtml(i, cls)).join(' ') + (s.nodes.length > 4 && !s.alone ? ` and ${s.nodes.length - 4} more` : '')}</span></li>`).join('')}</ol>`;
 
   // ─── Drawing ───────────────────────────────────────────────────────────────
   // st: see state(); v: { x, y, k } = the tree point in the middle and pixels per unit.
@@ -177,7 +186,7 @@ window.GznTree = (() => {
     if (prev) { st.add = new Set([...st.on].filter(i => !prev.has(i))); st.drop = new Set([...prev].filter(i => !st.on.has(i))); }
     st.steps = order(prev || new Set(), st.on, st.cls);
     st.gap = new Set(st.steps.flatMap(s => s.bridge ? s.nodes : []));
-    st.num = new Map(st.steps.flatMap(s => s.loose ? [] : s.nodes.map((i, n) => [i, s.from + n])));
+    st.num = new Map(st.steps.flatMap(s => s.loose || s.alone ? [] : s.nodes.map((i, n) => [i, s.from + n])));
     return st;
   }
   // Small still picture of a build for a card.
@@ -185,7 +194,9 @@ window.GznTree = (() => {
     try { await load(); } catch { cv.style.display = 'none'; return; }
     const st = { ...state(o), num: null };
     const paint = () => { if (!cv.isConnected) { redraws.delete(paint); return; } draw(cv, st, fit(cv, shown(st))); };
-    paint(); if (!sheet) redraws.add(paint);
+    // Drawn whenever it gets a size: a card on a hidden tab has none until the tab opens.
+    const size = new ResizeObserver(() => { if (!cv.isConnected) size.disconnect(); else if (cv.clientWidth) paint(); });
+    size.observe(cv); if (!sheet) redraws.add(paint);
   }
 
   // ─── Full view and planner ─────────────────────────────────────────────────
@@ -259,8 +270,8 @@ window.GznTree = (() => {
     }
     function goBack() { const u = undo.pop(); if (!u) return; at = u.at; plan.stages = u.stages; refresh(); }
     // The main tree and the ascendancy are separate, so a way never crosses between them.
-    const wayTo = i => { const own = x => T.N[x].asc === T.N[i].asc; return path(new Set([...plan.stages[at].on, ...roots].filter(own)), x => x === i, own); };
-    const reach = on => { const ok = new Set(roots), q = [...roots]; while (q.length) for (const j of T.adj[q.pop()]) if (on.has(j) && !ok.has(j)) { ok.add(j); q.push(j); } return ok; };
+    const wayTo = i => { const on = plan.stages[at].on, own = x => T.N[x].asc === T.N[i].asc && unlocked(x, on); if (free(i, on)) return [i]; return path(new Set([...plan.stages[at].on, ...roots].filter(own)), x => x === i, own); };
+    const reach = on => { const ok = new Set([...roots, ...[...on].filter(i => free(i, on))]), q = [...ok]; while (q.length) for (const j of T.adj[q.pop()]) if (on.has(j) && !ok.has(j)) { ok.add(j); q.push(j); } return ok; };
     function toggle(i) {
       const n = T.N[i]; if (n.kind === 'c' || n.kind === 's') return;
       if (plan.stages[at].on.has(i)) {

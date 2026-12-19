@@ -5654,7 +5654,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     if (!btn) btn = document.querySelector(`.tab-btn.${name}-tab`) ||
                     document.querySelector('.tab-btn.home-tab');
     if (btn) btn.classList.add('active');
-    if (!_routing) _setRoute(name, name === 'lol' ? window.GZN_LOL_ROUTE || '' : undefined);
+    if (!_routing) _setRoute(name, name === 'lol' ? window.GZN_LOL_ROUTE || '' : window.GZN_GAME_VIEW[name]);   // back on a tab: keep the page it is on
     const dash = document.getElementById('dashboard-section');
     const dc   = document.getElementById('discord-section');
     const files = document.getElementById('files-section');
@@ -5694,7 +5694,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     } else if (name === 'poe2') {
       document.getElementById('poe2-section').classList.add('poe2-active');
       const iframe = document.getElementById('poe2-iframe');
-      if (!iframe.getAttribute('src')) iframe.src = '/poe2';
+      if (!iframe.getAttribute('src')) iframe.src = '/poe2' + gznGameViewQuery('poe2');
     } else if (name === 'lol') {
       document.getElementById('lol-section').classList.add('lol-active');
       const iframe = document.getElementById('lol-iframe');
@@ -7780,6 +7780,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
   function openFactoryGuide() {
     closeSrvModal();
     _factoryInitialized = true;
+    window.GZN_GAME_VIEW.factory = 'join';
     document.getElementById('factory-iframe').src = '/satisfactory?view=join';
     switchTab('factory', document.querySelector('.tab-btn.factory-tab'));
   }
@@ -7826,9 +7827,9 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     const iframe = document.getElementById('showroom-iframe');
     iframe.style.display = _srSub === 'gallery' ? '' : 'none';
     document.getElementById('addons-section').classList.toggle('addons-active', _srSub === 'addons');
-    if (_srSub === 'gallery' && !iframe.getAttribute('src')) iframe.src = '/showroom';
+    if (_srSub === 'gallery' && !iframe.getAttribute('src')) iframe.src = '/showroom' + gznGameViewQuery('dressmaker');
     if (_srSub === 'addons') addonsLoad();
-    if (!_routing && location.hash.startsWith('#dressmaker')) _setRoute('dressmaker', _srSub);
+    if (!_routing && location.hash.startsWith('#dressmaker')) _setRoute('dressmaker', _srSub === 'addons' ? 'addons' : window.GZN_GAME_VIEW.dressmaker || 'gallery');
   }
   const gaEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const gaFetch = (url, opts = {}) => fetch(url, { ...opts, headers: { 'Content-Type': 'application/json', 'X-Local-Secret': state.localSecret, ...(opts.headers || {}) } });
@@ -8015,31 +8016,47 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     if (tab === 'dressmaker') _srSub = sub === 'addons' ? 'addons' : 'gallery';
     _routing = true;
     try {
-      if (tab === 'wow' && sub) window.GZN_WOW_ROUTE = sub;
-      if ((tab === 'factory' || tab === 'zomboid') && sub) window.GZN_GAME_VIEW[tab] = sub;
+      if (tab === 'wow' && sub) { window.GZN_WOW_ROUTE = window.GZN_GAME_VIEW.wow = sub; if (window.wowShowSubTab) window.wowShowSubTab(sub); }
+      if (GAME_FRAMES[tab] && sub && sub !== 'addons') gznOpenView(tab, sub === 'gallery' ? '' : sub);
       switchTab(tab, document.querySelector(`.tab-btn.${tab}-tab`));
       // Module scripts are deferred, so wowEnsureMounted may not exist yet
       // during init; record the intent and let the module pick it up.
       if (tab === 'wow') window.GZN_WOW_PENDING = true;
     } finally { _routing = false; }
+    if (tab === 'dressmaker') _setRoute(tab, _srSub === 'addons' ? 'addons' : window.GZN_GAME_VIEW.dressmaker || 'gallery');
+    else if (GAME_FRAMES[tab] || tab === 'wow') _setRoute(tab, window.GZN_GAME_VIEW[tab]);
   }
 
-  // Game pages (Factory, Zomboid) are iframes with their own pages (?view=…). The
+  // Game pages (Factory, Zomboid, PoE2, Showroom) are iframes with their own pages (?view=…). The
   // iframe reports its page through gznGameRoute, which becomes #factory/power, and a
   // refresh opens the iframe on it. 2026-11-30.
   window.GZN_GAME_VIEW = {};
+  const GAME_FRAMES = { factory: 'factory-iframe', zomboid: 'zomboid-iframe', poe2: 'poe2-iframe', dressmaker: 'showroom-iframe' };
+  const GAME_PATHS = { factory: '/satisfactory', zomboid: '/zomboid', poe2: '/poe2', dressmaker: '/showroom' };
+  // A link typed or pasted while the page is already open: move the page there.
+  function gznOpenView(tab, view) {
+    const same = (window.GZN_GAME_VIEW[tab] || '') === view;
+    window.GZN_GAME_VIEW[tab] = view;
+    const fr = document.getElementById(GAME_FRAMES[tab]);
+    if (same || !fr || !fr.getAttribute('src')) return;   // not open yet: it starts on this view
+    let show; try { show = fr.contentWindow.gznShowView; } catch {}
+    if (show) show(view); else fr.src = GAME_PATHS[tab] + gznGameViewQuery(tab);
+  }
   function gznGameViewQuery(tab) {
     const v = window.GZN_GAME_VIEW[tab];
     return v ? '?view=' + encodeURIComponent(v) : '';
   }
   window.gznGameRoute = function(tab, view) {
     window.GZN_GAME_VIEW[tab] = view || '';
-    if (!_routing && location.hash.split('/')[0] === '#' + tab) _setRoute(tab, view || '');
+    if (_routing || location.hash.split('/')[0] !== '#' + tab) return;
+    if (tab !== 'dressmaker') _setRoute(tab, view || '');
+    else if (_srSub !== 'addons') _setRoute(tab, view || 'gallery');
   };
 
   window.addEventListener('hashchange', _applyRoute);
   // The WoW component reports its own sub-tab so #wow/keys survives a refresh.
   window.wowRouteSubTab = function(sub) {
+    window.GZN_GAME_VIEW.wow = sub;
     if (!_routing && location.hash.startsWith('#wow')) _setRoute('wow', sub);
   };
 
