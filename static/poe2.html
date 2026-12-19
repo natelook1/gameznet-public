@@ -494,10 +494,12 @@
     // Too many for the height: let them use the full height evenly instead of running off the bottom.
     const low = Math.max(...heads.map(h => h.y)), floor = H - B - 4;
     if (low > floor) heads.forEach(h => { h.y = T + (h.y - T) * (floor - T) / (low - T); });
+    // An act reached just now would sit under a portrait: slide its marker out to the left.
+    const clear = (mx, my) => { for (const h of [...heads].sort((a, b) => b.x - a.x)) { const dy = Math.abs(my - h.y - 2), need = dy < 20 ? Math.sqrt(400 - dy * dy) : 0; if (Math.abs(mx - h.x) < need) mx = h.x - need; } return Math.max(L, mx); };
     const lines = series.map(({ c, pts, acts, from, tint }, i) => {
       const d = pts.map(([a, b], i) => `${i ? 'L' : 'M'}${x(a).toFixed(1)},${y(b).toFixed(1)}`).join('');
       const area = `${d}L${x(pts.at(-1)[0]).toFixed(1)},${H - B}L${x(pts[0][0]).toFixed(1)},${H - B}Z`;
-      const marks = acts.map(a => { const n = /\d+/.exec(a.act)?.[0]; return `<g><title>${label(c)}: ${esc(a.act)}</title><circle cx="${x(a.x)}" cy="${y(a.level)}" r="6" fill="var(--bg)" stroke="var(--cls, var(--accent))" stroke-width="1.5"/>${n ? `<text class="tick mk" x="${x(a.x)}" y="${y(a.level) + 3}" text-anchor="middle">${n}</text>` : ''}</g>`; }).join('');
+      const marks = acts.map(a => { const n = /\d+/.exec(a.act)?.[0], mx = clear(x(a.x), y(a.level)); return `<g class="mark"><title>${label(c)}: ${esc(a.act)}</title><circle cx="${mx}" cy="${y(a.level)}" r="6" fill="var(--bg)" stroke="var(--cls, var(--accent))" stroke-width="1.5"/>${n ? `<text class="tick mk" x="${mx}" y="${y(a.level) + 3}" text-anchor="middle">${n}</text>` : ''}</g>`; }).join('');
       // Timeline: a filled dot where the character was created.
       const born = tl && from === 1 ? `<circle cx="${x(pts[0][0])}" cy="${y(1)}" r="3.5" fill="var(--cls, var(--accent))"><title>${label(c)} first seen ${esc(day(pts[0][0]))} ${esc(clock(pts[0][0]))}</title></circle>` : '';
       const h = heads.find(h => h.i === i), k = cls(c.class), lv = c.levels.at(-1).level;
@@ -513,7 +515,7 @@
       : `${hrs(c.secs)} ${from > 1 ? 'tracked' : 'played'}${pace(c) ? ` · ${pace(c)}` : ''}`;
     // An act someone was already in when tracking began isn't one we saw them reach.
     const reached = (c, from) => (c.actsReached || []).filter(a => a.act !== 'Act 1' && (from === 1 || a.t >= c.levels[0].t));
-    const actChips = ({ c, from }) => reached(c, from).map(a => `<span title="at level ${esc(a.level ?? '?')}"><b>${esc(a.act)}</b> ${tl ? esc(day(a.t)) : 'at ' + hrs(a.played)} · lvl ${esc(a.level ?? '?')}</span>`).join('');
+    const actChips = ({ c, from }) => reached(c, from).map(a => `<span title="at level ${esc(a.level ?? '?')}"><b>${esc(a.act)}</b> ${tl ? esc(day(a.t)) : from > 1 ? hrs(a.played) + ' into tracking' : 'at ' + hrs(a.played)} · lvl ${esc(a.level ?? '?')}</span>`).join('');
     el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Level by ${tl ? 'date' : 'hours played'}">${ticks}<line class="axis" x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}"/>${lines.map(l => l.line).join('')}${lines.map(l => l.head).join('')}</svg>
       <div class="pcs">${series.map(s => { const a = actChips(s), lv = s.c.levels.at(-1).level; return `<div class="pc ${cls(s.c.class)}"${s.tint}><div class="avl">${face(s.c.class)}<span class="lv" title="Level ${esc(lv)}" aria-label="Level ${esc(lv)}" role="img">${esc(lv)}</span></div><div><div class="name">${label(s.c)}</div><div class="cl">${esc(s.c.class || '')}</div><div class="fx">${facts(s)}</div>${a ? `<div class="ac">${a}</div>` : ''}</div></div>`; }).join('')}</div>`;
   }
