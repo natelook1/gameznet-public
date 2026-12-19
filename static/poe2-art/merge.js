@@ -32,8 +32,8 @@
     .replace(/\s+/g, ' ').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N})]+$/gu, '').trim();
 
   // ─── Zip: only what a guide download needs (stored or deflated, no password) ───
-  async function inflate(bytes, limit) {
-    const rd = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), out = [];
+  async function inflate(bytes, limit, kind = 'deflate-raw') {
+    const rd = new Blob([bytes]).stream().pipeThrough(new DecompressionStream(kind)).getReader(), out = [];
     for (let n = 0; ;) {
       const { done, value } = await rd.read();
       if (done) return new Uint8Array(await new Blob(out).arrayBuffer());
@@ -148,6 +148,18 @@
     return text;
   }
 
-  const api = { read, join, ranges, guessLevel, plainName };
+  // The base class a .build file or a Path of Building code is for; null when it doesn't say (or is a link).
+  async function classOf(text) {
+    const s = String(text || '').replace(/^\uFEFF/, '').trim();
+    try {
+      if (s[0] === '{') return String(JSON.parse(s).ascendancy || '').replace(/\d.*$/, '') || null;
+      if (!/^[\w+/=\s-]{20,}$/.test(s)) return null;
+      const bin = atob(s.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/'));
+      const xml = new TextDecoder().decode(await inflate(Uint8Array.from(bin, c => c.charCodeAt(0)), 8 * 1024 * 1024, 'deflate'));
+      return /<Build\b[^>]*\bclassName="([^"]+)"/.exec(xml)?.[1] || null;
+    } catch { return null; }
+  }
+
+  const api = { read, join, ranges, guessLevel, plainName, classOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else window.GznMerge = api;
 })();
