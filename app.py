@@ -46,6 +46,7 @@ import wow_addon_sources
 import wow_combatlog
 import poe2_log
 import lol_client
+import local_address
 
 # ─── Logging ──────────────────────────────────────────────────────────────────
 
@@ -275,7 +276,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.23.0"
+VERSION = "1.23.1"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -417,13 +418,24 @@ def backend_reachable(timeout_s=3):
     return False
 
 def _local_url():
-    """Return gameznet.local URL if it resolves, otherwise fall back to 127.0.0.1."""
-    import socket
+    """Address to open in the browser (see local_address.py)."""
     try:
-        socket.getaddrinfo("gameznet.local", PORT)
-        return f"http://gameznet.local:{PORT}"
+        with open(CONFIG_FILE) as f:
+            trusted = bool(json.load(f).get("trusted_address"))
     except Exception:
-        return f"http://127.0.0.1:{PORT}"
+        trusted = False
+    return local_address.url(PORT, trusted)
+
+def _remember_trusted_address():
+    """This PC's browser opened gameznet.localhost, so go straight there from now on."""
+    try:
+        with open(CONFIG_FILE) as f:
+            cfg = json.load(f)
+        if not cfg.get("trusted_address"):
+            cfg["trusted_address"] = True
+            _write_config(cfg)
+    except Exception as e:
+        log.warning("Could not save the new address: %s", e)
 
 def ensure_hosts_entry():
     """Write 127.0.0.1 gameznet.local to the Windows hosts file if missing."""
@@ -768,6 +780,8 @@ def check_version():
             log.warning("Update required: client=%s min=%s", VERSION, min_ver)
     except Exception as e:
         log.warning("Version check failed: %s", e)
+
+local_address.register(app, PORT, _remember_trusted_address)
 
 @app.route("/")
 def index():
@@ -3021,7 +3035,7 @@ def _do_start_host(requester: str, password: str) -> None:
         _host_lock.release()
 
 
-_LOCAL_HOSTS = {"127.0.0.1", "localhost", "gameznet.local"}
+_LOCAL_HOSTS = {"127.0.0.1", "localhost", "gameznet.local", "gameznet.localhost"}
 
 
 @app.before_request
