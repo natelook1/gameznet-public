@@ -95,14 +95,35 @@
   .bd .sub { color:var(--muted); font-size:12px; margin-top:2px; }
   .bd .sk { margin-top:6px; font-size:12px; } .bd .sk div { padding:2px 0; }
   .bd .sk b { color:var(--cls, var(--accent)); font-weight:600; } .bd .sk .sup { color:var(--muted); }
-  .bd .gear { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
-  .bd .gear span { font-size:11px; background:var(--card2); border-radius:6px; padding:1px 7px; color:var(--muted); }
-  .bd .gear .unique { color:#c8803c; } .bd .gear .rare { color:#d8c860; } .bd .gear .magic { color:#8888ff; }
   .bd .act { margin-top:6px; display:flex; gap:6px; flex-wrap:wrap; }
-  .bd .act button, .bd .paste button { background:var(--card2); color:var(--text); border:1px solid var(--border); border-radius:6px; font:inherit; font-size:12px; padding:3px 10px; cursor:pointer; }
-  .bd .paste { margin-top:6px; } .bd .paste textarea { width:100%; box-sizing:border-box; height:60px; background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:6px; font:11px monospace; padding:6px; }
-  .bd .err { color:var(--bad); font-size:12px; margin-top:4px; }
+  .bd .act button { background:var(--card2); color:var(--text); border:1px solid var(--border); border-radius:6px; font:inherit; font-size:12px; padding:3px 10px; cursor:pointer; }
+  .bd h4 { margin:12px 0 2px; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); } .bd h4 span { text-transform:none; letter-spacing:0; font-weight:400; }
+  .bd .sk { overflow-wrap:anywhere; } .bd .sk .tx { color:var(--muted); white-space:pre-line; padding:1px 0 3px; }
+  .bd .sl { color:var(--muted); } .bd .sl.add { color:var(--good); } .bd .sl.drop { color:var(--bad); } .bd .uq { color:#c8803c; }
+  .bd .rg { font-style:normal; font-size:10px; color:var(--muted); background:var(--card2); border-radius:6px; padding:0 5px; margin-left:4px; white-space:nowrap; } .bd .rg.bad, .bd .warn { color:#e0bf7a; }
+  .bd .warn { font-size:12px; margin-top:4px; } .bd .us { margin-top:4px; } .bd .us .pill { margin:0 4px 0 0; }
+  .bd .bh { display:flex; justify-content:space-between; align-items:baseline; gap:8px; width:100%; background:none; border:0; padding:0; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+  .bd .lnk { background:none; border:0; padding:0; color:var(--cls, var(--accent)); font:inherit; font-weight:600; text-align:left; cursor:pointer; } .bd .lnk:hover { text-decoration:underline; }
+  .bdet { margin:8px 0 4px; padding:10px 12px; background:var(--bg); border:1px solid var(--border); border-radius:8px; } .bdet .own { border-top:1px solid var(--border); padding-top:10px; margin-top:12px; }
+  .stg { display:flex; gap:4px; flex-wrap:wrap; margin:6px 0; }
+  .stg button, .bform button, .libbar button, .libbar select, .bd .act select, .bd .act .btn { background:var(--card2); color:var(--text); border:1px solid var(--border); border-radius:6px; font:inherit; font-size:12px; padding:3px 10px; cursor:pointer; text-decoration:none; text-transform:none; letter-spacing:0; max-width:100%; }
+  .stg button { color:var(--muted); } .stg button.on { color:var(--text); border-color:var(--accent); }
+  .libbar { display:flex; gap:6px; flex-wrap:wrap; }
+  .bform { display:grid; gap:8px; padding:10px 0; } .bform label { display:grid; gap:3px; font-size:12px; color:var(--muted); } .bform .act { display:flex; gap:6px; }
+  .bform input, .bform textarea, .bform select { box-sizing:border-box; width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:6px; font:inherit; font-size:12px; padding:5px 7px; } .bform textarea { height:56px; font:11px monospace; }
+  #builds .err, .bform .err { color:var(--bad); font-size:12px; margin:4px 0; } .okmsg { color:var(--good); font-size:12px; margin:0 0 6px; }
+  .bd details { margin-top:10px; font-size:12px; } .bd summary { cursor:pointer; color:var(--muted); }
   #guide-who select { background:var(--card2); color:var(--text); border:1px solid var(--border); border-radius:6px; font:inherit; font-size:11px; padding:1px 4px; text-transform:none; }
+  .gem { display:inline-flex; align-items:center; gap:5px; vertical-align:middle; color:#dfe3ea; } .gem.r { color:#ff8f7a; } .gem.g { color:#8fdc7f; } .gem.b { color:#86b4ff; }
+  .gem img, .bd .uq img { width:20px; height:20px; border-radius:5px; background:#0a0c10; object-fit:contain; } .gem.main { font-weight:600; } .gem.main img { width:28px; height:28px; border-radius:7px; box-shadow:0 0 0 1px var(--border); }
+  .sup .gem { font-size:12px; } .skr { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; } .bd .uq { display:inline-flex; align-items:center; gap:6px; vertical-align:middle; } .bd .uq img { width:30px; height:30px; }
+  .bd .sk.grid2 { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:8px; } .bd .sk.grid2 > div { border:1px solid #20252e; border-radius:8px; padding:6px 10px; } .bd .grid2 .sl { color:var(--accent); font-weight:600; }
+  .bd .sk > div + div { border-top:1px solid #20252e; }
+  .act1 { --act:#6fbf6a; } .act2 { --act:#e0a04a; } .act3 { --act:#4fc0a8; } .act4 { --act:#5aa9e6; } .act5 { --act:#b58af0; } .act6 { --act:#e0655b; }
+  .gz-act { display:flex; gap:3px; margin:0 0 10px; } .gz-act button { flex:1; border:0; padding:0; height:20px; border-radius:4px; background:var(--card2); color:var(--muted); font:600 10px/20px "Segoe UI", sans-serif; cursor:pointer; overflow:hidden; white-space:nowrap; }
+  .gz-act button.past { background:color-mix(in srgb, var(--act) 28%, var(--card2)); color:var(--text); } .gz-act button.on { background:linear-gradient(90deg, var(--act) var(--p), color-mix(in srgb, var(--act) 30%, var(--card2)) var(--p)); color:#fff; text-shadow:0 1px 2px #000; }
+  #guide .gz-head { margin:0 -18px; padding:8px 18px 8px 14px; border-left:4px solid var(--act, var(--accent)); background:linear-gradient(90deg, color-mix(in srgb, var(--act, #c8a45c) 22%, transparent), transparent 75%); }
+  #guide .gz-head .zn { color:color-mix(in srgb, var(--act, #c8a45c) 55%, #fff); } #guide .gz-sub { margin-top:8px; } #guide .gz-tasks input { accent-color:var(--act, var(--accent)); }
   .gz-head { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
   .gz-head .zn { font-size:16px; font-weight:600; } .gz-head .zl { color:var(--muted); font-size:12px; white-space:nowrap; }
   .gz-sub { color:var(--muted); font-size:12px; margin:2px 0 8px; }
@@ -113,8 +134,9 @@
   .gz-tasks input { margin-top:3px; accent-color:var(--accent); }
   .gz-tasks li.done span.t { color:var(--muted); text-decoration:line-through; }
   .gz-tasks li.opt span.t::after { content:' (optional)'; color:var(--muted); font-size:11px; }
-  .gz-tasks .rw { display:inline-block; font-size:11px; border-radius:6px; padding:0 6px; margin-left:6px; background:var(--card2); color:var(--muted); }
-  .gz-tasks .rw.gem { color:#7fb6ff; } .gz-tasks .rw.perm { color:var(--good); } .gz-tasks .rw.craft { color:var(--accent); }
+  .gz-tasks .rw { display:inline-flex; align-items:center; gap:4px; vertical-align:middle; font-size:11px; border-radius:6px; padding:1px 7px; margin:1px 0 1px 6px; background:var(--card2); color:var(--muted); border:1px solid transparent; }
+  .gz-tasks .rw img { width:18px; height:18px; object-fit:contain; }
+  .gz-tasks .rw.gem { color:#9cc6ff; background:#182338; border-color:#2a4266; } .gz-tasks .rw.perm { color:#8fe0a8; background:#15291d; border-color:#28513a; } .gz-tasks .rw.craft { color:#ecc77a; background:#2a2214; border-color:#54431f; }
   .gz-tasks .sub2 { display:block; font-size:11px; color:var(--muted); margin-top:2px; }
   .tk-npc { color:#e6c87a; } .tk-boss { color:var(--bad); font-weight:600; } .tk-loc { color:#7fd0c8; } .tk-item { color:#c8a0e8; }
   .gz-note { font-size:12px; color:var(--muted); background:var(--card2); border-radius:6px; padding:5px 8px; margin-top:6px; }
@@ -133,7 +155,7 @@
   .foot { grid-column:1 / -1; color:var(--muted); font-size:11px; }
   .foot a { color:var(--muted); }
   .warrior { --cls:#e07a32; } .ranger { --cls:#6fbf4a; } .witch { --cls:#c75bd6; } .sorceress { --cls:#7fb6ff; }
-  .mercenary { --cls:#b08a5a; } .monk { --cls:#5fc4b8; } .huntress { --cls:#d4b14a; } .druid { --cls:#8fae5a; }
+  .mercenary { --cls:#b08a5a; } .monk { --cls:#5fc4b8; } .huntress { --cls:#d4b14a; } .druid { --cls:#8fae5a; } .duelist { --cls:#d98a6a; } .shadow { --cls:#8f9be0; }
   /* Dark scrollbars to match the app shell (tabs load in iframes, which default to white). */
   html { color-scheme: dark; scrollbar-color: #2a3746 transparent; scrollbar-width: thin; }
   ::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-track { background: transparent; }
@@ -180,8 +202,6 @@
       <h3>Leveling guide <span id="guide-who"></span></h3>
       <div id="guide"><div class="empty">Loading…</div></div>
     </section>
-  </div>
-  <div class="stack">
     <section class="card">
       <h3>Progression <span class="seg" id="prog-mode"><button data-m="played" class="on">Hours played</button><button data-m="time">Timeline</button></span></h3>
       <div id="prog"><div class="empty">Loading…</div></div>
@@ -192,11 +212,21 @@
       <button class="more" id="runs-more" style="display:none">Show more</button>
     </section>
   </div>
+  <div class="stack">
+    <section class="card">
+      <h3>Build now <span id="now-sub"></span></h3>
+      <div id="now"><div class="empty">Loading…</div></div>
+    </section>
+  </div>
 </div>
 <div class="wrap pane one" data-pane="builds">
   <div class="stack">
     <section class="card">
-      <h3>Builds <span>from Path of Building</span></h3>
+      <h3>Who's using what <span>picked by each player</span></h3>
+      <div id="using"><div class="empty">Loading…</div></div>
+    </section>
+    <section class="card">
+      <h3>Build library <span class="libbar"><select id="lib-class" aria-label="Filter by class"></select><button id="lib-add">Add build</button><button id="lib-plan">Plan a build</button></span></h3>
       <div id="builds"><div class="empty">Loading…</div></div>
     </section>
   </div>
@@ -219,7 +249,8 @@
     </section>
   </div>
 </div>
-<div class="wrap"><div class="foot">Prices from <a href="https://poe.ninja/poe2/economy" target="_blank" rel="noopener">poe.ninja</a>, hourly. Player data comes from each player's own Client.txt while GamezNET runs. This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</div></div>
+<div class="wrap"><div class="foot">Prices from <a href="https://poe.ninja/poe2/economy" target="_blank" rel="noopener">poe.ninja</a>, hourly. Passive tree from <a href="https://github.com/grindinggear/poe2-skilltree-export" target="_blank" rel="noopener">GGG's export</a>; icons from <a href="https://repoe-fork.github.io/poe2/" target="_blank" rel="noopener">RePoE</a>, &copy; Grinding Gear Games. Player data comes from each player's own Client.txt while GamezNET runs. This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</div></div>
+<script src="poe2-art/tree.js"></script>
 <script>
   // Banner embers: ~60 sparks on a canvas, 30 fps, paused while hidden, off with reduced motion.
   (() => {
@@ -268,12 +299,14 @@
   // The log shows the ascendancy in place of the class once one is picked.
   const ASCEND = { infernalist:'witch', bloodmage:'witch', lich:'witch', stormweaver:'sorceress', chronomancer:'sorceress', discipleofvarashta:'sorceress',
     titan:'warrior', warbringer:'warrior', smithofkitava:'warrior', deadeye:'ranger', pathfinder:'ranger', ritualist:'huntress', amazon:'huntress',
-    witchhunter:'mercenary', gemlinglegionnaire:'mercenary', tactician:'mercenary', invoker:'monk', acolyteofchayula:'monk', martialartist:'monk', oracle:'druid', shaman:'druid' };
+    witchhunter:'mercenary', gemlinglegionnaire:'mercenary', tactician:'mercenary', invoker:'monk', acolyteofchayula:'monk', martialartist:'monk', oracle:'druid', shaman:'druid',
+    masteratarms:'duelist', knight:'duelist', assassin:'shadow', infiltrator:'shadow', abyssallich:'witch', spiritwalker:'huntress' };
   const cls = c => { const k = String(c || '').toLowerCase().replace(/[^a-z]/g, ''); return ASCEND[k] || k; };
   const ago = t => { const s = Math.floor(Date.now() / 1000) - t; if (s < 90) return 'just now'; if (s < 3600) return `${Math.round(s / 60)} min ago`; if (s < 86400) return `${Math.round(s / 3600)} h ago`; return `${Math.round(s / 86400)} d ago`; };
   const clock = t => new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const fmt = v => v == null ? '–' : v >= 100 ? Math.round(v).toLocaleString() : v >= 1 ? v.toFixed(1) : v >= 0.01 ? v.toFixed(2) : v.toFixed(4);
 
+  const buildName = (player, character) => { const u = character && currentOf(player, character); return u ? `<div class="sub">Build: ${esc(u.title)}</div>` : ''; };
   function renderPlayers(list) {
     const el = document.getElementById('players');
     if (!list.length) { el.innerHTML = '<div class="empty">Nobody has played yet. Start POE2 with GamezNET running and you show up here.</div>'; return 0; }
@@ -291,6 +324,7 @@
       return `<div class="player ${c}${p.running ? '' : ' off'}">${av}
         <div><div class="name">${esc(p.player)}${p.character ? ` · ${esc(p.character)}` : ''}${guess ? '<span class="pill guess" title="The game log names your character only on a level-up or a death. None since this session started, so this is the last one seen.">last seen character</span>' : ''}</div>
         <div class="sub">${esc(p.class || 'Unknown class')} · ${where}${(p.with || []).map(o => `<span class="pill grp" title="${o.party ? 'In the same instance (party)' : 'In the same zone; maybe separate instances'}">${o.party ? 'in party with' : 'same zone as'} ${esc(o.player)}</span>`).join('')}</div>
+        ${buildName(p.player, p.character)}
         ${p.level ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}</div>
         <div class="lvl">${p.level ?? '?'}<small>level</small></div></div>`;
     }).join('');
@@ -334,7 +368,7 @@
     pt.innerHTML = chars.length ? chars.map(c => {
       return `<div class="pt ${cls(c.class)}">
         <div><div class="name">${many ? `${esc(c.player)} · ` : ''}${esc(c.character)}</div>
-        <div class="sub">${esc(c.class || '?')} ${esc(c.level ?? '?')} · ${c.sessions} session${c.sessions === 1 ? '' : 's'} · ${c.deaths} death${c.deaths === 1 ? '' : 's'}${c.passives ? ` · ${c.passives} quest passive${c.passives === 1 ? '' : 's'}` : ''}${c.weaponPassives ? ` · ${c.weaponPassives} weapon set` : ''}${c.lastPlayed ? ` · ${ago(c.lastPlayed)}` : ''}</div></div>
+        <div class="sub">${esc(c.class || '?')} ${esc(c.level ?? '?')} · ${c.sessions} session${c.sessions === 1 ? '' : 's'} · ${c.deaths} death${c.deaths === 1 ? '' : 's'}${c.passives ? ` · ${c.passives} quest passive${c.passives === 1 ? '' : 's'}` : ''}${c.weaponPassives ? ` · ${c.weaponPassives} weapon set` : ''}${c.lastPlayed ? ` · ${ago(c.lastPlayed)}` : ''}</div>${buildName(c.player, c.character)}</div>
         <div class="h">${hrs(c.secs)}</div>
         ${c.acts?.length ? `<div class="acts">${c.acts.map(a => `<span>${esc(a.act)} ${hrs(a.secs)}</span>`).join('')}</div>` : ''}</div>`;
     }).join('') : '<div class="empty">No play time recorded yet.</div>';
@@ -351,7 +385,7 @@
     renderProgression(chars, many);
     renderTogether(stats?.together || []);
     lastChars = chars;
-    if (pasting === null) renderBuilds(chars);   // don't wipe a half-pasted code on the 30 s refresh
+    if (!form) renderBuilds(chars);   // don't wipe a half-filled form on the 30 s refresh
   }
 
   function renderTogether(pairs) {
@@ -471,9 +505,18 @@
     }
     return out;
   }
+  // A picture for a reward, by its text. Generic ones get a typical item of that kind.
+  const REWARD_ART = [[/spirit gem/i, '2DItems/Gems/UncutSkillGemBuff'], [/^support gem|support$|support gem$/i, '2DItems/Gems/UncutSupportGem'], [/skill gem/i, '2DItems/Gems/UncutSkillGem'],
+    [/exalted/i, '2DItems/Currency/CurrencyAddModToRare'], [/artificer/i, '2DItems/Currency/CurrencyAddEquipmentSocket'], [/jeweller/i, '2DItems/Currency/CurrencyRerollSocketNumbers01'], [/regal/i, '2DItems/Currency/CurrencyUpgradeMagicToRare'],
+    [/vaal orb/i, '2DItems/Currency/CurrencyVaal'], [/^gold$/i, '2DItems/Currency/Ruthless/CoinPileTier2'], [/blank rune/i, '2DItems/Currency/Runes/BlankRune'], [/runeforging|runic alloy|ancient runes/i, '2DItems/Currency/Expedition2/RefinedVerisium'],
+    [/skill points/i, '2DItems/QuestItems/Skillbooks/BileSoakedTome'], [/spirit$/i, '2DItems/Gems/UncutSkillGemBuff'], [/ruby ring|fire res/i, '2DItems/Rings/Basetypes/RubyRing'], [/topaz ring|lightning res/i, '2DItems/Rings/Basetypes/TopazRing'],
+    [/max life/i, '2DItems/Flasks/Basetypes/FlaskLife01'], [/flask/i, '2DItems/Flasks/Basetypes/FlaskLife01'], [/charm/i, '2DItems/Charms/Basetypes/ThawingCharm'], [/cold res|magic ring|^ring$|resist ring/i, '2DItems/Rings/Basetypes/IronRing'], [/amulet/i, '2DItems/Amulets/Basetypes/AmberAmulet'],
+    [/belt/i, '2DItems/Belts/Basetypes/Belt01'], [/gloves/i, '2DItems/Armours/Gloves/Basetypes/GlovesStr01'], [/boots/i, '2DItems/Armours/Boots/Basetypes/BootsDex01'], [/helm/i, '2DItems/Armours/Helmets/Basetypes/HelmetStr01'],
+    [/barya/i, '2DItems/Currency/Sanctum/BalbalaCoin1'], [/ultimatum/i, '2DItems/Maps/UltimatumTrialBase'], [/kabala/i, '2DItems/QuestItems/MedallionSerpentHalf'], [/sun clan/i, '2DItems/QuestItems/MedallionHyenaHalf'], [/mastodon/i, '2DItems/QuestItems/MastodonTusks'],
+    [/torn map/i, '2DItems/QuestItems/TreasureMapFragments1'], [/shark fin/i, '2DItems/QuestItems/SharkFinQuestItem'], [/pearl/i, '2DItems/QuestItems/ClamshellPearlQuestItem'], [/temple door/i, '2DItems/QuestItems/ZigguratKey'], [/tattoo/i, '2DItems/Currency/Tattoos/TattooBlankClay']];
+  const reward = r => `<span class="rw ${esc(r.kind || '')}">${pic(REWARD_ART.find(([re]) => re.test(r.text))?.[1])}${esc(r.text)}</span>`;
   function renderGuide() {
     const el = document.getElementById('guide'), whoEl = document.getElementById('guide-who');
-    if (!route) { el.innerHTML = '<div class="empty">Couldn\'t load the route.</div>'; return; }
     const people = lastPresence.filter(p => p.character);
     // Every character from the stats; the current one per player takes its live presence,
     // the others their last logged zone (the zone key matches the route's key).
@@ -484,7 +527,7 @@
       chars.push(live || { player: pl.player, character: c.character, level: c.level, zone: last, running: false });
     }
     for (const x of people) if (!chars.some(c => c.player === x.player && c.character === x.character)) chars.push(x);
-    if (!chars.length) { el.innerHTML = '<div class="empty">Start POE2 with GamezNET running and the guide follows your zone.</div>'; whoEl.innerHTML = ''; return; }
+    if (!chars.length) { el.innerHTML = '<div class="empty">Start POE2 with GamezNET running and the guide follows your zone.</div>'; whoEl.innerHTML = ''; guideChar = null; return; }
     const ckey = x => x.player + ':' + x.character;
     if (!guideFor || !chars.some(c => ckey(c) === guideFor)) guideFor = ckey(people.find(x => x.player === builds?.me) || chars.find(x => x.player === builds?.me) || chars[0]);
     const p = chars.find(x => ckey(x) === guideFor);
@@ -493,6 +536,8 @@
     whoEl.innerHTML = chars.length > 1
       ? `<select id="guide-sel">${chars.map(x => `<option value="${esc(ckey(x))}"${ckey(x) === guideFor ? ' selected' : ''}>${esc(x.player)} · ${esc(x.character)}</option>`).join('')}</select>`
       : `${esc(p.player)} · ${esc(p.character)}`;
+    guideChar = { player: p.player, character: p.character, level: p.level };
+    if (!route) { el.innerHTML = '<div class="empty">Couldn\'t load the route.</div>'; return; }
     let prev = null; try { prev = Number(localStorage.getItem(lastAtKey(who))); } catch {}
     const live = p.zone ? findZone(p.zone, Number.isFinite(prev) ? prev : null) : null;
     if (live != null) { try { localStorage.setItem(lastAtKey(who), String(live)); } catch {} }
@@ -514,10 +559,14 @@
       const ls = dl ? `, ${Math.abs(dl)} level${Math.abs(dl) === 1 ? '' : 's'} ${dl > 0 ? 'higher' : 'lower'}` : '';
       return `${esc(o.player)}'s ${esc(o.character)} is ${zs}${ls}.`;
     }).filter(Boolean);
-    el.innerHTML = `${catchup.length ? `<div class="gz-catch">${catchup.join(' ')}</div>` : ''}<div class="gz-head"><div class="zn">${esc(z.name)}</div><div class="zl">${esc(z.act.label)}${z.level ? ` · area ${esc(z.level)}` : ''}</div></div>
+    // One block per act; click one to jump to its start.
+    const acts = [...new Set(flatZones.map(q => q.act))], an = acts.indexOf(z.act), inAct = flatZones.filter(q => q.act === z.act);
+    el.className = 'act' + (an + 1);
+    const strip = `<div class="gz-act">${acts.map((a, n) => `<button data-nav="act${flatZones.findIndex(q => q.act === a)}" class="act${n + 1}${n < an ? ' past' : n === an ? ' on' : ''}" style="--p:${Math.round(100 * (inAct.indexOf(z) + 1) / inAct.length)}%"${n === an ? ' aria-current="step"' : ''}>${esc(a.label)}</button>`).join('')}</div>`;
+    el.innerHTML = `${strip}${catchup.length ? `<div class="gz-catch">${catchup.join(' ')}</div>` : ''}<div class="gz-head"><div class="zn">${esc(z.name)}</div><div class="zl">${esc(z.act.label)}${z.level ? ` · area ${esc(z.level)}` : ''}</div></div>
       <div class="gz-sub">${where}</div>${warn}
       <ul class="gz-tasks">${z.tasks.map(t => `<li class="${ticks.has(t.id) ? 'done' : ''}${t.optional ? ' opt' : ''}"${auto.has(t.id) && !manual.has(t.id) && !unticks.has(t.id) ? ' title="Ticked from the game log"' : ''}><input type="checkbox" data-t="${esc(t.id)}"${ticks.has(t.id) ? ' checked' : ''}${mine ? '' : ' disabled title="Only the player can tick their own guide"'}>
-        <span><span class="t">${tok(t.text)}</span>${(t.rewards || []).map(r => `<span class="rw ${esc(r.kind || '')}">${esc(r.text)}</span>`).join('')}${t.note ? `<span class="sub2">${tok(t.note)}</span>` : ''}</span></li>`).join('')}</ul>
+        <span><span class="t">${tok(t.text)}</span>${(t.rewards || []).map(reward).join('')}${t.note ? `<span class="sub2">${tok(t.note)}</span>` : ''}</span></li>`).join('')}</ul>
       ${(z.notes || []).map(n => `<div class="gz-note">${tok(n.text)}</div>`).join('')}
       ${z.next && z.source !== 'exiled' ? `<div class="gz-note">Next: ${esc(z.next)}</div>` : ''}
       <div class="gz-nav"><button data-nav="-1"${guideAt <= 0 ? ' disabled' : ''}>◀ ${esc(flatZones[guideAt - 1]?.name || '')}</button>
@@ -537,43 +586,136 @@
     }
     const b = e.target.closest('button[data-nav]'); if (!b) return;
     if (b.dataset.nav === 'live') { guidePinned = false; }
+    else if (b.dataset.nav.startsWith('act')) { guidePinned = true; guideAt = Number(b.dataset.nav.slice(3)); }
     else { guidePinned = true; guideAt = Math.max(0, Math.min(flatZones.length - 1, guideAt + Number(b.dataset.nav))); }
     renderGuide();
   };
-  document.getElementById('guide-who').onchange = e => { if (e.target.id === 'guide-sel') { guideFor = e.target.value; guidePinned = false; renderGuide(); } };
+  document.getElementById('guide-who').onchange = e => { if (e.target.id === 'guide-sel') { guideFor = e.target.value; guidePinned = false; renderGuide(); renderNow(); } };
 
-  // Builds: one per character, pasted by its owner as a Path of Building code
-  // or pobb.in link. Everyone sees the summary; only the owner can change it.
-  let builds = null, pasting = null, buildErr = {}, lastChars = [];
-  const gemLine = sk => {
-    const act = sk.gems.filter(g => !g.support), sup = sk.gems.filter(g => g.support);
-    return `<div>${act.map(g => `<b>${esc(g.name)}</b>${g.level ? ` ${esc(g.level)}` : ''}`).join(', ') || '<b>?</b>'}${sup.length ? ` <span class="sup">+ ${sup.map(g => esc(g.name.replace(/ Support$/, ''))).join(', ')}</span>` : ''}</div>`;
+  // Builds: a library the whole group shares (poe2-builds.js), and the build each
+  // character follows. The game log doesn't say what is equipped, so the player picks.
+  let builds = null, lastChars = [], openBuild = null, openFile = {}, openStage = {}, classFilter = '', form = null, libMsg = null;
+  const details = new Map(), nowCache = new Map();   // id -> {updatedAt, data}; file:level:updatedAt -> data
+  const ckeyOf = (p, c) => p + '|' + c;
+  const currentOf = (p, c) => builds?.current.find(x => x.player === p && x.character === c) || null;
+  const buildOf = id => builds?.builds.find(b => b.id === id) || null;
+  const myChars = () => lastChars.filter(c => c.player === builds?.me);
+  const kindText = f => f.kind === 'pob' ? 'Path of Building' : f.leveling === 'stages' ? 'changes by level' : f.leveling === 'unlocks' ? 'one build, some levels marked' : 'one finished build';
+  // Pictures come from a community mirror of the game's files. One that doesn't load just disappears.
+  const ART = 'https://repoe-fork.github.io/poe2/Art/';
+  let art = { gems: {}, uniques: {} };
+  const pic = p => p ? `<img src="${esc(ART + encodeURI(p))}.webp" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '';
+  const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k) ? o[k] : null;
+  const gem = (name, main) => { const a = own(art.gems, name); return `<span class="gem ${a?.[0] || ''}${main ? ' main' : ''}">${pic(a?.[1])}${esc(name)}</span>`; };
+  const unique = name => `<span class="uq">${pic(own(art.uniques, name))}${esc(name)}</span>`;
+  const rangeTag = e => e.to < 100 ? `<i class="rg">${e.from}–${e.to}</i>` : e.from > 1 ? `<i class="rg">from ${e.from}</i>` : '';
+  const unk = e => e.known === false ? ' <i class="rg bad" title="This gem id is not in the current patch\'s data">not in current patch</i>' : '';
+  const inStage = (e, st) => e.from <= st.from && e.to >= st.to ? { ...e, from: 0 } : e;
+  const skillLine = s => `<div><div class="skr">${gem(s.name, true)}${s.level ? ` ${esc(s.level)}` : ''}${unk(s)}${s.from ? rangeTag(s) : ''}${s.supports.length ? `<span class="sup skr">+ ${s.supports.map(x => `<span>${gem(x.name)}${unk(x)}${x.from ? rangeTag(x) : ''}</span>`).join('')}</span>` : ''}</div>${s.text ? `<div class="tx">${esc(s.text)}</div>` : ''}</div>`;
+  const slotName = s => esc(s.slot.replace(/(\D)1$/, '$1').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/(\D)(\d)$/, '$1 $2'));
+  const slotLines = (slots, ranges) => slots.filter(s => s.unique || s.text).map(s => `<div><span class="sl">${slotName(s)}</span>${ranges ? rangeTag(s) : ''} ${s.unique ? unique(s.unique) : ''}${s.text ? `<div class="tx">${esc(s.text)}</div>` : ''}</div>`).join('');
+  // Passive trees on the page: drawn after each render, opened with a click (tree.js).
+  const trees = new Map();   // key -> what GznTree.open needs
+  const treeCard = (key, o) => { trees.set(key, o); return window.GznTree ? `<canvas class="tcard" data-tree="${key}" role="button" tabindex="0" aria-label="Open the passive tree"></canvas>` : ''; };
+  function drawTrees(root) {
+    root.querySelectorAll('canvas[data-tree]').forEach(cv => {
+      const o = trees.get(cv.dataset.tree), s = o.stages[o.stage];
+      GznTree.preview(cv, { cls: o.cls, asc: o.asc, ids: s.ids, ws: s.ws, before: o.stage > 0 ? o.stages[o.stage - 1].ids : null });
+    });
+  }
+  const openTree = e => { const k = e.target.closest?.('[data-tree]')?.dataset.tree; if (k && (e.type === 'click' || e.key === 'Enter')) { GznTree.open(trees.get(k)); return true; } };
+  document.addEventListener('click', openTree); document.addEventListener('keydown', openTree);
+  const stagesOf = f => f.stages.map(s => ({ from: s.from, to: s.to, ids: s.passives.ids || [], ws: s.passives.ws }));
+  const passiveLines = p => {
+    const row = (t, l, k) => l.length ? `<div><span class="sl">${t}</span> ${l.map(x => `<span class="tnd ${k}">${esc(x)}</span>`).join(', ')}</div>` : '', ws = Object.keys(p.ws || {}).length;
+    return `<div><span class="sl">Points</span> ${p.count} passive${p.count === 1 ? '' : 's'}${ws ? ` (${ws} on weapon set points)` : ''}${p.ascCount ? `, ${p.ascCount} ascendancy` : ''}</div>${row('Keystones', p.keystones, 'kk')}${row('Notables', p.notables, 'kn')}${row('Ascendancy', p.ascendancy, 'kn')}${p.unknown ? `<div class="tx">${p.unknown} passive${p.unknown === 1 ? ' is' : 's are'} not in the current patch (made for an older one).</div>` : ''}`;
   };
+
+  function stageHtml(f, b) {
+    if (f.broken) return '<div class="empty">This file can\'t be read any more. Upload it again.</div>';
+    const i = Math.min(openStage[f.id] ?? 0, f.stages.length - 1), st = f.stages[i], gear = slotLines(st.slots, f.stages.length < 2);
+    const note = f.leveling === 'stages' ? (f.passivesLeveled ? '' : 'Only the gems change by level here; the passives are the finished tree.')
+      : f.leveling === 'unlocks' ? `One build, with the level some things start at.${f.passivesLeveled ? '' : ' The passives are the finished tree, not a leveling order.'}` : 'One finished build, without leveling steps.';
+    return `${f.stages.length > 1 ? `<div class="stg">${f.stages.map((s, n) => `<button data-stage="${n}"${n === i ? ' class="on"' : ''}>${s.from === 1 && s.to === 100 ? 'All levels' : `${s.from}–${s.to}`}</button>`).join('')}</div>` : ''}
+      ${note ? `<div class="sub">${note}</div>` : ''}
+      <h4>Skills${st.skillsFrom ? ` <span>the file lists none past level ${st.skillsFrom}, so these are the last ones</span>` : ''}</h4><div class="sk">${st.skills.map(s => skillLine(st.skillsFrom || f.stages.length < 2 ? s : { ...inStage(s, st), supports: s.supports.map(x => inStage(x, st)) })).join('') || '<div class="sub">None listed.</div>'}</div>
+      <h4>Passives ${i > 0 ? '<span>green is new in this stage, red is refunded; click to open</span>' : '<span>click the tree to open it</span>'}</h4>${treeCard('lib' + f.id, { title: b.title, cls: b.class, stages: stagesOf(f), stage: i })}<div class="sk">${passiveLines(st.passives)}</div>
+      ${gear ? `<h4>Gear</h4><div class="sk grid2">${gear}</div>` : ''}`;
+  }
+  const field = (k, label, v, ph = '') => `<label>${label}<input data-f="${k}" value="${esc(v || '')}" placeholder="${esc(ph)}" maxlength="400"></label>`;
+  function formHtml() {
+    const b = form.id ? buildOf(form.id) : null;
+    const input = `<label>.build file<input type="file" data-file accept=".build,.json,.txt"></label>
+      <label>or paste a Path of Building code or pobb.in link<textarea data-f="content" spellcheck="false"></textarea></label>`;
+    const tree = form.mode === 'plan' && GznTree.data();
+    const body = form.mode === 'plan' ? (tree ? `<label>Ascendancy<select data-f="asc">${Object.keys(tree.starts).sort().map(c => `<optgroup label="${esc(c)}">${Object.entries(tree.asc).filter(([, a]) => a.cls === c).map(([id, a]) => `<option value="${esc(id)}">${esc(a.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+        <div class="sub">Plans the passive tree. Gems and gear can't be edited here yet: to keep those, open a build and use the planner on it.</div>` : '<div class="sub">Loading the tree…</div>')
+      : form.mode === 'add' ? `${input}${field('title', 'Name (empty: the name in the file)')}${field('label', 'What this file is', '', 'Leveling, Endgame, ...')}${field('link', 'Guide link')}${field('patch', 'Game patch', '', '1.0')}`
+      : form.mode === 'file' ? `${input}${field('label', 'What this file is', '', 'Leveling, Endgame, ...')}`
+      : form.mode === 'refile' ? `${input}${field('label', 'What this file is', form.label)}<div class="sub">Leave the file and the code empty to only rename it. New content changes the build for everyone who follows it.</div>`
+      : `${field('title', 'Name', b?.title)}${field('author', 'Author', b?.author)}${field('link', 'Guide link', b?.link)}${field('patch', 'Game patch', b?.patch)}
+        <label>Class<select data-f="class"><option value="">Unknown</option>${builds.classes.map(c => `<option${c === b?.class ? ' selected' : ''}>${c}</option>`).join('')}</select></label>`;
+    return `<div class="bform">${body}${form.err ? `<div class="err">${esc(form.err)}</div>` : ''}<div class="act"><button data-submit="1"${form.mode === 'plan' && !tree ? ' disabled' : ''}>${form.mode === 'plan' ? 'Open planner' : form.mode === 'add' ? 'Add to library' : 'Save'}</button><button data-cancel="1">Cancel</button></div></div>`;
+  }
+  function detailHtml(b) {
+    const d = details.get(b.id)?.data;
+    if (!d) return '<div class="empty">Loading…</div>';
+    const f = d.files.find(x => x.id === openFile[b.id]) || d.files[0], mine = myChars();
+    const here = c => { const u = currentOf(c.player, c.character); return u?.buildId === b.id && u.fileId === f.id; };
+    return `${d.files.length > 1 ? `<div class="stg">${d.files.map(x => `<button data-openfile="${x.id}"${x.id === f.id ? ' class="on"' : ''}>${esc(x.label)}</button>`).join('')}</div>` : ''}
+      <div class="sub">${esc(f.label)}: ${kindText(f)} · updated ${ago(f.updatedAt)}</div>
+      <div class="act">${mine.length ? `<select data-use="${f.id}"><option value="">Use for…</option>${mine.map(c => `<option value="${esc(c.character)}"${here(c) ? ' disabled' : ''}>${esc(c.character)} (${esc(c.class || '?')} ${esc(c.level ?? '?')})${here(c) ? ': using it' : ''}</option>`).join('')}</select>` : ''}
+        <button data-get="${f.id}">${f.kind === 'build' ? 'Download .build' : 'Copy PoB code'}</button>
+        ${f.broken ? '' : `<button data-plan="${f.id}">${b.mine && f.kind === 'build' ? 'Edit in planner' : 'Copy into planner'}</button>`}
+        ${b.link ? `<a class="btn" href="${esc(b.link)}" target="_blank" rel="noopener noreferrer">Open guide</a>` : ''}</div>
+      ${f.kind === 'build' ? '<div class="sub">To see it in game, put the file in Documents\\My Games\\Path of Exile 2\\BuildPlanner.</div>' : ''}
+      ${stageHtml(f, b)}
+      ${b.mine ? `<div class="act own">${form?.id === b.id ? '' : `<button data-form="edit">Edit details</button><button data-form="refile" data-fid="${f.id}" data-label="${esc(f.label)}">Replace or rename file</button><button data-form="file">Add another file</button>${d.files.length > 1 ? `<button data-rmfile="${f.id}">Remove file</button>` : ''}<button data-rm="${b.id}">Remove build</button>`}</div>` : ''}
+      ${form?.id === b.id ? formHtml() : ''}`;
+  }
   function renderBuilds(chars) {
-    const el = document.getElementById('builds');
-    if (!builds) { el.innerHTML = '<div class="empty">Couldn\'t load builds.</div>'; return; }
-    const key = (p, c) => p + '|' + c;   // HTML attributes can't carry NUL
-    const byKey = new Map(builds.builds.map(b => [key(b.player, b.character), b]));
-    if (!chars.length) { el.innerHTML = '<div class="empty">No characters yet.</div>'; return; }
-    el.innerHTML = chars.map(c => {
-      const k = key(c.player, c.character), b = byKey.get(k), mine = c.player === builds.me, s = b?.build;
-      const head = `<div class="name">${esc(c.player)} · ${esc(c.character)}<small>${esc(s?.ascendancy || c.class || s?.class || '')}</small></div>`;
-      let body = '';
-      if (s) {
-        const skills = s.skills.filter(sk => sk.gems.some(g => !g.support));
-        const main = skills.filter(sk => sk.main), rest = skills.filter(sk => !sk.main);
-        body = `<div class="sub">Path of Building: ${esc(s.class || '?')}${s.ascendancy ? ' / ' + esc(s.ascendancy) : ''}${s.level ? `, level ${esc(s.level)}` : ''}${s.nodes ? `, ${esc(s.nodes)} passives` : ''} · updated ${ago(b.updatedAt)}</div>
-          <div class="sk">${[...main, ...rest].slice(0, 6).map(gemLine).join('')}</div>
-          ${s.items.length ? `<div class="gear">${s.items.map(i => `<span class="${esc(i.rarity || '')}" title="${esc(i.slot)}${i.base ? ': ' + esc(i.base) : ''}">${esc(i.name)}</span>`).join('')}</div>` : ''}`;
-      } else body = `<div class="sub">${mine ? 'No build yet. Export from Path of Building (Import/Export Build → Generate) and paste the code.' : 'No build shared yet.'}</div>`;
-      const acts = [];
-      if (b) acts.push(`<button data-copy="${esc(k)}">Copy PoB code</button>`);
-      if (b?.source) acts.push(`<button data-open="${esc(b.source)}">Open pobb.in</button>`);
-      if (mine) acts.push(`<button data-paste="${esc(k)}">${b ? 'Update' : 'Add build'}</button>`);
-      if (mine && b) acts.push(`<button data-clear="${esc(k)}">Remove</button>`);
-      const paste = pasting === k ? `<div class="paste"><textarea id="pob-in" placeholder="Path of Building code or pobb.in link"></textarea><div class="act"><button data-save="${esc(k)}">Save</button><button data-cancel="1">Cancel</button></div></div>` : '';
-      return `<div class="bd ${cls(c.class || s?.class)}">${head}${body}<div class="act">${acts.join('')}</div>${paste}${buildErr[k] ? `<div class="err">${esc(buildErr[k])}</div>` : ''}</div>`;
-    }).join('');
+    const who = document.getElementById('using'), el = document.getElementById('builds');
+    if (!builds) { who.innerHTML = el.innerHTML = '<div class="empty">Couldn\'t load builds.</div>'; return; }
+    const top = form?.mode === 'add' || form?.mode === 'plan';
+    document.getElementById('lib-add').style.display = document.getElementById('lib-plan').style.display = top ? 'none' : '';
+    if (!window.GznTree) document.getElementById('lib-plan').style.display = 'none';
+    who.innerHTML = chars.length ? chars.map(c => {
+      const u = currentOf(c.player, c.character), b = u && buildOf(u.buildId), mine = c.player === builds.me, f = b?.files.find(x => x.id === u.fileId);
+      const body = b ? `<div><button class="lnk" data-show="${b.id}" data-fid="${u.fileId}">${esc(b.title)}</button>${b.files.length > 1 && !mine ? ` · ${esc(f?.label)}` : ''}</div>
+          <div class="sub skr">${(f?.skills || []).map(s => gem(s)).join('')}</div><div class="sub">following since ${new Date(u.since * 1000).toLocaleDateString()}</div>
+          ${u.mismatch ? `<div class="warn">This is a ${esc(b.class)} build; ${esc(c.character)} is another class.</div>` : ''}`
+        : `<div class="sub">No build picked.${mine ? ' Open one below and choose "Use for…".' : ''}</div>`;
+      const acts = mine && b ? `<div class="act">${b.files.length > 1 ? `<select data-setfile="${esc(c.character)}" data-bid="${b.id}" aria-label="File in use">${b.files.map(x => `<option value="${x.id}"${x.id === u.fileId ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}</select>` : ''}<button data-stop="${esc(c.character)}">Stop following</button></div>` : '';
+      return `<div class="bd ${cls(c.class)}"><div class="name">${esc(c.player)} · ${esc(c.character)}<small>${esc(c.class || '')} ${esc(c.level ?? '')}</small></div>${body}${acts}</div>`;
+    }).join('') : '<div class="empty">No characters yet.</div>';
+    const classes = [...new Set(builds.builds.map(b => b.class).filter(Boolean))].sort();
+    if (classFilter && !classes.includes(classFilter)) classFilter = '';
+    document.getElementById('lib-class').innerHTML = `<option value="">All classes</option>${classes.map(c => `<option${c === classFilter ? ' selected' : ''}>${esc(c)}</option>`).join('')}`;
+    const list = builds.builds.filter(b => !classFilter || b.class === classFilter);
+    el.innerHTML = `${libMsg ? `<div class="${libMsg.ok ? 'okmsg' : 'err'}">${esc(libMsg.text)}</div>` : ''}${top ? formHtml() : ''}${list.map(b => {
+      const open = openBuild === b.id;
+      return `<div class="bd ${cls(b.class)}" data-build="${b.id}"><button class="bh" data-toggle="${b.id}" aria-expanded="${open}"><span class="name">${esc(b.title)}<small>${esc(b.ascendancy || b.class || '')}</small></span><span class="sub">${open ? '▲' : '▼'}</span></button>
+        ${b.skills.length ? `<div class="sub skr">${b.skills.map(s => gem(s)).join('')}</div>` : ''}<div class="sub">${[b.author ? `by ${esc(b.author)}` : '', b.patch ? `patch ${esc(b.patch)}` : '', `added by ${esc(b.addedBy)} ${ago(b.createdAt)}`, b.files.length > 1 ? `${b.files.length} files` : ''].filter(Boolean).join(' · ')}</div>
+        ${b.users.length ? `<div class="us">${b.users.map(u => `<span class="pill grp">${esc(u.player)} · ${esc(u.character)}</span>`).join('')}</div>` : ''}
+        ${open ? `<div class="bdet">${detailHtml(b)}</div>` : ''}</div>`;
+    }).join('') || (form ? '' : '<div class="empty">No builds yet. Add a .build file (Mobalytics and other guide sites offer them) or a Path of Building code.</div>')}`;
+    drawTrees(el);
+  }
+  // The planner: on a file of an own build it can save over it; anyone can save a copy.
+  async function openPlanner(fileId) {
+    const b = buildOf(openBuild), f = details.get(openBuild).data.files.find(x => x.id === fileId);
+    const raw = f.kind === 'build' ? JSON.parse((await get(`/api/poe2/library/file/${f.id}/raw`)).content) : null, over = b.mine && f.kind === 'build';
+    plannerFor({ title: b.title, cls: b.class, asc: raw?.ascendancy, stages: stagesOf(f), stage: openStage[f.id] || 0 }, raw, over ? raw.name : `${b.title} (copy)`.slice(0, 80),
+      over ? [['file', 'Save'], ['new', 'Save as new build']] : [['new', 'Save as new build']], f);
+  }
+  function plannerFor(view, raw, name, saves, f) {
+    GznTree.open({ ...view, plan: { raw, name, saves, save: async (key, build) => {
+      const content = JSON.stringify(build, null, 1);
+      if (key === 'file') await post(`/api/poe2/library/file/${f.id}/edit`, { content });
+      else { const r = await post('/api/poe2/library', { content, title: build.name, label: f?.label || 'Plan' }); openBuild = r.id; openFile[r.id] = r.fileId; classFilter = ''; }
+      form = null; libMsg = { ok: true, text: `${build.name} saved.` };
+      await refreshBuilds(true);
+    } } });
   }
   async function post(p, body) {
     const r = await fetch(API + p, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(GZN_TOKEN ? { 'X-Token': GZN_TOKEN } : {}) }, body: JSON.stringify(body) });
@@ -581,29 +723,136 @@
     if (!r.ok) throw new Error(j.error || String(r.status));
     return j;
   }
-  document.getElementById('builds').onclick = async e => {
-    const t = e.target.closest('button'); if (!t) return;
-    const d = t.dataset, split = k => { const i = k.indexOf('|'); return [k.slice(0, i), k.slice(i + 1)]; };
-    const redraw = () => renderBuilds(lastChars);
-    if (d.paste) { pasting = d.paste; delete buildErr[d.paste]; redraw(); document.getElementById('pob-in')?.focus(); return; }
-    if (d.cancel) { pasting = null; redraw(); return; }
-    if (d.open) { window.open(d.open, '_blank', 'noopener'); return; }
-    if (d.copy) {
-      const [player, character] = split(d.copy);
-      try { const j = await get(`/api/poe2/build/code?player=${encodeURIComponent(player)}&character=${encodeURIComponent(character)}`); await navigator.clipboard.writeText(j.code); t.textContent = 'Copied'; }
-      catch { t.textContent = 'Copy failed'; }
-      return;
-    }
-    const k = d.save || d.clear; if (!k) return;
-    const [, character] = split(k);
+  async function loadDetail(id) {
+    const b = buildOf(id); if (!b) return;
+    const hit = details.get(id);
+    if (hit && hit.updatedAt === b.updatedAt) return;
+    try { details.set(id, { updatedAt: b.updatedAt, data: await get('/api/poe2/library/' + id) }); } catch { libMsg = { text: 'Couldn\'t open that build.' }; openBuild = null; }
+  }
+  async function refreshBuilds(fresh) {
+    if (fresh) details.clear();   // own change: two edits in one second share an updatedAt
+    builds = await get('/api/poe2/library');
+    if (openBuild && !buildOf(openBuild)) openBuild = null;
+    if (openBuild) await loadDetail(openBuild);
+    renderBuilds(lastChars); renderPlayers([...lastPresence]); renderStats(); renderNow();
+  }
+  // Runs an action, then shows the result or the server's reason.
+  async function act(fn, okText) {
+    libMsg = null;
+    try { await fn(); libMsg = okText ? { ok: true, text: okText } : null; await refreshBuilds(true); }
+    catch (e) { libMsg = { text: e.message }; renderBuilds(lastChars); }
+  }
+  async function useBuild(character, buildId, fileId) {
+    libMsg = null;
     try {
-      if (d.clear) await post('/api/poe2/build', { character, clear: true });
-      else { t.disabled = true; t.textContent = 'Saving…'; await post('/api/poe2/build', { character, code: document.getElementById('pob-in')?.value || '' }); pasting = null; }
-      delete buildErr[k];
-      builds = await get('/api/poe2/builds');
-    } catch (err) { buildErr[k] = err.message; }
-    redraw();
+      const r = await post('/api/poe2/current', { character, buildId, fileId });
+      libMsg = buildId ? { ok: !r.mismatch, text: `${character} now follows ${buildOf(buildId)?.title || 'this build'}.${r.mismatch ? ' Careful: it is for another class.' : ''}` } : null;
+      await refreshBuilds();
+    } catch (e) { libMsg = { text: e.message }; renderBuilds(lastChars); }
+  }
+  async function submitForm(root) {
+    const v = {}; root.querySelectorAll('[data-f]').forEach(i => { v[i.dataset.f] = i.value.trim(); });
+    if (form.mode === 'plan') {
+      const a = GznTree.data().asc[v.asc]; form = null; renderBuilds(lastChars);
+      return plannerFor({ title: a.name, cls: a.cls, asc: v.asc, stages: [{ from: 1, to: 100, ids: [], ws: {} }], stage: 0 }, null, `${a.name} plan`, [['new', 'Save to library']], null);
+    }
+    const file = root.querySelector('[data-file]')?.files[0], keep = form;
+    try {
+      if (file) { if (file.size > 512 * 1024) throw new Error('That file is too big (512 KB at most)'); v.content = await file.text(); }
+      if (form.mode === 'edit') await post(`/api/poe2/library/${form.id}/edit`, v);
+      else if (form.mode === 'refile') await post(`/api/poe2/library/file/${form.fileId}/edit`, v);
+      else {
+        if (!v.content) throw new Error('Choose a .build file or paste a code first');
+        const r = await post('/api/poe2/library', { ...v, buildId: form.id || undefined });
+        openBuild = r.id; openFile[r.id] = r.fileId;
+      }
+      form = null; libMsg = null;
+      await refreshBuilds(true);
+    } catch (e) {
+      // Show the reason without wiping what was typed or the chosen file.
+      if (!form) { libMsg = { text: e.message }; renderBuilds(lastChars); return; }
+      form = keep;
+      let box = root.querySelector('.err'); if (!box) { box = document.createElement('div'); box.className = 'err'; root.querySelector('.act').before(box); }
+      box.textContent = e.message;
+      const s = root.querySelector('[data-submit]'); s.disabled = false; s.textContent = form.mode === 'add' ? 'Add to library' : 'Save';
+    }
+  }
+  const pane = document.querySelector('[data-pane="builds"]');
+  pane.onclick = async e => {
+    const t = e.target.closest('button'); if (!t || !builds) return;
+    const d = t.dataset, redraw = () => renderBuilds(lastChars);
+    const open = async id => { openBuild = id; form = null; redraw(); if (id) { await loadDetail(id); redraw(); } };
+    if (t.id === 'lib-add') { form = { mode: 'add' }; libMsg = null; redraw(); return; }
+    if (t.id === 'lib-plan') { form = { mode: 'plan' }; libMsg = null; redraw(); GznTree.load().then(redraw, () => { form = null; libMsg = { text: 'Couldn\'t load the passive tree.' }; redraw(); }); return; }
+    if (d.plan) { try { await openPlanner(Number(d.plan)); } catch { libMsg = { text: 'Couldn\'t open the planner.' }; redraw(); } return; }
+    if (d.toggle) { libMsg = null; return open(openBuild === Number(d.toggle) ? null : Number(d.toggle)); }
+    if (d.show) { classFilter = ''; openFile[d.show] = Number(d.fid); await open(Number(d.show)); pane.querySelector(`[data-build="${d.show}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
+    if (d.openfile) { openFile[openBuild] = Number(d.openfile); if (form) form = null; return redraw(); }
+    if (d.stage) { const det = details.get(openBuild).data; openStage[(det.files.find(x => x.id === openFile[openBuild]) || det.files[0]).id] = Number(d.stage); return redraw(); }
+    if (d.form) { form = { mode: d.form, id: openBuild, fileId: Number(d.fid) || null, label: d.label }; return redraw(); }
+    if (d.cancel) { form = null; return redraw(); }
+    if (d.submit) { t.disabled = true; t.textContent = 'Saving…'; return submitForm(t.closest('.bform')); }
+    if (d.stop) return useBuild(d.stop, null);
+    if (d.rm || d.rmfile) {
+      if (!t.dataset.sure) { t.dataset.sure = '1'; t.textContent = 'Click again to remove'; return; }
+      return d.rm ? act(() => post(`/api/poe2/library/${d.rm}/remove`, {}), 'Build removed.') : act(() => post(`/api/poe2/library/file/${d.rmfile}/remove`, {}), 'File removed.');
+    }
+    if (d.get) {
+      try {
+        const j = await get(`/api/poe2/library/file/${d.get}/raw`);
+        if (j.kind === 'pob') { await navigator.clipboard.writeText(j.content); t.textContent = 'Copied'; return; }
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([j.content], { type: 'application/octet-stream' })); a.download = j.filename;
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+        t.textContent = 'Downloaded';
+      } catch { t.textContent = 'Failed'; }
+    }
   };
+  pane.onchange = e => {
+    const t = e.target, d = t.dataset;
+    if (t.id === 'lib-class') { classFilter = t.value; renderBuilds(lastChars); }
+    else if (d.use && t.value) useBuild(t.value, openBuild, Number(d.use));
+    else if (d.setfile) useBuild(d.setfile, Number(d.bid), Number(t.value));
+  };
+
+  // Leveling tab: the followed build at the level of the character the guide shows.
+  let guideChar = null, ordOpen = false;
+  async function renderNow() {
+    const el = document.getElementById('now'), sub = document.getElementById('now-sub'), p = guideChar;
+    const u = p && currentOf(p.player, p.character), b = u && buildOf(u.buildId), f = b?.files.find(x => x.id === u.fileId);
+    sub.textContent = p ? `${p.character}${p.level ? `, level ${p.level}` : ''}` : '';
+    if (!builds) { el.innerHTML = '<div class="empty">Couldn\'t load builds.</div>'; return; }
+    if (!f) { el.innerHTML = `<div class="empty">${p ? `${esc(p.character)} has no build picked. ${p.player === builds.me ? 'Pick one in the Builds tab.' : ''}` : 'No character yet.'}</div>`; return; }
+    const key = `${f.id}:${p.level || 1}:${f.updatedAt}`;
+    if (!nowCache.has(key)) {
+      try { nowCache.set(key, await get(`/api/poe2/library/file/${f.id}/now?level=${p.level || 1}`)); } catch { el.innerHTML = '<div class="empty">Couldn\'t load this build.</div>'; return; }
+      if (guideChar !== p && ckeyOf(guideChar?.player, guideChar?.character) !== ckeyOf(p.player, p.character)) return;   // switched while loading
+    }
+    const n = nowCache.get(key), x = n.next;
+    const pts = s => [...s.notable.map(q => `<b class="tnd kn">${esc(q)}</b>`), ...s.small.map(q => `${q.n > 1 ? q.n + '× ' : ''}${esc(q.name)}`), ...(s.unknown ? [`${s.unknown} not in the current patch`] : [])].join(', ');
+    const diff = (t, s) => s.count ? `<div><span class="sl">${t} ${s.count}</span> ${pts(s)}</div>` : '';
+    const note = n.leveling === 'none' ? 'This file has no leveling steps: it is the finished build, so treat it as the goal.'
+      : !n.passivesLeveled ? 'This file gives levels for gems or gear only. The passives are the finished tree, not a leveling order.' : '';
+    const gear = slotLines(n.slots, false), ts = n.thisStage, ids = n.passives.ids || [], tree = { title: `${b.title}, level ${n.level}`, cls: b.class };
+    const card = treeCard('now', { ...tree, stages: ts && n.stageStart > 1 ? [{ from: 1, to: n.stageStart - 1, ids: ts.before, ws: {} }, { from: n.stageStart, to: x ? x.level - 1 : 100, ids, ws: n.passives.ws }] : [{ from: 1, to: 100, ids, ws: n.passives.ws }], stage: ts && n.stageStart > 1 ? 1 : 0 });
+    el.innerHTML = `<div class="bd ${cls(b.class)}"><div class="name">${esc(b.title)}<small>${esc(b.files.length > 1 ? f.label : b.ascendancy || b.class || '')}</small></div>
+      ${u.mismatch ? `<div class="warn">This is a ${esc(b.class)} build; ${esc(p.character)} is another class.</div>` : ''}${p.level ? '' : '<div class="sub">Level unknown until the next level-up, so this shows level 1.</div>'}${note ? `<div class="sub">${note}</div>` : ''}
+      <h4>Gems now${n.skillsFrom ? ` <span>last listed at level ${n.skillsFrom}</span>` : ''}</h4><div class="sk">${n.skills.map(s => skillLine({ ...s, from: 0, supports: s.supports.map(y => ({ ...y, from: 0 })) })).join('') || '<div class="sub">None listed.</div>'}</div>
+      ${n.thisStage ? `<h4>Passives for this stage <span>since level ${n.stageStart}; click the tree to open it</span></h4>${card}<div class="sk">${diff('Take', n.thisStage.add)}${diff('Refund', n.thisStage.remove)}<div class="tx">${n.passives.count} in total by the end of this stage${n.passives.ascCount ? `, plus ${n.passives.ascCount} ascendancy` : ''}.</div></div><details data-ord><summary>Suggested order for these points</summary><div class="ord sub">Loading…</div></details>`
+        : `<h4>Passives <span>the finished tree; click to open it</span></h4>${card}<details data-ord><summary>Suggested order</summary><div class="ord sub">Loading…</div></details><details><summary>Keystones and notables</summary><div class="sk">${passiveLines(n.passives)}</div></details>`}
+      ${x ? `<h4>Next change <span>at level ${x.level}</span></h4><div class="sk">
+        ${x.skillsAdd.map(s => `<div class="skr"><span class="sl add">Add</span> ${gem(s.name, true)}${s.supports.length ? `<span class="sup skr">+ ${s.supports.map(q => gem(q)).join('')}</span>` : ''}</div>`).join('')}
+        ${x.skillsDrop.length ? `<div class="skr"><span class="sl drop">Drop</span> ${x.skillsDrop.map(q => gem(q)).join('')}</div>` : ''}
+        ${x.supports.map(s => `<div class="skr">${gem(s.skill, true)}<span class="sup skr">${[...s.add.map(q => `<span><span class="sl add">+</span> ${gem(q)}</span>`), ...s.drop.map(q => `<span><span class="sl drop">−</span> ${gem(q)}</span>`)].join('')}</span></div>`).join('')}
+        ${diff('Take', x.passives.add)}${diff('Refund', x.passives.remove)}${slotLines(x.slots, false)}</div>` : n.leveling === 'none' ? '' : '<div class="sub">No more changes after this in the file.</div>'}
+      ${gear ? `<details${n.leveling === 'stages' ? ' open' : ''}><summary>Gear</summary><div class="sk grid2">${gear}</div></details>` : ''}</div>`;
+    drawTrees(el);
+    const ord = el.querySelector('[data-ord]');
+    if (ord) {
+      ord.open = ordOpen; ord.ontoggle = () => { ordOpen = ord.open; };
+      try { await GznTree.load(); const s = GznTree.state({ cls: b.class, ids, before: ts?.before }); ord.querySelector('.ord').innerHTML = s.steps.length ? `Worked out by GamezNET, nearest notable first. The file itself gives no order.${GznTree.orderHtml(s.steps, s.cls)}` : 'Nothing new to take in this stage.'; }
+      catch { ord.remove(); }
+    }
+  }
 
   // Plain-language notes per orb, written for GamezNET (not copied from a guide).
   // use: spend while leveling. save: keep or trade. later: endgame crafting.
@@ -699,15 +948,19 @@
   window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
   showTab(location.hash.slice(1));
 
+  let artIn = false;
   async function load() {
     let inGame = 0;
+    if (!artIn) { try { art = await get('/api/poe2/art'); artIn = true; } catch { } }
+    try { builds = await get('/api/poe2/library'); } catch { }   // first: the player cards name each build
     try { lastPresence = (await get('/api/poe2/presence')).players || []; inGame = renderPlayers([...lastPresence]); }
     catch (e) { document.getElementById('players').innerHTML = `<div class="empty">${e.message === 'auth' ? 'Sign in to GamezNET to see players.' : 'Couldn\'t load players.'}</div>`; }
     try { lastFeed = (await get('/api/poe2/feed?limit=30')).events || []; } catch {}
     try { stats = await get('/api/poe2/stats'); } catch { }
-    try { builds = await get('/api/poe2/builds'); } catch { }
     if (!route) { try { route = await get('/api/poe2/route'); buildZoneIndex(); } catch { } }
+    if (openBuild && !form) await loadDetail(openBuild);
     renderGuide();
+    renderNow();
     renderFeed(lastFeed);   // after the route, for likely bosses
     renderStats();
     try { econ = await get('/api/poe2/economy'); } catch { }
@@ -721,13 +974,18 @@
 </script>
 <script>
   // Full screen: the host app floats this page over a blurred backdrop (same as WoW).
+  // Opened on its own, without that app around it, the page uses the browser's full screen.
   (() => {
     const b = document.getElementById('fs-btn');
     function setFull(on) {
       document.body.classList.toggle('fs', on);
       b.textContent = on ? '\u2715 Exit full screen' : '\u26F6 Full screen';
       try { if (window.parent !== window) window.parent.gznGameFullscreen?.(on, window); } catch (_) {}
+      if (window.parent !== window) return;
+      if (on) document.documentElement.requestFullscreen?.().catch(() => setFull(false));
+      else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     }
+    document.addEventListener('fullscreenchange', () => { if (window.parent === window && !document.fullscreenElement && document.body.classList.contains('fs')) setFull(false); });
     b.onclick = () => setFull(!document.body.classList.contains('fs'));
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('fs')) setFull(false); });
     window.addEventListener('message', e => { if (e.data && e.data.gznFullscreen === false && document.body.classList.contains('fs')) setFull(false); });

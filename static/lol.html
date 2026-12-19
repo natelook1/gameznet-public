@@ -128,7 +128,7 @@
   .pcs .pg { color:#e8c66a; font-weight:600; }
   .rk i.wst, i.wst { font-style:normal; font-size:.85em; font-weight:700; letter-spacing:.3px; color:#5fe0a0; background:rgba(60,200,130,.14); border:1px solid rgba(60,200,130,.45); border-radius:8px; padding:0 5px; }
   .sbm { text-align:center; } .sbm span { font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); } .kbar { height:8px; border-radius:4px; background:#c8414f; overflow:hidden; margin-bottom:4px; } .kbar i { display:block; height:100%; background:#3d8bff; transition:width .6s; }
-  .lv2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; } @media (max-width:900px){ .lv2 { grid-template-columns:1fr; } }
+  .lv2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
   .side h4 { margin:0 0 6px; font-size:11px; letter-spacing:.1em; text-transform:uppercase; } .side.t100 h4 { color:#6cb6ff; } .side.t200 h4 { color:#ff7b86; }
   .pr { position:relative; display:grid; grid-template-columns:auto auto minmax(0,1fr) auto auto auto; gap:10px; align-items:center; padding:7px 10px; margin-bottom:6px; border-radius:9px; overflow:hidden;
     background:linear-gradient(90deg, #0d141ccc 30%, #0d141cf2 60%), var(--spl) 0 22% / 60% auto no-repeat, #0d141c; border:1px solid #1d2733; }
@@ -149,7 +149,6 @@
   .kbyw .kbx { font-style:normal; color:#ffd36b; text-shadow:0 0 6px #ff3b4f; font-size:1.05em; }
   .card.live .kbyw img, body.bigmode .card.live.big .pn .kbyw img { width:18px !important; height:18px !important; border-radius:50%; border:1px solid #ff4d5e; opacity:1 !important; filter:none !important; }
   .kbyw b { text-decoration:none; font-weight:600; font-size:inherit; white-space:nowrap; }
-  body.bigmode .card.live.big .pn .kbyw img { width:26px !important; height:26px !important; }
   @keyframes kbyin { from { transform:scale(0); } to { transform:scale(1); } }
   .pr.kflash .pc { animation:kpunch .9s ease-out; } @keyframes kpunch { 0% { transform:scale(1); filter:drop-shadow(0 0 0 #f0d58c); } 25% { transform:scale(1.14); filter:drop-shadow(0 0 14px #f0d58c); } 100% { transform:scale(1); filter:none; } }
   .pr.dflash { animation:dfl 2.5s ease-out; } @keyframes dfl { 0% { background-color:#ff3b4f88; box-shadow:0 0 26px #ff3b4f99; } 100% { } }
@@ -163,7 +162,7 @@
   .evlog { display:flex; gap:8px; overflow-x:auto; margin:-4px 0 12px; padding-bottom:4px; } .ev { flex:0 0 auto; display:flex; align-items:center; gap:5px; font-size:12px; background:#0d141c; border:1px solid #1d2733; border-radius:8px; padding:4px 9px; }
   .ev.t100 { border-left:3px solid #3d8bff; } .ev.t200 { border-left:3px solid #c8414f; } .ev .et { color:var(--muted); font-size:10.5px; margin-right:2px; } .ev img { width:20px; height:20px; border-radius:4px; }
   .ev .evc { border-radius:50%; } .kx { color:#ff7b86; } .mk { color:#f0d58c; }
-  body.bigmode .card.live.big .evlog { flex-direction:row; } body.bigmode .card.live.big .ev { font-size:15px; } body.bigmode .card.live.big .ev img { width:28px; height:28px; } body.bigmode .card.live.big .pn img.role { width:22px; height:22px; }
+  body.bigmode .card.live.big .evlog { flex-direction:row; } body.bigmode .card.live.big .ev { font-size:15px; } body.bigmode .card.live.big .ev img { width:28px; height:28px; }
   .bt { margin-top:10px; } .bt-h { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:8px; }
   .btcs { display:flex; gap:4px; flex-wrap:wrap; } .btc { width:26px; height:26px; border-radius:50%; cursor:pointer; opacity:.45; border:2px solid transparent; } .btc.on { opacity:1; border-color:#c8aa6e; }
   .btc.t100 { box-shadow:0 2px 0 #3d8bff; } .btc.t200 { box-shadow:0 2px 0 #c8414f; } .btg { width:100%; height:40px; display:block; } .btgl { font-size:11px; margin:2px 0 8px; }
@@ -177,36 +176,12 @@
   body.bigmode .card.live.big .sp-t { font-size:17px; padding:5px 16px; } body.bigmode .card.live.big .spawns { --chip:48px; }
   .oic { width:18px; height:18px; vertical-align:-4px; filter:drop-shadow(0 0 2px #000); } .ev img.oic { width:20px; height:20px; border-radius:0; }
   body.bigmode .card.live.big .oic { width:26px; height:26px; }
-  /* Full screen on a portrait (vertical) monitor: lane-matched rows (Top vs Top, ...), two-line
-     player cells (stats, then items) so names fit, and no stretched rows leaving empty space. */
-  @media (orientation: portrait) {
-    body.bigmode .card.live.big .lv2 { flex:1; min-height:0; display:grid; grid-template-columns:1fr 1fr; grid-template-rows:auto repeat(5, minmax(0, 1fr)); column-gap:12px; row-gap:10px; }
-    body.bigmode .card.live.big .lv2 > .side { display:contents !important; }
-    body.bigmode .card.live.big .side.t100 h4 { grid-column:1; grid-row:1; } body.bigmode .card.live.big .side.t200 h4 { grid-column:2; grid-row:1; }
-    body.bigmode .card.live.big .side.t100 .pr { grid-column:1; grid-row:var(--r); } body.bigmode .card.live.big .side.t200 .pr { grid-column:2; grid-row:var(--r); }
-    body.bigmode .card.live.big .pr { flex:none; max-height:none !important; height:auto !important; margin:0; padding:10px 14px; align-content:center; gap:6px 10px;
-      grid-template-columns:auto auto minmax(0,1fr) auto !important; grid-template-areas:'pc sp pn pn' 'pc sp pk cs' 'it it it it' !important; grid-template-rows:auto auto auto !important; }
-    body.bigmode .card.live.big .pr .pn b { white-space:normal !important; overflow:visible !important; } body.bigmode .card.live.big .pr .pk { justify-self:start; text-align:left; }
-    body.bigmode .card.live.big .pr .pc { grid-area:pc; } body.bigmode .card.live.big .pr .psp { grid-area:sp; } body.bigmode .card.live.big .pr .pn { grid-area:pn; }
-    body.bigmode .card.live.big .pr .pk { grid-area:pk; } body.bigmode .card.live.big .pr .pcs { grid-area:cs; } body.bigmode .card.live.big .pr .pit { grid-area:it; justify-content:flex-start; flex-wrap:nowrap; }
-    body.bigmode .card.live.big .pr { background-size:auto, 80% auto, auto; }
-    body.bigmode .card.live.big .pc img { width:clamp(64px, 5.5vh, 110px) !important; height:clamp(64px, 5.5vh, 110px) !important; }
-    body.bigmode .card.live.big .pc em { font-size:14px !important; padding:3px 7px !important; }
-    body.bigmode .card.live.big .psp img { width:clamp(26px, 2.2vh, 40px) !important; height:clamp(26px, 2.2vh, 40px) !important; }
-    body.bigmode .card.live.big .pn b { font-size:clamp(18px, 1.6vh, 28px) !important; } body.bigmode .card.live.big .pn span { font-size:clamp(13px, 1.1vh, 18px) !important; }
-    body.bigmode .card.live.big .pk b { font-size:clamp(24px, 2.3vh, 40px) !important; } body.bigmode .card.live.big .pk span { font-size:clamp(12px, 1vh, 16px) !important; }
-    body.bigmode .card.live.big .pcs b { font-size:clamp(20px, 1.8vh, 32px) !important; } body.bigmode .card.live.big .pcs span { font-size:clamp(12px, 1vh, 16px) !important; }
-    body.bigmode .card.live.big .pit img, body.bigmode .card.live.big .pit i { width:clamp(34px, 3.2vh, 58px) !important; height:clamp(34px, 3.2vh, 58px) !important; }
-    body.bigmode .card.live.big img.role { width:clamp(20px, 1.8vh, 30px) !important; height:clamp(20px, 1.8vh, 30px) !important; }
-    body.bigmode .card.live.big .scoreb { grid-template-columns:1fr minmax(240px, 1.2fr) 1fr; }
-  }
   em.rk { display:block; font-style:normal; font-size:11px; color:var(--muted); margin-top:2px; background:none; padding:0; border-radius:0; white-space:normal; line-height:1.5; }
-  em.rk > * { white-space:nowrap; } em.rk i.wst { display:inline-block; line-height:1.3; }
-  .pn .rk b, body.bigmode .card.live.big .pn .rk b { display:inline !important; font-size:inherit !important; white-space:nowrap !important; color:var(--text); } .rk i { font-style:normal; } .rk i.k-good { color:#5fe0c6; } .rk i.k-bad { color:#ff7b86; }
+  em.rk > :not(.rkx), .rkx > * { white-space:nowrap; } em.rk .rkx { font-size:inherit; } em.rk i.wst { display:inline-block; line-height:1.3; }
+  .rk b { font-size:inherit; color:var(--text); } .rk i { font-style:normal; } .rk i.k-good { color:#5fe0c6; } .rk i.k-bad { color:#ff7b86; }
   .rk .rkc { width:16px; height:16px; vertical-align:-4px; margin-right:3px; }
   .rk .t-iron, .rk .t-bronze { color:#b58b6a; } .rk .t-silver { color:#c4ccd6; } .rk .t-gold { color:#f0d58c; } .rk .t-platinum { color:#5fe0c6; }
   .rk .t-emerald { color:#4fd18b; } .rk .t-diamond { color:#8ab8ff; } .rk .t-master { color:#c88bff; } .rk .t-grandmaster { color:#ff7b86; } .rk .t-challenger { color:#ffe08a; }
-  body.bigmode .card.live.big .rk { font-size:clamp(12px, 1vh, 16px); }
   .buff { display:inline-flex; align-items:center; gap:4px; margin:0 6px; padding:3px 8px 3px 4px; border-radius:14px; font-size:13px;
     background:linear-gradient(90deg, #6b2fd6aa, #3a1a7a88); border:1px solid #b28cff; box-shadow:0 0 10px #b28cff66; animation:bglow 2s ease-in-out infinite; }
   .buff.b-elder { background:linear-gradient(90deg, #2a6f8aaa, #123a4a88); border-color:#8ad8ff; box-shadow:0 0 10px #8ad8ff66; }
@@ -258,18 +233,70 @@
   .pcs b { font-size:14px; } .k-hi { color:#f0d58c; } .k-good { color:#5fe0c6; } .k-low { color:#e8a0a0; } .k-bad { color:#ff7b86; } .pk span i { font-style:normal; margin:0; color:inherit; } .pk span i.k-hi { color:#f0d58c; } .pk span i.k-good { color:#5fe0c6; } .pk span i.k-low { color:#e8a0a0; } .pk span i.k-bad { color:#ff7b86; }
   .pit { display:flex; gap:3px; align-items:center; } .pit img, .pit i { width:26px; height:26px; border-radius:5px; background:#141d28; display:block; border:1px solid #1d2733; }
   .pit .tr { margin-left:5px; } .pit .tr img, .pit .tr i { border-radius:50%; }
-  /* Normal card: two lines per player (stats, then items) so names get room; full screen keeps one line. */
-  body:not(.bigmode) .pr { grid-template-columns:auto auto minmax(0,1fr) auto auto; grid-template-areas:'pc sp pn pk cs' 'pc sp it it it'; row-gap:4px; }
-  body:not(.bigmode) .pr .pc { grid-area:pc; } body:not(.bigmode) .pr .psp { grid-area:sp; } body:not(.bigmode) .pr .pn { grid-area:pn; }
-  body:not(.bigmode) .pr .pk { grid-area:pk; } body:not(.bigmode) .pr .pcs { grid-area:cs; } body:not(.bigmode) .pr .pit { grid-area:it; justify-content:flex-end; }
-  body:not(.bigmode) .pit img, body:not(.bigmode) .pit i { width:22px; height:22px; }
-  @media (max-width:600px) { .pr { grid-template-columns:auto minmax(0,1fr) auto; } .psp, .pcs { display:none; } .pit { grid-column:1 / -1; } .scoreb { grid-template-columns:1fr; } }
-  body.bigmode .card.live.big { display:flex; flex-direction:column; } body.bigmode .card.live.big .lv2 { flex:1; } body.bigmode .card.live.big .side { display:flex; flex-direction:column; }
-  body.bigmode .card.live.big .pr { flex:1; max-height:150px; padding:10px 16px; gap:16px; } body.bigmode .card.live.big .pc img { width:64px; height:64px; }
-  body.bigmode .card.live.big .psp img { width:28px; height:28px; } body.bigmode .card.live.big .pn b { font-size:20px; } body.bigmode .card.live.big .pn span { font-size:14px; }
-  body.bigmode .card.live.big .pk b { font-size:24px; } body.bigmode .card.live.big .pk span, body.bigmode .card.live.big .pcs span { font-size:13px; } body.bigmode .card.live.big .pcs b { font-size:20px; }
-  body.bigmode .card.live.big .pit img, body.bigmode .card.live.big .pit i { width:40px; height:40px; } body.bigmode .card.live.big .sbn { font-size:54px; } body.bigmode .card.live.big .ob { font-size:20px; } body.bigmode .card.live.big .ob b { font-size:18px; }
-  body.bigmode .card.live.big { position:fixed; inset:0; z-index:50; margin:0; border-radius:0; overflow:auto; padding:24px 32px; background:#070b11; }
+  @media (max-width:600px) { .scoreb { grid-template-columns:1fr; } }
+  body.bigmode .card.live.big { display:flex; flex-direction:column; } body.bigmode .card.live.big .side { display:flex; flex-direction:column; }
+  body.bigmode .card.live.big .sbn { font-size:54px; } body.bigmode .card.live.big .ob { font-size:20px; } body.bigmode .card.live.big .ob b { font-size:18px; }
+  /* Player tiles (reworked 2026-12-18). Every line has a fixed height and stays on one line, so a kill
+     chip, streak, rank or new item never changes a tile's height or moves its neighbours. Sizes are the
+     variables below. In full screen each tile is a size container and they follow the tile's own
+     height and width (cqh / cqw), not the window's, so the content always fits. */
+  .card.live { container:lolcard / inline-size; }
+  .pr { --nf:14px; --cf:11.5px; --rf:11px; --kf:16px; --sf:10.5px; --gf:14px; --it:20px; --pcw:42px; --spw:19px; --lf:10px;
+    grid-template-columns:auto auto minmax(0,1fr) auto; grid-template-areas:'pc sp pn cs' 'pc sp rk cs' 'ft ft ft ft'; gap:3px 8px; }
+  .pr .pc { grid-area:pc; } .pr .psp { grid-area:sp; } .pr .pn { grid-area:pn; } .pr .prk { grid-area:rk; } .pr .pcs { grid-area:cs; }
+  .pr .pk { grid-area:ft; justify-self:start; text-align:left; } .pr .pit { grid-area:ft; justify-self:end; }
+  .pr .pc img { width:var(--pcw); height:var(--pcw); } .pr .pc em { font-size:var(--lf); } .pr .psp img { width:var(--spw); height:var(--spw); }
+  .pr .pn img.role { width:calc(var(--nf) * 1.15); height:calc(var(--nf) * 1.15); margin:0 .35em 0 0; }
+  .pr .pn > b { font-size:var(--nf); line-height:1.25; }
+  .pr .pn > span { display:block; clear:left; height:1.5em; font-size:var(--cf); line-height:1.5; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pr .pn > span span { font-size:inherit; color:inherit; }
+  .pr .pn .kbyw { height:1.4em; line-height:1; padding:0 .5em 0 .3em; vertical-align:top; color:#ffb3bb; } .pr .pn .kbyw b { display:inline; font-size:inherit; line-height:1; overflow:visible; }
+  .card.live .pr .pn .kbyw img { width:1.15em !important; height:1.15em !important; }
+  .pr .prk { min-width:0; height:1.5em; font-size:var(--rf); line-height:1.5; } .pr .prk em.rk { margin:0; font-size:inherit; line-height:inherit; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pr .prk .rkc { width:1.35em; height:1.35em; vertical-align:-.3em; } .pr .prk .muted { font-size:inherit; } .pr .prk i.wst { line-height:1.15; }
+  .pr .pk > b { font-size:var(--kf); } .pr .pk > b .dn { font-size:inherit; color:#ff7b86; } .pr .pk > span, .pr .pcs > span { font-size:var(--sf); } .pr .pcs > b { font-size:var(--gf); }
+  .pr .pit img, .pr .pit > i, .pr .pit .tr i { width:var(--it); height:var(--it); }
+  /* Normal card: a compact tile. Spells, KDA / KP, CS per minute, gold, win rate and mastery are full screen only. */
+  body:not(.bigmode) .pr { --pcw:46px; --kf:15px; --gf:12.5px; grid-template-columns:auto minmax(0,1fr) auto; grid-template-areas:'pc pn pk' 'pc it cs'; gap:5px 10px; }
+  body:not(.bigmode) .pr .psp, body:not(.bigmode) .pr .pk > span, body:not(.bigmode) .pr .pcs > span, body:not(.bigmode) .pr .rkx { display:none; }
+  body:not(.bigmode) .pr .pk { grid-area:pk; align-self:start; justify-self:end; } body:not(.bigmode) .pr .pit { grid-row:2; grid-column:2 / -1; justify-self:start; }
+  body:not(.bigmode) .pr .prk { grid-area:pk; align-self:end; justify-self:end; }
+  body:not(.bigmode) .pr .pcs { justify-self:end; }
+  body:not(.bigmode) .pr .pcs > b::after { content:' CS'; font-weight:400; font-size:10.5px; color:var(--muted); }
+  @container lolcard (max-width:640px) { body:not(.bigmode) .pr { --it:18px; } }
+  @container lolcard (min-width:573px) and (max-width:645px) { body:not(.bigmode) .pr .pn .kbyw img + b { display:none; } }   /* two narrow columns: the killer's icon alone */
+  @container lolcard (max-width:572px) { .lv2 { grid-template-columns:1fr; } }
+  .evlog { min-height:34px; scrollbar-width:none; } .evlog::-webkit-scrollbar { display:none; }
+  body.bigmode .card.live.big .lv2 { flex:1 0 auto; } body.bigmode .card.live.big .evlog { min-height:46px; flex:none; } body.bigmode .card.live.big .scoreb { flex:none; }
+  /* The build path grows all game: in full screen it scrolls sideways instead of wrapping and squeezing the tiles. */
+  body.bigmode .card.live.big .btl { flex-wrap:nowrap; overflow-x:auto; min-height:44px; scrollbar-width:none; } body.bigmode .card.live.big .btm { flex:none; }
+  @media (min-width:600px) {
+    body.bigmode .card.live.big .pr { container:loltile / size; }
+    body.bigmode .card.live.big .pr .pit { gap:.7cqw; } body.bigmode .card.live.big .pr .psp { gap:2px; }
+  }
+  @container loltile (max-width:640px) and (max-height:100px) { .pr .pn .kbyw img + b { display:none !important; } }   /* no room: the killer's icon alone (name in the tooltip) */
+  /* Landscape: one line per player. */
+  @media (min-width:600px) and (orientation:landscape) {
+    body.bigmode .card.live.big .pr { flex:1 1 0; min-height:76px; max-height:150px; padding:8px 14px; gap:0 12px; align-content:center;
+      --nf:clamp(13px, min(24cqh, 3cqw), 30px); --cf:clamp(11px, min(16cqh, 2.1cqw), 20px); --rf:clamp(11px, min(14cqh, 1.5cqw), 18px); --kf:min(30cqh, 3.2cqw); --sf:clamp(10px, min(15cqh, 1.6cqw), 16px);
+      --gf:min(25cqh, 2.8cqw); --it:min(50cqh, 4cqw); --pcw:min(76cqh, 8cqw); --spw:min(36cqh, 3.7cqw); --lf:clamp(10px, 14cqh, 14px);
+      grid-template-columns:auto auto minmax(0,1fr) auto auto auto; grid-template-areas:'pc sp pn pk cs it' 'pc sp rk pk cs it'; }
+    body.bigmode .card.live.big .pr .pk { grid-area:pk; justify-self:end; text-align:right; } body.bigmode .card.live.big .pr .pit { grid-area:it; }
+  }
+  /* Portrait (a vertical monitor): lane-matched rows (Top vs Top, ...), stats then items. */
+  @media (min-width:600px) and (orientation:portrait) {
+    body.bigmode .card.live.big .lv2 { grid-template-columns:1fr 1fr; grid-template-rows:auto repeat(5, minmax(176px, 1fr)); gap:10px 12px; }
+    body.bigmode .card.live.big .lv2 > .side { display:contents; }
+    body.bigmode .card.live.big .side h4 { grid-row:1; margin:0; } body.bigmode .card.live.big .side .pr { grid-row:var(--r); }
+    body.bigmode .card.live.big .side.t100 > * { grid-column:1; } body.bigmode .card.live.big .side.t200 > * { grid-column:2; }
+    body.bigmode .card.live.big .pr { margin:0; padding:10px 14px; gap:2px 10px; align-content:space-evenly; background-size:auto, 80% auto, auto;
+      --nf:clamp(14px, min(11.5cqh, 5.6cqw), 40px); --cf:clamp(11px, min(8cqh, 4cqw), 26px); --rf:clamp(11px, min(7.2cqh, 3.3cqw), 24px); --kf:min(15.5cqh, 8cqw); --sf:clamp(10px, min(6.5cqh, 3.2cqw), 22px);
+      --gf:min(12cqh, 6cqw); --it:min(23cqh, 12cqw); --pcw:min(38cqh, 21cqw); --spw:min(16cqh, 8.5cqw); --lf:clamp(10px, 5.5cqh, 18px);
+      grid-template-areas:'pc sp pn pn' 'pc sp rk rk' 'pc sp pk cs' 'it it it it'; }
+    body.bigmode .card.live.big .pr .pk { grid-area:pk; } body.bigmode .card.live.big .pr .pit { grid-area:it; justify-self:start; }
+    body.bigmode .card.live.big .scoreb { grid-template-columns:1fr minmax(240px, 1.2fr) 1fr; }
+  }
+  body.bigmode .card.live.big { position:fixed; inset:0; z-index:50; margin:0; border-radius:0; overflow:auto; padding:24px 32px; background:#070b11; } @media (max-width:600px) { body.bigmode .card.live.big { padding:12px; } body.bigmode .card.live.big .sp-t { font-size:14px; padding:4px 10px; } }
   body.bigmode .card.live.big .lv .p { font-size:17px; padding:8px 0; } body.bigmode .card.live.big .lv .p img { width:44px; height:44px; }
   body.bigmode .card.live.big .lv .p .sp { width:24px; height:24px; } body.bigmode .card.live.big .items.lit img, body.bigmode .card.live.big .items.lit i { width:32px !important; height:32px !important; }
   body.bigmode .card.live.big .lk { font-size:16px; } body.bigmode .card.live.big .obj { font-size:16px; padding:8px 12px; } body.bigmode .card.live.big h3 { font-size:16px; }
@@ -938,14 +965,15 @@
       return `<div class="pr t${p.team} ${me(p) ? 'me' : ''} ${f.dead ? 'dead' : ''} ${kill ? 'kflash' : ''} ${died ? 'dflash' : ''} ${st ? 'st' + st : ''}" data-k="${esc(f.riotId)}" style="--r:${ix + 2};--spl:url('${DDR}/img/champion/centered/${key}_0.jpg')">
         ${sparks(f.riotId, st)}<div class="pc" data-f="pc"><img src="${champImg(p.champId)}" alt="" data-tip="c:${p.champId}"><em>${f.level}</em>${f.dead ? `<span class="rs">${f.respawn}</span>` : ''}</div>
         <div class="psp"><img src="${spellImg(p.spells[0])}" alt="" data-tip="s:${p.spells[0]}"><img src="${spellImg(p.spells[1])}" alt="" data-tip="s:${p.spells[1]}"></div>
-        <div class="pn" data-f="pn">${rl < 5 ? `<img class="role" src="https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-clash/global/default/assets/images/position-selector/positions/icon-position-${['top', 'jungle', 'middle', 'bottom', 'utility'][rl]}.png" alt="${ROLE_TXT[rl]}" data-tip="t:${ROLE_TXT[rl]}">` : ''}<b>${rl < 5 ? '' : ''}${esc((p.riotId || 'Hidden').split('#')[0])}</b><span>${esc(champName(p.champId))}${f.dead ? ' · ' + (killedBy(f, F) || '<i class="dd">dead</i>') : ''}${st ? ` · <i class="skb s${st}">${['', '🔥 Killing spree', '⚡ Rampage', '☄ Legendary'][st]} ${sk}</i>` : ''}</span>${rankLine(p.riotId)}</div>
+        <div class="pn" data-f="pn">${rl < 5 ? `<img class="role" src="https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-clash/global/default/assets/images/position-selector/positions/icon-position-${['top', 'jungle', 'middle', 'bottom', 'utility'][rl]}.png" alt="${ROLE_TXT[rl]}" data-tip="t:${ROLE_TXT[rl]}">` : ''}<b>${rl < 5 ? '' : ''}${esc((p.riotId || 'Hidden').split('#')[0])}</b><span>${esc(champName(p.champId))}${f.dead ? ' · ' + (killedBy(f, F) || '<i class="dd">dead</i>') : ''}${st ? ` · <i class="skb s${st}">${['', '🔥 Killing spree', '⚡ Rampage', '☄ Legendary'][st]} ${sk}</i>` : ''}</span></div>
+        <div class="prk" data-f="prk">${rankLine(p.riotId)}</div>
         <div class="pk" data-f="pk"><b class="${kc(kda)}">${f.k}<i>/</i><span class="dn">${f.d}</span><i>/</i>${f.a}</b><span><i class="${kc(kda)}">${kda.toFixed(1)} KDA</i> · <i class="${kp >= 60 ? 'k-hi' : kp >= 45 ? 'k-good' : kp >= 30 ? '' : 'k-bad'}">${kp}% KP</i></span></div>
         <div class="pcs" data-f="pcs"><b>${f.cs}</b><span>${(f.cs / mins).toFixed(1)}/m</span><span class="pg" data-tip="t:${esc(goldTip(f, F))}">~${gk(goldEst(f, F))}</span></div>
         <div class="pit" data-f="pit">${[0,1,2,3,4,5].map(i => !f.items[i] ? '<i></i>' : (newIt.get(f.items[i]) || 0) > now ? `<span class="newit">${itemTag(f.items[i])}</span>` : itemTag(f.items[i])).join('')}<span class="tr">${f.items[6] ? itemTag(f.items[6]) : '<i></i>'}</span></div></div>`; };
     return `<div class="scoreb"><div class="sbt t100"><span class="sbn" data-f="k1">${k1}</span><div class="obs" data-f="o1">${ob(100)}${buffs(F, 100)}</div></div>
         <div class="sbm"><div class="kbar"><i data-w="${share}" style="width:${share}%"></i></div><span>kills</span>${goldBar(F)}${spawnStrip(F)}</div>
         <div class="sbt t200"><div class="obs" data-f="o2">${buffs(F, 200)}${ob(200)}</div><span class="sbn" data-f="k2">${k2}</span></div></div>
-      ${LOG.length ? `<div class="evlog">${LOG.slice(0, 8).map((e, i) => `<div class="ev t${e.team || 0}" data-ek="${esc(e.key)}" style="opacity:${1 - i * 0.09}"><span class="et">${dur(e.t)}</span>${e.html}</div>`).join('')}</div>` : ''}
+      ${`<div class="evlog">${LOG.slice(0, 8).map((e, i) => `<div class="ev t${e.team || 0}" data-ek="${esc(e.key)}" style="opacity:${1 - i * 0.09}"><span class="et">${dur(e.t)}</span>${e.html}</div>`).join('')}</div>`}
       <div class="lv2"><div class="side t100" style="--tg:${F.players.filter(x => x.team === 200 && x.dead).length}"><h4>Blue side</h4>${teams[0].map((p, i) => prow(p, k1, i)).join('')}</div><div class="side t200" style="--tg:${F.players.filter(x => x.team === 100 && x.dead).length}"><h4>Red side</h4>${teams[1].map((p, i) => prow(p, k2, i)).join('')}</div></div>
       ${buildPath(F, [...teams[0], ...teams[1]])}`;
   }
@@ -1090,6 +1118,7 @@
   }
   function wirePath() {
     document.querySelectorAll('#livecard .pr[data-k] .pc').forEach(c => { c.style.cursor = 'pointer'; c.onclick = () => { BPSEL = c.closest('.pr').dataset.k; drawLive(); }; });
+    const bl = BIG && document.querySelector('#livecard .btl'); if (bl && !bl.dataset.sc) { bl.dataset.sc = 1; bl.scrollLeft = bl.scrollWidth; }   // newest item in view
   }
   function wireLive() {
     wirePath();
@@ -1113,7 +1142,7 @@
     const x = RANKS.players[(riotId || '').toLowerCase()]; if (!x) return '';
     const r = x.rank, m = x.mastery, bits = [];
     if (r) { const apex = ['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(r.tier), g = r.w + r.l, wr = g ? Math.round(100 * r.w / g) : 0;
-      bits.push(`<img class="rkc" src="https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-mini-crests/${r.tier.toLowerCase()}.png" alt="">`
+      bits.push(`<img class="rkc" src="https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-mini-crests/${r.tier.toLowerCase()}.svg" alt="">`
         + `<b class="t-${r.tier.toLowerCase()}">${TIER_AB[r.tier] || r.tier}${apex ? '' : DIV_N[r.div] || ''}</b> ${r.lp} LP`);
       bits.push(`<i class="${wr >= 55 ? 'k-good' : wr < 47 ? 'k-bad' : ''}" data-tip="t:${r.w}W ${r.l}L this season${r.queue === 'RANKED_FLEX_SR' ? ' (flex)' : ''}">${wr}% of ${g}</i>`);
       if (r.hot) bits.push('<i class="wst" data-tip="t:Ranked win streak: 3 or more wins in a row">W3+</i>');   // not 🔥: that's the in-game kill spree
@@ -1121,7 +1150,7 @@
     } else bits.push('<span class="muted">Unranked</span>');
     if (m) bits.push(`<i data-tip="t:Mastery ${m.level} on this champion · ${m.points.toLocaleString()} points">M${m.level} ${m.points >= 1000 ? Math.round(m.points / 1000) + 'k' : m.points}</i>`);
     else bits.push('<i class="k-bad" data-tip="t:No mastery on this champion: likely a first game on it">1st time?</i>');
-    return `<em class="rk">${bits.join(' · ')}</em>`;
+    return `<em class="rk">${bits[0]}<span class="rkx"> · ${bits.slice(1).join(' · ')}</span></em>`;   // .rkx: hidden on the compact tile
   }
   async function loadRanks(live) {
     if (!live || !live.gameId || (RANKS.gameId === live.gameId && Object.keys(RANKS.players).length) || Date.now() - RANKS.at < 30000) return;
