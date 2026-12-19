@@ -116,6 +116,7 @@
   #using { display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:10px; }
   #using .bd, .blist .bd { background:var(--card2); border:1px solid var(--border); border-left:3px solid var(--cls, var(--border)); border-radius:10px; padding:10px 12px; min-width:0; }
   #using .bd { display:grid; grid-template-columns:auto minmax(0,1fr); gap:10px; align-items:start; } #using .empty, #using .sub { margin:0; } #using .av { width:40px; height:40px; }
+  #using .chg { background:none; border:0; padding:0 2px; margin-left:4px; color:var(--muted); font:inherit; font-size:11px; cursor:pointer; opacity:.75; } #using .chg:hover, #using .chg:focus-visible { color:var(--text); opacity:1; text-decoration:underline; }
   #using .name, #using .lnk { overflow-wrap:anywhere; } #using .name small { display:block; margin:0; font-size:12px; } #using .act { margin-top:4px; } #using .act > * { font-size:11px; padding:2px 8px; background:var(--bg); } #using .act select { width:100%; }
   .blist { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:12px; }
   .blist .bd { position:relative; display:flex; flex-direction:column; gap:6px; } .blist .bd:hover { border-color:var(--cls, var(--accent)); } .blist .bh { align-items:center; justify-content:flex-start; } .blist .bh::after { content:''; position:absolute; inset:0; border-radius:10px; } .blist .bh:focus-visible { outline:none; } .blist .bh:focus-visible::after { outline:2px solid var(--accent); }
@@ -396,7 +397,7 @@
     renderProgression(chars, many);
     renderTogether(stats?.together || []);
     lastChars = chars;
-    if (!form) renderBuilds(chars);   // don't wipe a half-filled form on the 30 s refresh
+    if (!form && !document.activeElement?.matches?.('[data-pick]')) renderBuilds(chars);   // don't wipe a half-filled form on the 30 s refresh
   }
 
   function renderTogether(pairs) {
@@ -605,7 +606,7 @@
 
   // Builds: a library the whole group shares (poe2-builds.js), and the build each
   // character follows. The game log doesn't say what is equipped, so the player picks.
-  let builds = null, lastChars = [], openBuild = null, openFile = {}, openStage = {}, classFilter = '', form = null, libMsg = null;
+  let builds = null, lastChars = [], openBuild = null, openFile = {}, openStage = {}, classFilter = '', form = null, libMsg = null, changing = null;   // changing: the own character whose build menu is open
   const details = new Map(), nowCache = new Map();   // id -> {updatedAt, data}; file:level:updatedAt -> data
   const ckeyOf = (p, c) => p + '|' + c;
   const currentOf = (p, c) => builds?.current.find(x => x.player === p && x.character === c) || null;
@@ -723,12 +724,13 @@
     if (!window.GznTree) document.getElementById('lib-plan').style.display = 'none';
     who.innerHTML = chars.length ? chars.map(c => {
       const u = currentOf(c.player, c.character), b = u && buildOf(u.buildId), mine = c.player === builds.me, f = b?.files.find(x => x.id === u.fileId);
-      const body = b ? `<div><button class="lnk" data-show="${b.id}" data-fid="${u.fileId}">${esc(b.title)}</button>${b.files.length > 1 && !mine ? ` · ${esc(f?.label)}` : ''}</div>
+      const body = b ? `<div><button class="lnk" data-show="${b.id}" data-fid="${u.fileId}">${esc(b.title)}</button>${b.files.length > 1 && !mine ? ` · ${esc(f?.label)}` : ''}${mine && changing !== c.character ? ` <button class="chg" data-change="${esc(c.character)}" aria-label="Change the build of ${esc(c.character)}">Change</button>` : ''}</div>
           ${u.mismatch ? `<div class="warn">This is a ${esc(b.class)} build; ${esc(c.character)} is another class.</div>` : ''}`
         : mine && builds.builds.length ? '' : '<div class="sub">No build picked.</div>';
       // Builds for the character's class first; another class still works, with a warning.
-      const fits = x => cls(x.class) === cls(c.class), opts = l => l.map(x => `<option value="${x.id}">${esc(x.title)}</option>`).join(''), yes = builds.builds.filter(fits), no = builds.builds.filter(x => !fits(x));
-      const acts = mine && !b ? (builds.builds.length ? `<div class="act"><select data-pick="${esc(c.character)}" aria-label="Build for ${esc(c.character)}"><option value="">Pick a build…</option>${opts(yes)}${no.length ? `<optgroup label="Other classes">${opts(no)}</optgroup>` : ''}</select></div>` : '') : mine ? `<div class="act">${b.files.length > 1 ? `<select data-setfile="${esc(c.character)}" data-bid="${b.id}" aria-label="File in use">${b.files.map(x => `<option value="${x.id}"${x.id === u.fileId ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}</select>` : ''}<button data-stop="${esc(c.character)}">Stop following</button></div>` : '';
+      const fits = x => cls(x.class) === cls(c.class), opts = l => l.map(x => `<option value="${x.id}"${x.id === b?.id ? ' selected' : ''}>${esc(x.title)}</option>`).join(''), yes = builds.builds.filter(fits), no = builds.builds.filter(x => !fits(x));
+      const menu = `<select data-pick="${esc(c.character)}" aria-label="Build for ${esc(c.character)}">${b ? '' : '<option value="">Pick a build…</option>'}${opts(yes)}${no.length ? `<optgroup label="Other classes">${opts(no)}</optgroup>` : ''}${b ? '<option value="none">No build</option>' : ''}</select>`;
+      const acts = mine && !b ? (builds.builds.length ? `<div class="act">${menu}</div>` : '') : mine && (b.files.length > 1 || changing === c.character) ? `<div class="act">${changing === c.character ? menu : ''}${b.files.length > 1 ? `<select data-setfile="${esc(c.character)}" data-bid="${b.id}" aria-label="File in use">${b.files.map(x => `<option value="${x.id}"${x.id === u.fileId ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}</select>` : ''}</div>` : '';
       return `<div class="bd ${cls(c.class)}"${u ? ` title="Following since ${new Date(u.since * 1000).toLocaleDateString()}"` : ''}>${face(c.class)}<div><div class="name">${esc(c.player)} · ${esc(c.character)}<small>${esc(c.class || '')} ${esc(c.level ?? '')}</small></div>${body}${acts}</div></div>`;
     }).join('') : '<div class="empty">No characters yet.</div>';
     const classes = [...new Set(builds.builds.map(b => b.class).filter(Boolean))].sort();
@@ -790,7 +792,7 @@
     libMsg = null;
     try {
       const r = await post('/api/poe2/current', { character, buildId, fileId });
-      libMsg = buildId ? { ok: !r.mismatch, text: `${character} now follows ${buildOf(buildId)?.title || 'this build'}.${r.mismatch ? ' Careful: it is for another class.' : ''}` } : null;
+      libMsg = buildId ? { ok: !r.mismatch, text: `${character} now follows ${buildOf(buildId)?.title || 'this build'}.${r.mismatch ? ' Careful: it is for another class.' : ''}` } : { ok: true, text: `${character} follows no build now.` };
       await refreshBuilds();
     } catch (e) { libMsg = { text: e.message }; renderBuilds(lastChars); }
   }
@@ -857,7 +859,7 @@
     if (d.drop) { form.chosen.parts.splice(Number(d.drop), 1); t.closest('[data-parts]').innerHTML = partsHtml(); return; }
     if (d.cancel) { form = null; return redraw(); }
     if (d.submit) { t.disabled = true; t.textContent = 'Saving…'; return submitForm(t.closest('.bform')); }
-    if (d.stop) return useBuild(d.stop, null);
+    if (d.change) { changing = d.change; redraw(); [...pane.querySelectorAll('[data-pick]')].find(s => s.dataset.pick === changing)?.focus(); return; }
     if (d.rm || d.rmfile) {
       if (!t.dataset.sure) { t.dataset.sure = '1'; t.textContent = 'Click again to remove'; return; }
       return d.rm ? act(() => post(`/api/poe2/library/${d.rm}/remove`, {}), 'Build removed.') : act(() => post(`/api/poe2/library/file/${d.rmfile}/remove`, {}), 'File removed.');
@@ -882,6 +884,10 @@
     const i = f.querySelector('[data-file]'); if (!e.dataTransfer.files.length) return;
     i.files = e.dataTransfer.files; i.dispatchEvent(new Event('change', { bubbles: true }));
   };
+  // Leaving the menu without choosing puts the tile back.
+  const closeMenu = () => { if (changing) { const c = changing; changing = null; renderBuilds(lastChars); return c; } };
+  pane.addEventListener('focusout', e => { if (e.target.dataset?.pick && e.target.dataset.pick === changing) setTimeout(() => { if (document.hasFocus() && !document.activeElement?.matches?.('[data-pick]') && !form) closeMenu(); }, 150); });
+  pane.addEventListener('keydown', e => { if (e.key === 'Escape' && e.target.dataset?.pick) { const c = closeMenu(); if (c) [...pane.querySelectorAll('[data-change]')].find(b => b.dataset.change === c)?.focus(); } });
   pane.oninput = e => {
     if (e.target.dataset.f === 'content') notSure(e.target);
     const i = e.target.dataset.from; if (i === undefined || !form?.chosen) return;
@@ -895,7 +901,7 @@
     if ('file' in d && window.GznMerge && form) { form.reading = chooseFiles(t); return; }
     if (t.id === 'lib-class') { classFilter = t.value; renderBuilds(lastChars); }
     else if (d.use && t.value) useBuild(t.value, openBuild, Number(d.use));
-    else if (d.pick && t.value) useBuild(d.pick, Number(t.value));
+    else if (d.pick && t.value) { changing = null; useBuild(d.pick, t.value === 'none' ? null : Number(t.value)); }
     else if (d.setfile) useBuild(d.setfile, Number(d.bid), Number(t.value));
   };
 
