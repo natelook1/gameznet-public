@@ -5562,6 +5562,21 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     } catch {}
   }
 
+  // Steam news bodies mix BBCode and HTML; the list only needs a short plain-text preview.
+  const _newsEsc = s => String(s || '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  function _newsText(raw) {
+    const html = String(raw || '')
+      .replace(/\[(img|video|previewyoutube)\b[^\]]*\][\s\S]*?\[\/\1\]/gi, ' ')
+      .replace(/\[\/?(?:p|b|i|u|s|h[1-6]|url|list|olist|\*|img|video|previewyoutube|quote|code|noparse|spoiler|strike|table|tr|td|th|hr|br|c|color|size|center|left|right|carousel|expand|dynamiclink|emoticon|sticker)(?:[\s=][^\]]*)?\]/gi,
+        t => /^\[\/?(?:b|i|u|s|url|strike|spoiler|noparse|c|color|size)\b/i.test(t) ? '' : ' ')
+      .replace(/\\([\[\]])/g, '$1')
+      .replace(/<(?=\/?(?:p|br|div|li|ul|ol|h[1-6]|tr|td|hr|img)\b)/gi, ' <');
+    const doc = new DOMParser().parseFromString(html, 'text/html');   // inert: nothing loads or runs
+    doc.querySelectorAll('script,style,iframe').forEach(e => e.remove());
+    const text = doc.body.textContent.replace(/\S*\{STEAM_CLAN\w*\}\S*/g, ' ').replace(/\s+/g, ' ').trim();
+    return text.length > 300 ? text.slice(0, 300).trimEnd() + '…' : text;
+  }
+
   async function loadSteamNews(appids) {
     const el = document.getElementById('steam-news-list');
     if (!appids?.length) { el.innerHTML = '<div class="online-empty">○ No running servers</div>'; return; }
@@ -5572,14 +5587,16 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       }));
       const appidToName = {};
       for (const s of (_serverList || [])) if (s.steam_appid) appidToName[s.steam_appid] = s.name;
-      const items = results.flat().sort((a, b) => b.date - a.date).slice(0, 8);
+      const russian = n => /\p{Script=Cyrillic}/u.test(n.title) || /\.ru\b/i.test(n.feedname);
+      const items = results.flat().filter(n => !russian(n)).sort((a, b) => b.date - a.date).slice(0, 8);
       if (!items.length) { el.innerHTML = '<div class="online-empty">○ No news available</div>'; return; }
       el.innerHTML = items.map(n => {
         const gameName = appidToName[appids[results.findIndex(r => r.includes(n))]] || '';
+        const text = _newsText(n.contents), url = /^https?:\/\//i.test(n.url) ? n.url : '#';
         return `<div class="steam-news-item">
-          ${gameName ? `<div class="steam-news-game">${gameName}</div>` : ''}
-          <div class="steam-news-title"><a href="${n.url}" target="_blank" rel="noopener">${n.title}</a></div>
-          ${n.contents ? `<div class="steam-news-excerpt">${n.contents}</div>` : ''}
+          ${gameName ? `<div class="steam-news-game">${_newsEsc(gameName)}</div>` : ''}
+          <div class="steam-news-title"><a href="${_newsEsc(url)}" target="_blank" rel="noopener">${_newsEsc(n.title)}</a></div>
+          ${text ? `<div class="steam-news-excerpt">${_newsEsc(text)}</div>` : ''}
         </div>`;
       }).join('');
     } catch { el.innerHTML = '<div class="online-empty">○ Could not load news</div>'; }
