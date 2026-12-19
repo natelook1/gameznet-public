@@ -111,6 +111,8 @@
   .libbar { display:flex; gap:6px; flex-wrap:wrap; }
   .bform { display:grid; gap:8px; padding:10px 0; } .bform label { display:grid; gap:3px; font-size:12px; color:var(--muted); } .bform .act { display:flex; gap:6px; }
   .bform input, .bform textarea, .bform select { box-sizing:border-box; width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:6px; font:inherit; font-size:12px; padding:5px 7px; } .bform textarea { height:56px; font:11px monospace; }
+  .bform .parts { font-size:12px; } .bform .parts:empty { display:none; } .parts .prow { display:grid; grid-template-columns:minmax(0,1fr) auto 64px 52px auto; gap:8px; align-items:center; padding:5px 0; border-bottom:1px solid var(--border); } .parts .prow b { font-weight:400; overflow-wrap:anywhere; } .parts .prow span { color:var(--muted); white-space:nowrap; } .bform .parts .note { color:var(--muted); margin:6px 0; } .bform .parts .skip { color:#e0bf7a; margin:6px 0; }
+  @media (max-width:520px) { .parts .prow { grid-template-columns:auto 64px 1fr auto; } .parts .prow b { grid-column:1/-1; } }
   #builds .err, .bform .err { color:var(--bad); font-size:12px; margin:4px 0; } .okmsg { color:var(--good); font-size:12px; margin:0 0 6px; }
   .bd details { margin-top:10px; font-size:12px; } .bd summary { cursor:pointer; color:var(--muted); }
   #guide-who select { background:var(--card2); color:var(--text); border:1px solid var(--border); border-radius:6px; font:inherit; font-size:11px; padding:1px 4px; text-transform:none; }
@@ -251,6 +253,7 @@
 </div>
 <div class="wrap"><div class="foot">Prices from <a href="https://poe.ninja/poe2/economy" target="_blank" rel="noopener">poe.ninja</a>, hourly. Passive tree from <a href="https://github.com/grindinggear/poe2-skilltree-export" target="_blank" rel="noopener">GGG's export</a>; icons from <a href="https://repoe-fork.github.io/poe2/" target="_blank" rel="noopener">RePoE</a>, &copy; Grinding Gear Games. Player data comes from each player's own Client.txt while GamezNET runs. This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</div></div>
 <script src="poe2-art/tree.js"></script>
+<script src="poe2-art/merge.js"></script>
 <script>
   // Banner embers: ~60 sparks on a canvas, 30 fps, paused while hidden, off with reduced motion.
   (() => {
@@ -643,9 +646,29 @@
       ${gear ? `<h4>Gear</h4><div class="sk grid2">${gear}</div>` : ''}`;
   }
   const field = (k, label, v, ph = '') => `<label>${label}<input data-f="${k}" value="${esc(v || '')}" placeholder="${esc(ph)}" maxlength="400"></label>`;
+  // Several files chosen: which levels each one is for. They are joined into one when saved (merge.js).
+  const partRange = r => r ? (r[1] < r[0] ? 'same level' : `to ${r[1]}`) : '';
+  function partsHtml() {
+    const c = form.chosen; if (!c) return '';
+    const skip = c.skipped.length ? `<div class="skip">Left out: ${c.skipped.map(esc).join('; ')}</div>` : '';
+    if (c.parts.length < 2) return skip;
+    const r = GznMerge.ranges(c.parts);
+    return `${c.parts.map((p, i) => `<div class="prow"><b>${esc(p.name)}</b><span>from level</span><input type="number" min="1" max="100" data-from="${i}" value="${p.from ?? ''}" aria-label="First level of ${esc(p.name)}"><span data-to="${i}">${partRange(r[i])}</span><button data-drop="${i}">Remove</button></div>`).join('')}
+      <div class="note">These become one guide that changes by level. The files don't say which levels they are for, so the numbers are a guess from their names: check them first.</div>${skip}`;
+  }
+  // Reads the chosen files right away, so their levels can be checked before saving.
+  async function chooseFiles(input) {
+    const mine = form, box = input.closest('.bform').querySelector('[data-parts]');
+    mine.chosen = null; mine.chooseErr = null; box.innerHTML = ''; input.closest('.bform').querySelector(':scope > .err')?.remove();
+    if (!input.files.length) return;
+    try { const c = await GznMerge.read([...input.files]); if (form === mine) mine.chosen = c; }
+    catch (e) { if (form === mine) { mine.chooseErr = e.message; box.innerHTML = `<div class="err">${esc(e.message)}</div>`; } return; }
+    if (form === mine && box.isConnected) box.innerHTML = partsHtml();
+  }
   function formHtml() {
     const b = form.id ? buildOf(form.id) : null;
-    const input = `<label>.build file<input type="file" data-file accept=".build,.json,.txt"></label>
+    const many = !!window.GznMerge;
+    const input = `<label>${many ? '.build file, or all the files of one guide (a zip works too)' : '.build file'}<input type="file" data-file${many ? ' multiple accept=".build,.json,.txt,.zip"' : ' accept=".build,.json,.txt"'}></label><div class="parts" data-parts>${partsHtml()}</div>
       <label>or paste a Path of Building code or pobb.in link<textarea data-f="content" spellcheck="false"></textarea></label>`;
     const tree = form.mode === 'plan' && GznTree.data();
     const body = form.mode === 'plan' ? (tree ? `<label>Ascendancy<select data-f="asc">${Object.keys(tree.starts).sort().map(c => `<optgroup label="${esc(c)}">${Object.entries(tree.asc).filter(([, a]) => a.cls === c).map(([id, a]) => `<option value="${esc(id)}">${esc(a.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>
@@ -758,7 +781,14 @@
     }
     const file = root.querySelector('[data-file]')?.files[0], keep = form;
     try {
-      if (file) { if (file.size > 512 * 1024) throw new Error('That file is too big (512 KB at most)'); v.content = await file.text(); }
+      if (file && window.GznMerge) {
+        await form.reading;
+        if (form.chooseErr) throw new Error(form.chooseErr);
+        const c = form.chosen;
+        if (!c.parts.length && !c.text) throw new Error('Choose the files again');
+        v.content = c.parts.length > 1 ? GznMerge.join(c.parts, v.title || c.name) : c.parts[0]?.text ?? c.text;
+        if (c.parts.length > 1) v.label ||= form.mode === 'refile' ? '' : 'All levels';
+      } else if (file) { if (file.size > 512 * 1024) throw new Error('That file is too big (512 KB at most)'); v.content = await file.text(); }
       if (form.mode === 'edit') await post(`/api/poe2/library/${form.id}/edit`, v);
       else if (form.mode === 'refile') await post(`/api/poe2/library/file/${form.fileId}/edit`, v);
       else {
@@ -790,6 +820,7 @@
     if (d.openfile) { openFile[openBuild] = Number(d.openfile); if (form) form = null; return redraw(); }
     if (d.stage) { const det = details.get(openBuild).data; openStage[(det.files.find(x => x.id === openFile[openBuild]) || det.files[0]).id] = Number(d.stage); return redraw(); }
     if (d.form) { form = { mode: d.form, id: openBuild, fileId: Number(d.fid) || null, label: d.label }; return redraw(); }
+    if (d.drop) { form.chosen.parts.splice(Number(d.drop), 1); t.closest('[data-parts]').innerHTML = partsHtml(); return; }
     if (d.cancel) { form = null; return redraw(); }
     if (d.submit) { t.disabled = true; t.textContent = 'Saving…'; return submitForm(t.closest('.bform')); }
     if (d.stop) return useBuild(d.stop, null);
@@ -807,8 +838,16 @@
       } catch { t.textContent = 'Failed'; }
     }
   };
+  pane.oninput = e => {
+    const i = e.target.dataset.from; if (i === undefined || !form?.chosen) return;
+    const parts = form.chosen.parts, n = Number(e.target.value);
+    parts[i].from = e.target.value && Number.isInteger(n) ? n : null;
+    const r = GznMerge.ranges(parts);
+    pane.querySelectorAll('[data-to]').forEach(s => { s.textContent = partRange(r[s.dataset.to]); });
+  };
   pane.onchange = e => {
     const t = e.target, d = t.dataset;
+    if ('file' in d && window.GznMerge && form) { form.reading = chooseFiles(t); return; }
     if (t.id === 'lib-class') { classFilter = t.value; renderBuilds(lastChars); }
     else if (d.use && t.value) useBuild(t.value, openBuild, Number(d.use));
     else if (d.setfile) useBuild(d.setfile, Number(d.bid), Number(t.value));
