@@ -1285,6 +1285,25 @@
     .tab-btn.dc-tab.active .dc-tab-logo { opacity: 1; filter: grayscale(0) drop-shadow(0 2px 6px rgba(88, 101, 242, 0.4)); }
     .tab-btn.dc-tab { display: inline-flex; align-items: center; }
     .game-tab-count.dc-count { background: #5865f2; color: #fff; }
+    /* One line per tab at any window width: icon, name, count. Narrower windows get tighter
+       tabs and a shorter network pill first; below that the row scrolls sideways. */
+    .tab-btn, .tab-btn.dc-tab { display: inline-flex; align-items: center; justify-content: center; flex: none; gap: 6px; white-space: nowrap; line-height: 1.4; }
+    .tab-btn .game-tab-count { margin-left: 0; }
+    .tab-btn .factory-tab-logo { margin-right: 0; }
+    .tab-nav { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+    .tab-nav::-webkit-scrollbar { display: none; }
+    .tab-nav .net-pill { flex: none; white-space: nowrap; align-self: center; }
+    @media (max-width: 1320px) {
+      .tab-btn { padding: 9px 11px; letter-spacing: 1px; }
+      .tab-btn.dc-tab { padding: 9px 12px; }
+      .net-pill-ip { display: none; }
+    }
+    @media (max-width: 1060px) {
+      .tab-nav { padding: 0 12px; }
+      .tab-btn { padding: 9px 8px; letter-spacing: .5px; }
+      .tab-btn.dc-tab { padding: 9px 8px; }
+      .net-pill > span:not(#net-pill-timer) { display: none; }
+    }
     #discord-section {
       display: none; flex-direction: row;
       flex: 1; overflow: hidden; min-height: 0;
