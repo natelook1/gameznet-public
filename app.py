@@ -44,6 +44,7 @@ import wow_addon
 import wow_addon_manager
 import wow_addon_sources
 import wow_combatlog
+import poe2_filter
 import poe2_log
 import lol_client
 import local_address
@@ -276,7 +277,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.23.5"
+VERSION = "1.23.6"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -3555,6 +3556,9 @@ def zomboid_iso():
 @app.route("/poe2")
 def poe2_page():
     return send_from_directory("static", "poe2.html")
+
+# The Loot Filter tab: writes GamezNET.filter into the game's settings folder when the player saves.
+poe2_filter.register(app, os.path.join(os.path.expanduser("~"), ".gameznet_poe2_filter"), _https_ctx, log)
 
 @app.route("/lol")
 def lol_page():

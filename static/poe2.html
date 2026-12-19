@@ -116,7 +116,12 @@
   #using { display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:10px; }
   #using .bd, .blist .bd { background:var(--card2); border:1px solid var(--border); border-left:3px solid var(--cls, var(--border)); border-radius:10px; padding:10px 12px; min-width:0; }
   #using .bd { display:grid; grid-template-columns:auto minmax(0,1fr); gap:10px; align-items:start; } #using .empty, #using .sub { margin:0; } #using .av { width:40px; height:40px; }
+  .chars { background:none; border:0; padding:0; color:var(--muted); font:inherit; font-size:12px; cursor:pointer; text-decoration:underline; text-underline-offset:3px; } .chars:hover { color:var(--text); }
+  #mychars { background:var(--card); color:var(--text); border:1px solid var(--border); border-radius:12px; padding:16px 18px; width:min(380px, calc(100vw - 32px)); box-sizing:border-box; } #mychars::backdrop { background:#000a; }
+  #mychars h3 { margin:0 0 4px; } #mychars p { margin:0 0 10px; color:var(--muted); font-size:12px; line-height:1.5; } #mychars label { display:flex; gap:10px; align-items:center; padding:8px 0; border-top:1px solid var(--border); cursor:pointer; } #mychars label small { margin-left:auto; color:var(--cls, var(--muted)); } #mychars input { accent-color:var(--accent); width:16px; height:16px; margin:0; }
+  #mychars .err { color:var(--bad); font-size:12px; } #mychars .close { margin-top:12px; background:var(--card2); color:var(--text); border:1px solid var(--border); border-radius:6px; font:inherit; font-size:12px; padding:4px 12px; cursor:pointer; }
   #using .chg { background:none; border:0; padding:0 2px; margin-left:4px; color:var(--muted); font:inherit; font-size:11px; cursor:pointer; opacity:.75; } #using .chg:hover, #using .chg:focus-visible { color:var(--text); opacity:1; text-decoration:underline; }
+  .avl { position:relative; } .avl .lv { position:absolute; left:50%; bottom:-7px; transform:translateX(-50%); min-width:22px; box-sizing:border-box; padding:0 5px; border-radius:999px; background:var(--bg); border:1px solid var(--cls, var(--border)); color:var(--text); font-size:11px; font-weight:700; line-height:15px; text-align:center; }
   #using .name, #using .lnk { overflow-wrap:anywhere; } #using .name small { display:block; margin:0; font-size:12px; } #using .act { margin-top:4px; } #using .act > * { font-size:11px; padding:2px 8px; background:var(--bg); } #using .act select { width:100%; }
   .blist { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:12px; }
   .blist .bd { position:relative; display:flex; flex-direction:column; gap:6px; } .blist .bd:hover { border-color:var(--cls, var(--accent)); } .blist .bh { align-items:center; justify-content:flex-start; } .blist .bh::after { content:''; position:absolute; inset:0; border-radius:10px; } .blist .bh:focus-visible { outline:none; } .blist .bh:focus-visible::after { outline:2px solid var(--accent); }
@@ -126,6 +131,15 @@
   .egrid .vl { text-align:right; white-space:nowrap; } .egrid .vl small { display:block; font-size:11px; color:var(--muted); } .egrid .vl .up { color:var(--good); } .egrid .vl .down { color:var(--bad); }
   details.eg { margin:0 0 18px; } details.eg > summary { cursor:pointer; font-weight:600; margin:0 0 8px; } details.eg > summary span { color:var(--muted); font-weight:400; font-size:12px; } #econ-sub { margin:0; }
   @media (max-width:820px) { .egrid { grid-template-columns:minmax(0,1fr); } }
+  #filter .opts { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:14px; margin:0 0 18px; } #filter .opts label { font-weight:600; } #filter .opts small { display:block; color:var(--muted); font-weight:400; font-size:12px; line-height:1.5; margin-top:5px; }
+  #filter select, #filter input { background:var(--card2); color:var(--text); border:1px solid var(--border); border-radius:8px; font:inherit; font-size:13px; padding:7px 10px; } #filter .opts select { display:block; width:100%; margin-top:6px; }
+  #filter h4 { margin:0 0 2px; font-size:14px; } #filter .hint { color:var(--muted); font-size:12px; margin:0 0 10px; }
+  #filter .find { position:relative; max-width:460px; } #filter .find input { width:100%; box-sizing:border-box; }
+  #filter .hits { border:1px solid var(--border); border-radius:8px; margin-top:4px; max-height:260px; overflow:auto; background:var(--card2); } #filter .hits:empty { display:none; } #filter .hits button { display:flex; width:100%; justify-content:space-between; gap:10px; background:none; border:0; color:var(--text); font:inherit; font-size:13px; text-align:left; padding:7px 10px; cursor:pointer; } #filter .hits button:hover, #filter .hits button:focus-visible { background:var(--border); } #filter .hits small { color:var(--muted); white-space:nowrap; } #filter .hits p { margin:0; padding:8px 10px; color:var(--muted); font-size:12px; }
+  #filter .rules { margin:12px 0 0; display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:8px; } #filter .rule { display:flex; gap:8px; align-items:center; background:var(--card2); border:1px solid var(--border); border-left:3px solid var(--muted); border-radius:8px; padding:6px 8px 6px 10px; min-width:0; } #filter .rule[data-a=highlight] { border-left-color:#e0702a; } #filter .rule[data-a=show] { border-left-color:var(--accent); }
+  #filter .rule b { flex:1; min-width:0; font-weight:600; font-size:13px; overflow-wrap:anywhere; } #filter .rule select { padding:3px 6px; font-size:12px; background:var(--bg); } #filter .rule button { background:none; border:0; color:var(--muted); font:inherit; cursor:pointer; padding:2px 6px; } #filter .rule button:hover { color:var(--text); }
+  #filter .savebar { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin:18px 0 0; } #filter .save { background:var(--accent); color:#14110a; border:0; border-radius:8px; font:inherit; font-weight:600; padding:8px 18px; cursor:pointer; } #filter .save:disabled { opacity:.5; cursor:default; } #filter .msg { font-size:13px; color:var(--muted); } #filter .msg.ok { color:var(--good); } #filter .msg.err { color:var(--bad); } #filter .rm { margin-left:auto; background:none; border:0; color:var(--muted); font:inherit; font-size:12px; cursor:pointer; } #filter .rm:hover { color:var(--text); text-decoration:underline; }
+  #filter details { margin:18px 0 0; border-top:1px solid var(--border); padding-top:12px; } #filter summary { cursor:pointer; font-weight:600; } #filter details ol { margin:8px 0 0; padding-left:20px; line-height:1.7; } #filter details p { color:var(--muted); font-size:12px; margin:8px 0 0; } #filter .upd { border:1px solid var(--accent); border-radius:8px; padding:8px 12px; margin:0 0 14px; font-size:13px; }
   #builds .bd.open { padding:0; scroll-margin-top:70px; } .bd.open .back { background:none; border:0; padding:0 0 8px; color:var(--muted); font:inherit; font-size:12px; cursor:pointer; } .bd.open .back:hover { color:var(--text); } .bd.open > .name { font-size:17px; }
   .st2 { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:0 22px; align-items:start; }
   @media (max-width:820px) { .st2, .blist { grid-template-columns:minmax(0,1fr); } }
@@ -191,7 +205,7 @@
   <img class="logo" src="https://cdn.cloudflare.steamstatic.com/steam/apps/2694490/logo.png" alt="Path of Exile 2">
   <div class="meta" id="meta">&nbsp;</div>
 </header>
-<nav class="tabs" id="tabs"><button data-tab="overview">Overview</button><button data-tab="leveling">Leveling</button><button data-tab="builds">Builds</button><button data-tab="economy">Economy</button><button id="fs-btn" class="fs-btn" type="button">⛶ Full screen</button></nav>
+<nav class="tabs" id="tabs"><button data-tab="overview">Overview</button><button data-tab="leveling">Leveling</button><button data-tab="builds">Builds</button><button data-tab="economy">Economy</button><button data-tab="filter">Loot Filter</button><button id="fs-btn" class="fs-btn" type="button">⛶ Full screen</button></nav>
 <div class="wrap pane" data-pane="overview">
   <div class="stack">
     <section class="card">
@@ -205,7 +219,7 @@
   </div>
   <div class="stack">
     <section class="card">
-      <h3>Playtime <span>per character, from the game's log</span></h3>
+      <h3>Playtime <span>per character, from the game's log · <button class="chars" data-mychars>Choose my characters</button></span></h3>
       <div id="playtime"><div class="empty">Loading…</div></div>
     </section>
     <section class="card">
@@ -240,7 +254,7 @@
 <div class="wrap pane one wide" data-pane="builds">
   <div class="stack">
     <section class="card">
-      <h3>Who's using what <span>picked by each player</span></h3>
+      <h3>Who's using what <span>picked by each player · <button class="chars" data-mychars>Choose my characters</button></span></h3>
       <div id="using"><div class="empty">Loading…</div></div>
     </section>
     <section class="card">
@@ -260,7 +274,17 @@
     </section>
   </div>
 </div>
+<div class="wrap pane one wide" data-pane="filter">
+  <div class="stack">
+    <section class="card">
+      <h3>Loot filter <span id="filter-sub"></span></h3>
+      <div class="econ-intro">A loot filter decides which drops get a label on the ground, and makes the good ones stand out. Choose how much to hide, add your own rules, and save. The base is <a href="https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2" target="_blank" rel="noopener">NeverSink's filter</a>, which is free and the one most players use.</div>
+      <div id="filter"><div class="empty">Loading…</div></div>
+    </section>
+  </div>
+</div>
 <div class="wrap"><div class="foot">Prices from <a href="https://poe.ninja/poe2/economy" target="_blank" rel="noopener">poe.ninja</a>, hourly. Passive tree from <a href="https://github.com/grindinggear/poe2-skilltree-export" target="_blank" rel="noopener">GGG's export</a>; icons from <a href="https://repoe-fork.github.io/poe2/" target="_blank" rel="noopener">RePoE</a>, &copy; Grinding Gear Games. Player data comes from each player's own Client.txt while GamezNET runs. This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</div></div>
+<dialog id="mychars" aria-labelledby="mychars-h"><h3 id="mychars-h">My characters</h3><p>Untick one to hide it from everyone, you included: lists, feeds, playtime and Discord posts. Its history is kept, so ticking it again brings everything back.</p><div class="list"></div><div class="err" role="alert"></div><button class="close">Done</button></dialog>
 <script src="poe2-art/tree.js"></script>
 <script src="poe2-art/merge.js"></script>
 <script>
@@ -327,7 +351,7 @@
       const c = PORTRAITS[cls(p.class)] ? cls(p.class) : cls(p.baseClass);
       const av = PORTRAITS[c] ? `<div class="av" style="background-image:url(poe2-art/${c}.jpg)"></div>` : `<div class="av">${esc((p.class || p.player || '?')[0])}</div>`;
       const where = p.running
-        ? `${esc(p.zone || 'Loading…')}${p.areaLevel ? ` (area ${p.areaLevel})` : ''}${p.afk ? '<span class="pill afk">AFK</span>' : '<span class="pill on">in game</span>'}`
+        ? `${esc(p.zone || (p.characterHidden ? '' : 'Loading…'))}${p.areaLevel ? ` (area ${p.areaLevel})` : ''}${p.afk ? '<span class="pill afk">AFK</span>' : '<span class="pill on">in game</span>'}`
         : `${p.playedAt ? `last played ${ago(p.playedAt)}` : 'not played since the last update'}${p.zone ? `, ${esc(p.zone)}` : ''}`;
       // The log names the character only on a level-up or death, so early in a
       // session (or a short one) it is still last session's: say so.
@@ -335,10 +359,10 @@
       const pct = p.level ? Math.min(100, p.level) : 0;
       return `<div class="player ${c}${p.running ? '' : ' off'}">${av}
         <div><div class="name">${esc(p.player)}${p.character ? ` · ${esc(p.character)}` : ''}${guess ? '<span class="pill guess" title="The game log names your character only on a level-up or a death. None since this session started, so this is the last one seen.">last seen character</span>' : ''}</div>
-        <div class="sub">${esc(p.class || 'Unknown class')} · ${where}${(p.with || []).map(o => `<span class="pill grp" title="${o.party ? 'In the same instance (party)' : 'In the same zone; maybe separate instances'}">${o.party ? 'in party with' : 'same zone as'} ${esc(o.player)}</span>`).join('')}</div>
+        <div class="sub">${p.characterHidden ? '' : `${esc(p.class || 'Unknown class')} · `}${where}${(p.with || []).map(o => `<span class="pill grp" title="${o.party ? 'In the same instance (party)' : 'In the same zone; maybe separate instances'}">${o.party ? 'in party with' : 'same zone as'} ${esc(o.player)}</span>`).join('')}</div>
         ${buildName(p.player, p.character)}
         ${p.level ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}</div>
-        <div class="lvl">${p.level ?? '?'}<small>level</small></div></div>`;
+        ${p.characterHidden ? '' : `<div class="lvl">${p.level ?? '?'}<small>level</small></div>`}</div>`;
     }).join('');
     return list.filter(p => p.running).length;
   }
@@ -380,7 +404,7 @@
     pt.innerHTML = chars.length ? chars.map(c => {
       return `<div class="pt ${cls(c.class)}">
         <div><div class="name">${many ? `${esc(c.player)} · ` : ''}${esc(c.character)}</div>
-        <div class="sub">${esc(c.class || '?')} ${esc(c.level ?? '?')} · ${c.sessions} session${c.sessions === 1 ? '' : 's'} · ${c.deaths} death${c.deaths === 1 ? '' : 's'}${c.passives ? ` · ${c.passives} quest passive${c.passives === 1 ? '' : 's'}` : ''}${c.weaponPassives ? ` · ${c.weaponPassives} weapon set` : ''}${c.lastPlayed ? ` · ${ago(c.lastPlayed)}` : ''}</div>${buildName(c.player, c.character)}</div>
+        <div class="sub">${esc(c.class || '?')} · level ${esc(c.level ?? '?')} · ${c.sessions} session${c.sessions === 1 ? '' : 's'} · ${c.deaths} death${c.deaths === 1 ? '' : 's'}${c.passives ? ` · ${c.passives} quest passive${c.passives === 1 ? '' : 's'}` : ''}${c.weaponPassives ? ` · ${c.weaponPassives} weapon set` : ''}${c.lastPlayed ? ` · ${ago(c.lastPlayed)}` : ''}</div>${buildName(c.player, c.character)}</div>
         <div class="h">${hrs(c.secs)}</div>
         ${c.acts?.length ? `<div class="acts">${c.acts.map(a => `<span>${esc(a.act)} ${hrs(a.secs)}</span>`).join('')}</div>` : ''}</div>`;
     }).join('') : '<div class="empty">No play time recorded yet.</div>';
@@ -706,7 +730,7 @@
     const here = c => { const u = currentOf(c.player, c.character); return u?.buildId === b.id && u.fileId === f.id; };
     return `${d.files.length > 1 ? `<div class="stg">${d.files.map(x => `<button data-openfile="${x.id}"${x.id === f.id ? ' class="on"' : ''}>${esc(x.label)}</button>`).join('')}</div>` : ''}
       <div class="sub">${esc(f.label)}: ${kindText(f)} · updated ${ago(f.updatedAt)}</div>
-      <div class="act">${mine.length ? `<select data-use="${f.id}"><option value="">Use for…</option>${mine.map(c => `<option value="${esc(c.character)}"${here(c) ? ' disabled' : ''}>${esc(c.character)} (${esc(c.class || '?')} ${esc(c.level ?? '?')})${here(c) ? ': using it' : ''}</option>`).join('')}</select>` : ''}
+      <div class="act">${mine.length ? `<select data-use="${f.id}"><option value="">Use for…</option>${mine.map(c => `<option value="${esc(c.character)}"${here(c) ? ' disabled' : ''}>${esc(c.character)} (${esc(c.class || '?')}, level ${esc(c.level ?? '?')})${here(c) ? ': using it' : ''}</option>`).join('')}</select>` : ''}
         <button data-get="${f.id}">${f.kind === 'build' ? 'Download .build' : 'Copy PoB code'}</button>
         ${f.broken ? '' : `<button data-plan="${f.id}">${b.mine && f.kind === 'build' ? 'Edit in planner' : 'Copy into planner'}</button>`}
         ${b.link ? `<a class="btn" href="${esc(b.link)}" target="_blank" rel="noopener noreferrer">Open guide</a>` : ''}</div>
@@ -731,7 +755,7 @@
       const fits = x => cls(x.class) === cls(c.class), opts = l => l.map(x => `<option value="${x.id}"${x.id === b?.id ? ' selected' : ''}>${esc(x.title)}</option>`).join(''), yes = builds.builds.filter(fits), no = builds.builds.filter(x => !fits(x));
       const menu = `<select data-pick="${esc(c.character)}" aria-label="Build for ${esc(c.character)}">${b ? '' : '<option value="">Pick a build…</option>'}${opts(yes)}${no.length ? `<optgroup label="Other classes">${opts(no)}</optgroup>` : ''}${b ? '<option value="none">No build</option>' : ''}</select>`;
       const acts = mine && !b ? (builds.builds.length ? `<div class="act">${menu}</div>` : '') : mine && (b.files.length > 1 || changing === c.character) ? `<div class="act">${changing === c.character ? menu : ''}${b.files.length > 1 ? `<select data-setfile="${esc(c.character)}" data-bid="${b.id}" aria-label="File in use">${b.files.map(x => `<option value="${x.id}"${x.id === u.fileId ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}</select>` : ''}</div>` : '';
-      return `<div class="bd ${cls(c.class)}"${u ? ` title="Following since ${new Date(u.since * 1000).toLocaleDateString()}"` : ''}>${face(c.class)}<div><div class="name">${esc(c.player)} · ${esc(c.character)}<small>${esc(c.class || '')} ${esc(c.level ?? '')}</small></div>${body}${acts}</div></div>`;
+      return `<div class="bd ${cls(c.class)}"${u ? ` title="Following since ${new Date(u.since * 1000).toLocaleDateString()}"` : ''}><div class="avl">${face(c.class)}${c.level ? `<span class="lv" title="Level ${esc(c.level)}" aria-label="Level ${esc(c.level)}" role="img">${esc(c.level)}</span>` : ''}</div><div><div class="name">${esc(c.player)} · ${esc(c.character)}<small>${esc(c.class || '')}</small></div>${body}${acts}</div></div>`;
     }).join('') : '<div class="empty">No characters yet.</div>';
     const classes = [...new Set(builds.builds.map(b => b.class).filter(Boolean))].sort();
     if (classFilter && !classes.includes(classFilter)) classFilter = '';
@@ -1015,11 +1039,108 @@
     econBy = b.dataset.sub; renderEconomy();
   };
 
-  const TABS = ['overview', 'leveling', 'builds', 'economy'];
+  // Which of your own characters GamezNET shows.
+  const dlg = document.getElementById('mychars'), dlgErr = t => { dlg.querySelector('.err').textContent = t; };
+  document.addEventListener('click', async e => {
+    if (!e.target.closest?.('[data-mychars]')) return;
+    const list = dlg.querySelector('.list'); list.innerHTML = '<div class="empty">Loading…</div>'; dlgErr(''); dlg.showModal();
+    try {
+      const { characters } = await get('/api/poe2/characters');
+      list.innerHTML = characters.map(c => `<label class="${cls(c.class)}"><input type="checkbox" data-char="${esc(c.character)}"${c.hidden ? '' : ' checked'}>${esc(c.character)}<small>${esc(c.class || '')}${c.level ? `, level ${esc(c.level)}` : ''}</small></label>`).join('') || '<div class="empty">No characters yet. They show up after their first level-up.</div>';
+    } catch { list.innerHTML = ''; dlgErr('Couldn\'t load your characters.'); }
+  });
+  dlg.onchange = async e => {
+    const i = e.target, character = i.dataset.char; if (!character) return;
+    i.disabled = true; dlgErr('');
+    try { await post('/api/poe2/characters/visible', { character, visible: i.checked }); load(); }
+    catch (x) { i.checked = !i.checked; dlgErr(x.message); }
+    i.disabled = false;
+  };
+  dlg.onclick = e => { if (e.target === dlg || e.target.closest('.close')) dlg.close(); };
+
+  // Loot Filter: desktop app only, since it writes the filter file on this PC (poe2_filter.py).
+  const LF_LEVELS = [['Soft', 'Shows almost everything. Good for your first few hours.'], ['Regular', 'Hides only the worst drops.'],
+    ['Semi-strict', 'NeverSink\'s pick for new players. Fine from the campaign into early maps.'], ['Strict', 'Hides most plain gear. For when you run maps comfortably.'],
+    ['Very strict', 'For farming maps. Not for leveling: it hides gear you need.'], ['Uber strict', 'Only drops with real trade value. Not for leveling.'],
+    ['Uber plus strict', 'Hides nearly everything. For very fast, rich endgame characters.']];
+  const LF_ACTS = { highlight: 'Highlight', show: 'Always show', hide: 'Hide' };
+  let lf = null, lfSet = null, lfNames = null, lfDirty = false, lfBusy = false, lfMsg = ['', ''], lfHelp = false;
+  const lfEl = document.getElementById('filter');
+  async function lfOpen() {
+    if (lf || lfBusy) return;
+    if (API) { lfEl.innerHTML = '<div class="empty">Open this tab in the GamezNET desktop app, on the PC you play on. The filter is a file on that PC.</div>'; return; }
+    lfBusy = true;
+    try { lf = await get('/api/local/poe2/filter'); lfSet = lf.settings; }
+    catch { lfEl.innerHTML = '<div class="empty">Couldn\'t load the filter settings. Restart GamezNET and try again.</div>'; }
+    lfBusy = false;
+    if (lf) { lfDraw(); lfLoadNames(); }
+  }
+  async function lfLoadNames() {
+    try { const n = await get('/api/local/poe2/filter/names'); lfNames = [...n.classes.map(x => ({ kind: 'class', name: x })), ...n.items.map(x => ({ kind: 'item', name: x }))]; }
+    catch { lfNames = 'fail'; }
+    lfHits();
+  }
+  const lfCanHide = r => r.kind === 'item' || lf.gear.includes(r.name);
+  function lfDraw() {
+    const on = lf.state === 'ours', [cl, text] = lfMsg;
+    document.getElementById('filter-sub').textContent = on && lf.version ? `saved · NeverSink ${lf.version}` : 'not set up yet';
+    const typed = lfEl.querySelector('#lf-q')?.value || '', help = lfEl.querySelector('details')?.open || lfHelp; lfHelp = false;
+    lfEl.innerHTML = `${lf.update ? `<div class="upd">NeverSink ${esc(lf.latest)} is out. Save to update; your choices and rules stay.</div>` : ''}
+      ${lf.gameFound ? '' : '<div class="upd">Path of Exile 2 hasn\'t made its settings folder on this PC yet. Start the game once, then save here.</div>'}
+      <div class="opts"><label>How much to hide<select id="lf-level">${LF_LEVELS.map(([n], i) => `<option value="${i}"${i === lfSet.level ? ' selected' : ''}>${n}${i === 2 ? ' (recommended)' : ''}</option>`).join('')}</select><small>${esc(LF_LEVELS[lfSet.level][1])}</small></label>
+      <label>Colors<select id="lf-style">${lf.styles.map(s => `<option value="${esc(s)}"${s === lfSet.style ? ' selected' : ''}>${esc(s === 'darkmode' ? 'Dark mode' : s[0].toUpperCase() + s.slice(1))}</option>`).join('')}</select><small>NeverSink's color themes. They change the look, not what's hidden.</small></label></div>
+      <h4>Your rules</h4><p class="hint">These win over the filter. A rule for one item beats a rule for its whole type.</p>
+      <div class="find"><input id="lf-q" type="search" autocomplete="off" placeholder="Find an item or type, like Divine Orb or Boots" aria-label="Find an item or item type"><div class="hits"></div></div>
+      <div class="rules">${lfSet.rules.map((r, i) => `<div class="rule" data-a="${r.action}"><b>${r.kind === 'class' ? 'All ' : ''}${esc(r.name)}</b><select data-i="${i}" aria-label="What to do with ${esc(r.name)}">${Object.entries(LF_ACTS).filter(([a]) => a !== 'hide' || lfCanHide(r)).map(([a, n]) => `<option value="${a}"${a === r.action ? ' selected' : ''}>${n}</option>`).join('')}</select><button data-x="${i}" aria-label="Remove the rule for ${esc(r.name)}">✕</button></div>`).join('')}</div>
+      ${lfSet.rules.some(r => r.kind === 'class' && r.action === 'hide') ? '<p class="hint" style="margin-top:8px">Hiding a whole type still shows its uniques.</p>' : ''}
+      <div class="savebar"><button class="save"${lfBusy || (on && !lfDirty && !lf.update) ? ' disabled' : ''}>${lfBusy ? 'Saving…' : 'Save filter'}</button><span class="msg ${cl}" role="status">${esc(text || (lfDirty ? 'Not saved yet' : ''))}</span>${on ? '<button class="rm">Remove filter from this PC</button>' : ''}</div>
+      <details${help ? ' open' : ''}><summary>How to turn it on in the game</summary><ol><li>Save your filter here.</li><li>In Path of Exile 2, press Esc and open <b>Options</b>, then the <b>Game</b> tab.</li><li>Find <b>Item Filter</b> and choose <b>GamezNET</b>. The game remembers it.</li><li>After you change something here, press the reload button next to Item Filter.</li></ol>
+      <p>If GamezNET isn't in the list, press reload there first. To stop using it, choose another filter or none. GamezNET only writes this one file and never touches your other filters: ${esc(lf.folder)}\\${esc(lf.file)}</p></details>`;
+    lfEl.querySelector('#lf-q').value = typed; lfHits();
+  }
+  function lfHits() {
+    const q = lfEl.querySelector('#lf-q'), box = lfEl.querySelector('.hits'); if (!q) return;
+    const s = q.value.trim().toLowerCase();
+    if (!s) { box.innerHTML = ''; return; }
+    if (!Array.isArray(lfNames)) { box.innerHTML = `<p>${lfNames ? 'Couldn\'t load the item names. Check your connection and open this page again.' : 'Loading item names…'}</p>`; return; }
+    const plain = x => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const hits = lfNames.filter(n => plain(n.name).includes(plain(s)) && !lfSet.rules.some(r => r.kind === n.kind && r.name === n.name))
+      .sort((a, b) => (a.kind === 'item') - (b.kind === 'item') || !plain(a.name).startsWith(plain(s)) - !plain(b.name).startsWith(plain(s)));
+    box.innerHTML = hits.slice(0, 30).map(n => `<button data-kind="${n.kind}" data-name="${esc(n.name)}">${n.kind === 'class' ? 'All ' : ''}${esc(n.name)}<small>${n.kind === 'class' ? 'item type' : 'item'}</small></button>`).join('')
+      || '<p>No match. Use the base item\'s name; a unique\'s own name won\'t work.</p>';
+  }
+  const lfChange = () => { lfDirty = true; lfMsg = ['', '']; lfDraw(); };
+  lfEl.oninput = e => { if (e.target.id === 'lf-q') lfHits(); };
+  lfEl.onchange = e => {
+    const t = e.target;
+    if (t.id === 'lf-level') lfSet.level = +t.value; else if (t.id === 'lf-style') lfSet.style = t.value; else if (t.dataset.i) lfSet.rules[+t.dataset.i].action = t.value; else return;
+    lfChange();
+  };
+  lfEl.onclick = async e => {
+    const b = e.target.closest('button'); if (!b || lfBusy) return;
+    if (b.dataset.name) { lfSet.rules.push({ kind: b.dataset.kind, name: b.dataset.name, action: 'highlight' }); lfEl.querySelector('#lf-q').value = ''; lfChange(); lfEl.querySelector('#lf-q').focus({ preventScroll: true }); return; }
+    if (b.dataset.x) { lfSet.rules.splice(+b.dataset.x, 1); lfChange(); return; }
+    const rm = b.classList.contains('rm'); if (!rm && !b.classList.contains('save')) return;
+    if (rm && !confirm('Remove the GamezNET filter from this PC? Your choices here are kept.')) return;
+    const first = lf.state !== 'ours';
+    lfBusy = true; lfMsg = ['', '']; lfDraw();
+    lfEl.querySelectorAll('select, input, button').forEach(x => { x.disabled = true; });   // what you see is what gets saved
+    try {
+      const r = await post('/api/local/poe2/filter' + (rm ? '/remove' : ''), rm ? {} : lfSet);
+      lf = r; if (!rm) { lfSet = r.settings; lfDirty = false; }
+      const left = r.skipped?.length ? ` Left out, because the filter doesn't know them: ${r.skipped.join(', ')}.` : '';
+      lfMsg = rm ? ['ok', 'Removed. Choose another filter in the game if you had this one on.'] : ['ok', (first ? 'Saved. Now turn it on in the game, steps below.' : 'Saved. Press reload next to Item Filter in the game.') + left];
+      lfHelp = first && !rm; if (!Array.isArray(lfNames)) lfLoadNames();
+    } catch (x) { lfMsg = ['err', /^\d+$/.test(x.message) || x instanceof TypeError ? 'Couldn\'t save. Is GamezNET still running?' : x.message]; }
+    lfBusy = false; lfDraw();
+  };
+
+  const TABS = ['overview', 'leveling', 'builds', 'economy', 'filter'];
   function showTab(t) {
     if (!TABS.includes(t)) t = 'overview';
     document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
     document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.dataset.pane === t));
+    if (t === 'filter') lfOpen();
     if (location.hash.slice(1) !== t) history.replaceState(null, '', '#' + t);
     // Inside the app's tab: show it in the app's address too (#poe2/<tab>).
     try { if (window.parent !== window && window.parent.gznGameRoute) window.parent.gznGameRoute('poe2', t === 'overview' ? '' : t); } catch {}
