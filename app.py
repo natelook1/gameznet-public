@@ -48,6 +48,7 @@ import poe2_filter
 import poe2_log
 import lol_client
 import local_address
+import reconnect
 
 # ─── Logging ──────────────────────────────────────────────────────────────────
 
@@ -277,7 +278,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.23.13"
+VERSION = "1.23.14"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -807,6 +808,8 @@ def api_status():
         "player_status": _player_status,
         "offer_autostart": offer_autostart,
         "auto_update": _auto_update_enabled(),
+        "reconnect_after_sleep": _reconnect_after_sleep_enabled(),
+        "reconnecting": _reconnector.active,
         "update_available": _update_available,
         "latest_version": _latest_version,
         "updating": _updating,
@@ -918,6 +921,35 @@ def api_auto_update():
     _write_config(cfg)
     log.info("Auto-update %s", "enabled" if enabled else "disabled")
     return jsonify({"auto_update": enabled})
+
+def _reconnect_after_sleep_enabled():
+    """On unless the player turned it off: it only ever restores a connection they had."""
+    try:
+        with open(CONFIG_FILE) as f:
+            return json.load(f).get("reconnect_after_sleep", True) is not False
+    except Exception:
+        return True
+
+@app.route("/api/reconnect-after-sleep", methods=["POST"])
+def api_reconnect_after_sleep():
+    """Reconnect by itself after the app dropped the VPN (sleep, a stale or dead tunnel)."""
+    if not _require_local_secret():
+        return jsonify({"error": "forbidden"}), 403
+    enabled = bool((request.json or {}).get("enabled"))
+    try:
+        with open(CONFIG_FILE) as f:
+            cfg = json.load(f)
+    except FileNotFoundError:
+        cfg = {}
+    except Exception as e:
+        log.error("Reconnect setting: config unreadable, not saving: %s", e)   # never drop the key and VPN IP
+        return jsonify({"error": "config unreadable"}), 500
+    cfg["reconnect_after_sleep"] = enabled
+    _write_config(cfg)
+    if not enabled:
+        _reconnector.cancel("setting turned off")
+    log.info("Reconnect after sleep %s", "enabled" if enabled else "disabled")
+    return jsonify({"reconnect_after_sleep": enabled})
 
 @app.route("/api/quit", methods=["GET"])
 def api_quit():
@@ -1057,9 +1089,53 @@ PersistentKeepalive = 25
     finally:
         _connecting = False
 
+def _auto_disconnect(reason):
+    """Disconnect as the app, not the player: a waiting reconnect stays on."""
+    global _connected
+    try:
+        urllib.request.urlopen(
+            urllib.request.Request(
+                f"http://127.0.0.1:{PORT}/api/disconnect", data=json.dumps({"auto": reason}).encode(),
+                headers={"Content-Type": "application/json"}, method="POST"
+            ), timeout=20
+        )
+    except Exception as e:
+        log.warning("Auto-disconnect (%s) failed: %s", reason, e)
+        _connected = False
+
+def _reconnect_connect():
+    """One reconnect try: True once the tunnel is up and the backend answers through it."""
+    with app.test_request_context("/api/connect", method="POST"):
+        out = api_connect()
+    code = out[1] if isinstance(out, tuple) else 200
+    if code != 200 or not _connected:
+        return False
+    # The tunnel installs even with no network yet (Wi-Fi still joining after a wake), so
+    # wait for a handshake before calling it done; otherwise tear it down for the next try.
+    for _ in range(10):
+        time.sleep(2)
+        if tunnel_handshake_is_live():
+            if backend_reachable():
+                return True
+            break
+    _auto_disconnect("reconnect try")
+    return False
+
+_reconnector = reconnect.Reconnector(
+    connect=_reconnect_connect,
+    connected=lambda: _connected,
+    busy=lambda: _connecting or _updating or _quitting,
+    enabled=_reconnect_after_sleep_enabled,
+    log=log,
+)
+
 @app.route("/api/disconnect", methods=["POST"])
 def api_disconnect():
     global _connected
+    # The app's own disconnects (sleep, a stale or dead tunnel) say so; anything else is the
+    # player's (button, tray, re-token, reset) and is never undone by a reconnect.
+    if not (request.get_json(silent=True) or {}).get("auto"):
+        _reconnector.cancel()
     if _connecting:
         log.warning("Disconnect requested while connect is in progress — ignoring")
         return jsonify({"error": "Connect in progress"}), 409
@@ -3976,16 +4052,8 @@ def heartbeat_loop():
 
             _heartbeat_fail_count = 0
             _stale_tunnel_count = 0
-            try:
-                urllib.request.urlopen(
-                    urllib.request.Request(
-                        f"http://127.0.0.1:{PORT}/api/disconnect",
-                        method="POST"
-                    ), timeout=5
-                )
-            except Exception as de:
-                log.warning("Post-sleep auto-disconnect failed: %s", de)
-                _connected = False
+            _auto_disconnect("sleep")
+            _reconnector.start("sleep")   # if the setting is on: back on once the network is
             continue
         if _connected and os.path.exists(CONFIG_FILE):
             try:
@@ -4063,16 +4131,8 @@ def heartbeat_loop():
                         log.warning("Heartbeat failed %d times and tunnel is dead — auto-disconnecting", _MAX_FAILS)
                         _heartbeat_fail_count = 0
                         _stale_tunnel_count = 0
-                        try:
-                            urllib.request.urlopen(
-                                urllib.request.Request(
-                                    f"http://127.0.0.1:{PORT}/api/disconnect",
-                                    method="POST"
-                                ), timeout=5
-                            )
-                        except Exception as de:
-                            log.warning("Auto-disconnect failed: %s", de)
-                            _connected = False
+                        _auto_disconnect("dead tunnel")
+                        _reconnector.start("a dead tunnel")
                     else:
                         # Tunnel is alive but backend unreachable — likely post-sleep routing lag.
                         # Reset fail count to keep retrying, but if this persists too long it means
@@ -4082,16 +4142,8 @@ def heartbeat_loop():
                         if _stale_tunnel_count >= _MAX_STALE:
                             log.warning("Tunnel handshake present but heartbeat failing for %d cycles — forcing reconnect", _stale_tunnel_count)
                             _stale_tunnel_count = 0
-                            try:
-                                urllib.request.urlopen(
-                                    urllib.request.Request(
-                                        f"http://127.0.0.1:{PORT}/api/disconnect",
-                                        method="POST"
-                                    ), timeout=5
-                                )
-                            except Exception as de:
-                                log.warning("Stale tunnel force-reconnect failed: %s", de)
-                                _connected = False
+                            _auto_disconnect("stale tunnel")
+                            _reconnector.start("a stale tunnel")   # this used to only disconnect
         else:
             _heartbeat_fail_count = 0
             _stale_tunnel_count = 0

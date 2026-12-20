@@ -3079,6 +3079,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     <div class="footer-right">
       <button id="fullroute-btn" class="invisible-btn" onclick="toggleFullRoute()" style="display:none;" title="Route all internet traffic through the VPN for privacy. Requires reconnect to take effect.">⬡ GAME ONLY</button>
       <button id="invisible-btn" class="invisible-btn" onclick="toggleInvisible()" style="display:none;" title="Hide yourself from the Who's Online list while staying connected">👁 VISIBLE</button>
+      <button id="reconnect-btn" class="invisible-btn" onclick="toggleReconnect()" style="display:none;">⟳ AUTO-RECONNECT</button>
       <span class="reset-link" id="change-token-link" onclick="showRetokenPanel()" style="display:none;">Change Token</span>
       <span class="reset-link" onclick="resetConfig()">Reset</span>
     </div>
@@ -3231,6 +3232,8 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     document.getElementById('change-token-link').style.display = 'inline';
     document.getElementById('invisible-btn').style.display = 'inline-block';
     document.getElementById('fullroute-btn').style.display = 'inline-block';
+    document.getElementById('reconnect-btn').style.display = 'inline-block';
+    updateReconnectBtn();
     document.getElementById('footer-status-setter').style.display = 'flex';
     setStatus('disconnected');
     _applyRoute();
@@ -3244,6 +3247,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     document.getElementById('change-token-link').style.display = 'none';
     document.getElementById('invisible-btn').style.display = 'none';
     document.getElementById('fullroute-btn').style.display = 'none';
+    document.getElementById('reconnect-btn').style.display = 'none';
     document.getElementById('footer-status-setter').style.display = 'none';
     document.getElementById('motd-banner').style.display = 'none';
     const btn = document.getElementById('connect-btn');
@@ -3326,7 +3330,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       icon.textContent = '⬡';
       main.textContent = 'Disconnected';
       main.className   = 'status-main disconnected';
-      sub.textContent  = 'Click connect to join the server';
+      sub.textContent  = state.reconnecting ? 'Reconnecting by itself after sleep or a stalled connection…' : 'Click connect to join the server';
       
       if (state.updateRequired) {
         btn.textContent  = 'Update Required';
@@ -3983,6 +3987,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
         if (!state.busy) setStatus(state.connected ? 'connected' : 'disconnected');
       }
       syncAutoUpdate(s);
+      syncReconnect(s);
       if (s.connected !== state.connected && !state.busy) {
         state.connected = s.connected;
         setStatus(s.connected ? 'connected' : 'disconnected');
@@ -5172,6 +5177,49 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       body: JSON.stringify({ enabled: fullRoute })
     });
     toast(fullRoute ? 'All traffic will route through VPN on next connect' : 'Switched back to game-only routing', fullRoute ? 'info' : 'success');
+  }
+
+  // ── Auto-reconnect ─────────────────────────────────────────────────────────
+  // After the app drops the VPN by itself (the PC woke from sleep, the tunnel hung), it
+  // reconnects on its own while this is on (the default). A Disconnect you click is never undone.
+  let _reconnectPending = false;
+  function updateReconnectBtn() {
+    const btn = document.getElementById('reconnect-btn');
+    if (!btn) return;
+    const on = state.reconnectAfterSleep !== false;
+    btn.textContent = on ? '⟳ AUTO-RECONNECT ✓' : '⟳ AUTO-RECONNECT';
+    btn.title = on
+      ? 'On: if your PC sleeps or the VPN hangs, GamezNET reconnects by itself so you don\'t show as offline. A Disconnect you click is never undone. Click to turn off.'
+      : 'Off: after your PC sleeps or the VPN hangs, you stay disconnected until you click Connect. Click to turn on (fixes VPN hangs after sleep).';
+    btn.style.color = on ? 'var(--accent)' : '';
+    btn.style.borderColor = on ? 'var(--accent)' : '';
+  }
+  function syncReconnect(s) {
+    if (typeof s.reconnect_after_sleep === 'boolean' && !_reconnectPending && s.reconnect_after_sleep !== state.reconnectAfterSleep) {
+      state.reconnectAfterSleep = s.reconnect_after_sleep;
+      updateReconnectBtn();
+    }
+    if (!!s.reconnecting !== !!state.reconnecting) {
+      state.reconnecting = !!s.reconnecting;
+      if (!state.busy && !s.connected) setStatus('disconnected');
+    }
+  }
+  async function toggleReconnect() {
+    const prev = state.reconnectAfterSleep !== false, enabled = !prev;
+    state.reconnectAfterSleep = enabled;
+    updateReconnectBtn();
+    _reconnectPending = true;
+    try {
+      const res = await fetch('/api/reconnect-after-sleep', { method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Local-Secret': state.localSecret },
+        body: JSON.stringify({ enabled }) });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      toast(enabled ? 'Auto-reconnect on: you get back on by yourself after sleep' : 'Auto-reconnect off');
+    } catch (_) {
+      state.reconnectAfterSleep = prev;
+      updateReconnectBtn();
+      toast('Could not change auto-reconnect', 'error');
+    } finally { _reconnectPending = false; }
   }
 
   // ── Appear Offline ─────────────────────────────────────────────────────────
