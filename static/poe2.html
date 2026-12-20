@@ -298,7 +298,7 @@
   </div>
 </div>
 <div class="wrap"><div class="foot">Prices from <a href="https://poe.ninja/poe2/economy" target="_blank" rel="noopener">poe.ninja</a>, hourly. Passive tree from <a href="https://github.com/grindinggear/poe2-skilltree-export" target="_blank" rel="noopener">GGG's export</a>; icons from <a href="https://repoe-fork.github.io/poe2/" target="_blank" rel="noopener">RePoE</a>, &copy; Grinding Gear Games. Player data comes from each player's own Client.txt while GamezNET runs. This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</div></div>
-<dialog id="mychars" aria-labelledby="mychars-h"><h3 id="mychars-h">My characters</h3><p>Untick one to hide it from everyone, you included: lists, feeds, playtime and Discord posts. Its history is kept, so ticking it again brings everything back.</p><div class="list"></div><div class="err" role="alert"></div><button class="close">Done</button></dialog>
+<dialog id="mychars" aria-labelledby="mychars-h"><h3 id="mychars-h">My characters</h3><p>Tick the characters that are yours. Only these count in GamezNET: level-ups, deaths, playtime and Discord posts. The names come from your game log, which also lists other players near you; their names stay here and nothing else about them is kept.</p><div class="list"></div><div class="err" role="alert"></div><button class="close">Done</button></dialog>
 <script src="poe2-art/tree.js"></script>
 <script src="poe2-art/merge.js"></script>
 <script>
@@ -1083,16 +1083,20 @@
     if (!e.target.closest?.('[data-mychars]')) return;
     const list = dlg.querySelector('.list'); list.innerHTML = '<div class="empty">Loading…</div>'; dlgErr(''); dlg.showModal();
     try {
-      const { characters } = await get('/api/poe2/characters');
-      list.innerHTML = characters.map(c => `<label class="${cls(c.class)}"><input type="checkbox" data-char="${esc(c.character)}"${c.hidden ? '' : ' checked'}>${esc(c.character)}<small>${esc(c.class || '')}${c.level ? `, level ${esc(c.level)}` : ''}</small></label>`).join('') || '<div class="empty">No characters yet. They show up after their first level-up.</div>';
+      const { characters, suggestions = [] } = await get('/api/poe2/characters');
+      const row = (c, mine) => `<label class="${cls(c.class)}"><input type="checkbox" data-char="${esc(c.character)}"${mine ? ' checked' : ''}>${esc(c.character)}<small>${esc(c.class || '')}${c.level ? `, level ${esc(c.level)}` : ''}${c.hidden ? ', hidden' : ''}</small></label>`;
+      list.innerHTML = characters.map(c => row(c, true)).join('') + suggestions.map(c => row(c, false)).join('')
+        || '<div class="empty">No names yet. Start Path of Exile 2 with GamezNET running, and the names from your game log show up here.</div>';
     } catch { list.innerHTML = ''; dlgErr('Couldn\'t load your characters.'); }
   });
+  // The whole list at once, like the WoW main/alt picker.
   dlg.onchange = async e => {
-    const i = e.target, character = i.dataset.char; if (!character) return;
-    i.disabled = true; dlgErr('');
-    try { await post('/api/poe2/characters/visible', { character, visible: i.checked }); load(); }
+    const i = e.target; if (!i.dataset.char) return;
+    const boxes = [...dlg.querySelectorAll('input[data-char]')];
+    boxes.forEach(b => { b.disabled = true; }); dlgErr('');
+    try { await post('/api/poe2/characters/sync', { characters: boxes.filter(b => b.checked).map(b => b.dataset.char) }); load(); }
     catch (x) { i.checked = !i.checked; dlgErr(x.message); }
-    i.disabled = false;
+    boxes.forEach(b => { b.disabled = false; });
   };
   dlg.onclick = e => { if (e.target === dlg || e.target.closest('.close')) dlg.close(); };
 

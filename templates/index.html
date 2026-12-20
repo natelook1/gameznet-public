@@ -3365,14 +3365,14 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     }
   }
 
+  // Not connected: just how many are online, from one anonymous call (no names leave the server).
   async function fetchOnlineTeaser() {
     try {
-      const res = await fetch('/api/online');
+      const res = await fetch('/api/public-status');
       if (!res.ok) return;
-      const players = await res.json();
-      const count = players.filter(p => !p.mobile && p.online !== false).length;
+      const s = await res.json();
       const el = document.getElementById('online-teaser-count');
-      if (el) el.textContent = count;
+      if (el) el.textContent = typeof s.online === 'number' ? s.online : '—';
     } catch (e) {}
   }
 
@@ -3559,7 +3559,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       return;
     }
     if (state.connected) {
-      await fetch('/api/disconnect', { method: 'POST' });
+      await fetch('/api/disconnect', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ reason: 'retoken' }) });
       state.connected = false;
     }
     document.getElementById('token-input').value = token;
@@ -3606,7 +3606,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     } else {
       setStatus('disconnecting');
       try {
-        await fetch('/api/disconnect', { method: 'POST' });
+        await fetch('/api/disconnect', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ reason: 'manual' }) });
         state.connected = false;
         setStatus('disconnected');
         toast('Disconnected');
@@ -3802,7 +3802,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
   async function resetConfig() {
     if (!confirm('This will remove your saved credentials and open the installer to reinstall GamezNET. You will need your invite token again. Continue?')) return;
     if (state.connected) {
-      await fetch('/api/disconnect', { method: 'POST' });
+      await fetch('/api/disconnect', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ reason: 'reset' }) });
       state.connected = false;
     }
     await fetch('/api/reset', { method: 'POST' });
@@ -5324,7 +5324,8 @@ window.SharedEventSource = window.SharedEventSource || (function () {
         })
       });
       if (res.ok) {
-        toast('Report sent to admin', 'success');
+        const r = await res.json().catch(() => ({}));
+        toast(r.queued ? 'Report saved. It goes to the admin next time you connect.' : 'Report sent to admin', 'success');
         dismissError();
       } else {
         toast('Failed to send report', 'error');

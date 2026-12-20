@@ -49,6 +49,7 @@ import poe2_log
 import lol_client
 import local_address
 import reconnect
+from outbox import Outbox
 
 # ─── Logging ──────────────────────────────────────────────────────────────────
 
@@ -278,7 +279,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.23.14"
+VERSION = "1.23.15"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -487,6 +488,39 @@ def fetch_server_config():
             "allowed_ips": ALLOWED_IPS
         }
 
+# ─── Leaving signal ───────────────────────────────────────────────────────────
+# Why a player left, for the backend (Discord alert, admin roster): their choice, quitting,
+# or one of the app's own disconnects. Anything else is sent as "other".
+LEAVE_REASONS = {"manual", "quit", "update", "sleep", "stale_tunnel", "dead_tunnel", "reconnect_try", "retoken", "reset"}
+
+def _send_leaving(reason, tunnel_up=True):
+    """Tell the backend the player is leaving, and why, before the tunnel goes down: over the
+    VPN while it is up. When the tunnel already passes nothing (after a sleep, a dead tunnel),
+    the public site gets the same short signal, the reason and nothing else (the token says
+    who): without it the router keeps the peer and the server can't tell a sleep from a choice."""
+    reason = str(reason or "manual").replace(" ", "_")
+    if reason not in LEAVE_REASONS:
+        reason = "other"
+    try:
+        with open(CONFIG_FILE, "r") as f:
+            token = json.load(f).get("token", "")
+    except Exception:
+        return None
+    if not token:
+        return None
+    body = json.dumps({"disconnecting": True, "reason": reason}).encode()
+    # Only through the tunnel: with it down, 192.168.30.58 could be a device on the player's own network.
+    for base, timeout in (((VPN_BACKEND_URL, 3),) if tunnel_up else ()) + ((WORKER_URL, 4),):
+        try:
+            urllib.request.urlopen(urllib.request.Request(
+                f"{base}/api/heartbeat", data=body, method="POST",
+                headers={"Content-Type": "application/json", "User-Agent": "GamezNET", "X-Token": token}), timeout=timeout)
+            log.info("Leaving signal (%s) sent %s", reason, "over the VPN" if base == VPN_BACKEND_URL else "to the public site")
+            return base
+        except Exception as e:
+            log.debug("Leaving signal (%s) to %s failed: %s", reason, base, e)
+    return None
+
 # ─── Zombie Tunnel Prevention ─────────────────────────────────────────────────
 
 def cleanup_tunnel():
@@ -494,18 +528,8 @@ def cleanup_tunnel():
     Ensures the WireGuard tunnel drops when this Python script exits,
     even if the user forcibly closes the background command prompt window.
     """
-    if _connected and os.path.exists(CONFIG_FILE):
-        try:
-            with open(CONFIG_FILE, "r") as f:
-                cfg = json.load(f)
-            import urllib.request as _ur
-            _hb = json.dumps({"name": cfg.get("name", ""), "vpn_ip": cfg.get("vpn_ip", ""), "disconnecting": True}).encode()
-            # Always use public WORKER_URL for cleanup heartbeat
-            _req = _ur.Request(f"{WORKER_URL}/api/heartbeat", data=_hb, headers={"Content-Type": "application/json", "User-Agent": "GamezNET", "X-Token": cfg.get("token", "")}, method="POST")
-            _ur.urlopen(_req, timeout=4)
-            log.debug("Cleanup heartbeat sent to %s", WORKER_URL)
-        except Exception as _e:
-            log.debug("Cleanup heartbeat failed: %s", _e)
+    if _connected:
+        _send_leaving("update" if _updating else "quit")
     try:
         wg = wg_exe()
         if wg:
@@ -746,9 +770,48 @@ def cleanup_stale_tunnel():
     except Exception as e:
         log.debug("Stale tunnel cleanup failed (non-critical): %s", e)
 
+# Player data only goes over the VPN. Off it, backend calls go to an address that fails at
+# once on this PC: nothing the player does or plays leaves it, and nothing waits on a timeout.
+# (Before 2026-12-20 they went to the public site instead.) The few calls that must work
+# off the VPN name WORKER_URL themselves: the connect signal, the server settings, first-time
+# setup (redeem, request access), the anonymous status and the leaving signal's fallback.
+OFFLINE_URL = "gzn-offline:"
+
 def _backend_url():
-    """Return VPN backend URL when connected (direct IP, no DNS), else external public URL."""
-    return VPN_BACKEND_URL if _connected else WORKER_URL
+    """The backend over the VPN (direct IP, no DNS) while connected; off it, OFFLINE_URL."""
+    return VPN_BACKEND_URL if _connected else OFFLINE_URL
+
+def _vpn_backend_url():
+    """For the game reporters: the VPN backend while connected, else None (they queue)."""
+    return VPN_BACKEND_URL if _connected else None
+
+# Setup steps a player takes before they have a VPN at all: the page reaches these through
+# the public site. Nothing else does while disconnected.
+_PUBLIC_WHILE_OFFLINE = {"redeem", "request-access"}
+
+# The page polls /api/status every 2 s while it is open; the anonymous status call (and the
+# update check that rides on it) only runs while it is, when the player isn't connected.
+_ui_seen_at = 0.0
+_public_status_cache = {"at": 0.0, "data": None}
+
+def _ui_open():
+    return time.time() - _ui_seen_at < 15
+
+def _public_status(max_age=60):
+    """GET /api/public-status on the public site: no token, no name, no headers beyond a
+    user agent. Server up, how many are online, and the version numbers. Cached."""
+    c = _public_status_cache
+    if c["data"] is not None and time.time() - c["at"] < max_age:
+        return c["data"]
+    try:
+        req = urllib.request.Request(f"{WORKER_URL}/api/public-status", headers={"User-Agent": "GamezNET"})
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            data = json.loads(resp.read().decode())
+        c["data"], c["at"] = (data if isinstance(data, dict) else None), time.time()
+    except Exception as e:
+        log.debug("Public status failed: %s", e)
+        c["at"] = time.time()   # don't retry every poll while it's down
+    return c["data"]
 
 def _version_tuple(v):
     try:
@@ -760,19 +823,18 @@ def check_version():
     global _update_required, _update_available, _latest_version
     import urllib.request
     try:
-        # Try the current path first, then the other one: disconnected installs use
-        # the public URL, connected ones the VPN address, and either can be down.
-        data, last_err = None, None
-        for base in dict.fromkeys([_backend_url(), WORKER_URL, VPN_BACKEND_URL]):
-            try:
-                req = urllib.request.Request(f"{base}/api/version", headers={'User-Agent': 'GamezNET'})
-                with urllib.request.urlopen(req, timeout=5) as resp:
-                    data = json.loads(resp.read().decode())
-                break
-            except Exception as e:
-                last_err = f"{base}: {e}"
-        if data is None:
-            raise RuntimeError(last_err)
+        # Connected: over the VPN. Not connected: only while the window is open, from the
+        # one anonymous status call (it carries the version numbers too).
+        if _connected:
+            req = urllib.request.Request(f"{VPN_BACKEND_URL}/api/version", headers={'User-Agent': 'GamezNET'})
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                data = json.loads(resp.read().decode())
+        elif _ui_open():
+            data = _public_status()
+            if not data or "min_version" not in data:
+                return
+        else:
+            return
         min_ver = data.get("min_version", "1.0.0")
         _latest_version = data.get("latest_version") or min_ver
         _update_required = _version_tuple(VERSION) < _version_tuple(min_ver)
@@ -791,6 +853,8 @@ def index():
 
 @app.route("/api/status", methods=["GET"])
 def api_status():
+    global _ui_seen_at
+    _ui_seen_at = time.time()
     offer_autostart = False
     try:
         with open(CONFIG_FILE) as f:
@@ -840,7 +904,9 @@ def _ensure_player_token():
     private_key = data.get("private_key")
     if not private_key:
         return ""
-    for base in (WORKER_URL, VPN_BACKEND_URL):
+    # Over the VPN when connected; the public site only when there is no tunnel yet (an old
+    # install needs its token to connect at all).
+    for base in ((VPN_BACKEND_URL,) if _connected else ()) + (WORKER_URL,):
         try:
             req = urllib.request.Request(
                 f"{base}/api/token-migrate",
@@ -977,7 +1043,9 @@ def api_connect():
         # Pre-connect heartbeat: tells backend to re-add UDM peer before tunnel installs
         try:
             import urllib.request as _ur
-            _hb = json.dumps({"name": config_data.get("name", ""), "vpn_ip": config_data.get("vpn_ip", ""), "version": VERSION}).encode()
+            # Public on purpose: the router only lets the tunnel in after this. It carries
+            # the version and nothing else; the token says who, the server knows the address.
+            _hb = json.dumps({"version": VERSION}).encode()
             _req = _ur.Request(f"{WORKER_URL}/api/heartbeat", data=_hb, headers={"Content-Type": "application/json", "User-Agent": "GamezNET", "X-Token": config_data.get("token", "")}, method="POST")
             _ur.urlopen(_req, timeout=5)
             log.info("Pre-connect heartbeat sent to public URL")
@@ -1134,13 +1202,18 @@ def api_disconnect():
     global _connected
     # The app's own disconnects (sleep, a stale or dead tunnel) say so; anything else is the
     # player's (button, tray, re-token, reset) and is never undone by a reconnect.
-    if not (request.get_json(silent=True) or {}).get("auto"):
+    body = request.get_json(silent=True) or {}
+    if not body.get("auto"):
         _reconnector.cancel()
     if _connecting:
         log.warning("Disconnect requested while connect is in progress — ignoring")
         return jsonify({"error": "Connect in progress"}), 409
     with _lock:
+        was_connected = _connected
         _connected = False  # Stop heartbeat failure counter immediately
+    if was_connected:
+        # Before the tunnel goes, so it travels over the VPN (see _send_leaving).
+        _send_leaving(body.get("auto") or body.get("reason") or "manual")
     try:
         wg = wg_exe()
         CREATE_NO_WINDOW = 0x08000000
@@ -1191,28 +1264,6 @@ def api_disconnect():
         conf_path = os.path.join(os.path.expanduser("~"), f"{TUNNEL_NAME}.conf")
         if os.path.exists(conf_path):
             os.remove(conf_path)
-
-        # Send disconnecting heartbeat before clearing state (use WORKER_URL, not _backend_url)
-        try:
-            import urllib.request
-            if os.path.exists(CONFIG_FILE):
-                with open(CONFIG_FILE, "r") as f:
-                    cfg = json.load(f)
-                payload = json.dumps({
-                    "name": cfg.get("name", ""),
-                    "vpn_ip": cfg.get("vpn_ip", ""),
-                    "disconnecting": True
-                }).encode()
-                req = urllib.request.Request(
-                    f"{WORKER_URL}/api/heartbeat",
-                    data=payload,
-                    headers={"Content-Type": "application/json", "User-Agent": "GamezNET", "X-Token": cfg.get("token", "")},
-                    method="POST"
-                )
-                urllib.request.urlopen(req, timeout=5)
-                log.debug("Disconnect heartbeat sent to %s", WORKER_URL)
-        except Exception as hb_err:
-            log.debug("Disconnect heartbeat failed: %s", hb_err)
 
         # Flush DNS and routing caches to clear any stale VPN routes
         try:
@@ -2269,7 +2320,7 @@ def api_wow_addon_refresh():
     """Re-parse SavedVariables now and push to the backend."""
     try:
         payload, sync_result = wow_addon.refresh(
-            _backend_url(), _player_token(), log, _wow_path_override()
+            _vpn_backend_url(), _player_token(), log, _wow_path_override()
         )
     except ValueError as e:
         return jsonify({"error": str(e)}), 409
@@ -2574,27 +2625,43 @@ def api_report():
     except Exception:
         pass
 
-    # POST to Worker
-    try:
-        payload = json.dumps({
-            "player": player_name,
-            "vpn_ip": vpn_ip,
-            "error_message": error_message,
-            "log_tail": log_tail
-        }).encode()
-        req = urllib.request.Request(
-            f"{_backend_url()}/api/report",
-            data=payload,
-            headers={"Content-Type": "application/json", "User-Agent": "GamezNET"},
-            method="POST"
-        )
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            result = json.loads(resp.read().decode())
+    report = {"player": player_name, "vpn_ip": vpn_ip, "error_message": error_message, "log_tail": log_tail}
+    # Over the VPN only. Not connected (or it didn't get through): it waits on this PC and
+    # goes the next time the player is connected.
+    if _connected and _send_report(report):
         log.info("Error report sent for player=%s error=%s", player_name, error_message)
         return jsonify({"success": True})
+    _reports.add([report])
+    log.info("Error report saved, to send once connected (%d waiting)", len(_reports))
+    return jsonify({"success": True, "queued": True})
+
+# Error reports wait here while the player isn't connected; the newest few are kept.
+_reports = Outbox(os.path.join(os.path.expanduser("~"), ".gameznet_reports_outbox.json"), max_items=5, log=log)
+
+def _send_report(report):
+    try:
+        req = urllib.request.Request(f"{VPN_BACKEND_URL}/api/report", data=json.dumps(report).encode(), method="POST",
+                                     headers={"Content-Type": "application/json", "User-Agent": "GamezNET", "X-Token": _player_token()})
+        with urllib.request.urlopen(req, timeout=10):
+            return True
     except Exception as e:
-        log.error("Failed to send error report: %s", e)
-        return jsonify({"error": str(e)}), 500
+        log.warning("Error report not sent: %s", e)
+        return False
+
+def _flush_reports():
+    """Once connected: send the reports saved while the player wasn't."""
+    while _connected and len(_reports):
+        first = _reports.peek(1)
+        if not first or not _send_report(first[0]):
+            return
+        _reports.drop(1)
+        log.info("Saved error report sent")
+
+@app.route("/api/public-status", methods=["GET"])
+def api_public_status():
+    """For the disconnected screen: how many are online, from the anonymous status call."""
+    data = _public_status() or {}
+    return jsonify({"up": bool(data.get("up")), "online": data.get("online")})
 
 @app.route("/api/online", methods=["GET"])
 def api_online():
@@ -3962,9 +4029,12 @@ def api_proxy(subpath):
     """Catch-all proxy for unhandled /api/* routes — forwards to backend."""
     import urllib.request as _ur
     import urllib.error as _ue
+    if not _connected and subpath not in _PUBLIC_WHILE_OFFLINE:
+        return jsonify({"error": "Connect to GamezNET first.", "offline": True}), 503
     try:
         qs = request.query_string.decode()
-        url = f"{_backend_url()}/api/{subpath}" + (f"?{qs}" if qs else "")
+        base = _backend_url() if _connected else WORKER_URL
+        url = f"{base}/api/{subpath}" + (f"?{qs}" if qs else "")
         body = request.get_data() or None
         ct = request.content_type or "application/json"
         # Forward auth headers so token-gated routes (WoW, mobile, etc.) work
@@ -4092,6 +4162,8 @@ def heartbeat_loop():
                 )
                 urllib.request.urlopen(req, timeout=5)
                 _heartbeat_fail_count = 0
+                if len(_reports):
+                    _flush_reports()   # saved while the player wasn't connected
             except Exception as e:
                 _heartbeat_fail_count += 1
                 log.warning("Heartbeat failed (%d/%d): %s", _heartbeat_fail_count, _MAX_FAILS, e)
@@ -4494,8 +4566,8 @@ if __name__ == "__main__":
                         with open(CONFIG_FILE, "r") as f:
                             _cfg = json.load(f)
                         import urllib.request as _ur
-                        _hb = json.dumps({"name": _cfg.get("name", ""), "vpn_ip": _cfg.get("vpn_ip", ""), "version": VERSION}).encode()
-                        _req = _ur.Request(f"{WORKER_URL}/api/heartbeat", data=_hb, headers={"Content-Type": "application/json", "User-Agent": "GamezNET", "X-Token": _cfg.get("token", "")}, method="POST")
+                        _hb = json.dumps({"version": VERSION}).encode()
+                        _req = _ur.Request(f"{VPN_BACKEND_URL}/api/heartbeat", data=_hb, headers={"Content-Type": "application/json", "User-Agent": "GamezNET", "X-Token": _cfg.get("token", "")}, method="POST")
                         _ur.urlopen(_req, timeout=5)
                         log.info("Startup pre-connect heartbeat sent (tunnel was already running with a live handshake)")
                     except Exception as _e:
@@ -4569,7 +4641,8 @@ if __name__ == "__main__":
     threading.Thread(target=_auto_install_wow_addon, daemon=True).start()
 
     # Watch WoW SavedVariables for GamezNET addon exports
-    wow_addon.start_watcher(_backend_url, _player_token, log, _wow_path_override)
+    # Game reporters: VPN only. Off it they keep reading and queue (see outbox.py).
+    wow_addon.start_watcher(_vpn_backend_url, _player_token, log, _wow_path_override)
     threading.Thread(target=_addon_version_reporter, daemon=True).start()
     threading.Thread(target=_addon_auto_updater, daemon=True).start()
     threading.Thread(target=_ga_auto_updater, daemon=True).start()
@@ -4577,7 +4650,7 @@ if __name__ == "__main__":
     # Live combat log tail. Opt-in: WoW only writes the file after /combatlog,
     # and the watcher no-ops when disabled or when no log exists.
     wow_combatlog.start_watcher(
-        _backend_url,
+        _vpn_backend_url,
         _player_token,
         log,
         _wow_path_override,
@@ -4585,9 +4658,9 @@ if __name__ == "__main__":
     )
 
     # Path of Exile 2 presence from Client.txt (no-op when POE2 is not installed)
-    poe2_log.start_watcher(_backend_url, _player_token, log)
+    poe2_log.start_watcher(_vpn_backend_url, _player_token, log)
     # League of Legends presence from the local League client (no-op when it isn't running)
-    lol_client.start_watcher(_backend_url, _player_token, log)
+    lol_client.start_watcher(_vpn_backend_url, _player_token, log)
 
     # Start Flask in background thread
     # Use waitress instead of Flask dev server for better frozen app stability
