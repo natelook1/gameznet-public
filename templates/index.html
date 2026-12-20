@@ -4201,6 +4201,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
             <div class="op-row1">
               <div class="op-dot" style="${dotStyle}"></div>
               <div class="op-name">${esc(p.name)}</div>
+              ${!isOffline && p.updating ? `<div class="op-status" style="color:var(--accent);opacity:0.8;" title="Their app is installing an update and stays connected">Updating</div>` : ''}
               ${!isOffline && p.mobile ? `<div class="op-status" style="color:var(--accent);opacity:0.8;">📱 Mobile</div>` : ''}
               ${!isOffline && !p.mobile && p.status ? `<div class="op-status">${esc(p.status)}</div>` : ''}
               ${!isOffline && p.game ? `<div class="op-status op-playing">🎮 ${esc(p.game)}</div>` : ''}

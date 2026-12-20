@@ -279,7 +279,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.23.15"
+VERSION = "1.23.16"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -521,6 +521,29 @@ def _send_leaving(reason, tunnel_up=True):
             log.debug("Leaving signal (%s) to %s failed: %s", reason, base, e)
     return None
 
+def _send_update_pause():
+    """Just before the installer stops this app: tell the backend this is an update, not a
+    leave. The tunnel is a Windows service (WireGuardTunnel$GamezNET) that keeps running
+    while the app is replaced, and the new version adopts it at startup, so the server keeps
+    the player online as "updating" for a few minutes instead of a disconnect and a connect.
+    Over the VPN only; an older server takes it as an ordinary heartbeat."""
+    if not _connected:
+        return False
+    try:
+        with open(CONFIG_FILE, "r") as f:
+            token = json.load(f).get("token", "")
+        if not token:
+            return False
+        body = json.dumps({"pause": "update", "version": VERSION}).encode()
+        urllib.request.urlopen(urllib.request.Request(
+            f"{VPN_BACKEND_URL}/api/heartbeat", data=body, method="POST",
+            headers={"Content-Type": "application/json", "User-Agent": "GamezNET", "X-Token": token}), timeout=3)
+        log.info("Update pause sent: the tunnel stays up for the new version to adopt")
+        return True
+    except Exception as e:
+        log.warning("Update pause signal failed (the server will time this out instead): %s", e)
+        return False
+
 # ─── Zombie Tunnel Prevention ─────────────────────────────────────────────────
 
 def cleanup_tunnel():
@@ -528,8 +551,13 @@ def cleanup_tunnel():
     Ensures the WireGuard tunnel drops when this Python script exits,
     even if the user forcibly closes the background command prompt window.
     """
+    if _updating:
+        # Leave the tunnel to the new version (it adopts a live one at startup); a
+        # leftover from an update that failed is cleaned up by the next start.
+        _send_update_pause()
+        return
     if _connected:
-        _send_leaving("update" if _updating else "quit")
+        _send_leaving("quit")
     try:
         wg = wg_exe()
         if wg:
@@ -3608,12 +3636,14 @@ def api_update():
                 raise last_err
         except Exception as e:
             log.error("Installer download failed: %r", e, exc_info=True)
+            _updating = False   # no update after all: normal disconnect and quit rules again
             return jsonify({"error": f"Failed to download installer: {repr(e)}"}), 500
 
         exe_path = os.path.join(os.environ.get("LOCALAPPDATA", ""), "GamezNET", "GamezNET.exe")
 
         def _install_and_relaunch():
             time.sleep(0.8)
+            _send_update_pause()
             try:
                 ctypes.windll.kernel32.ReleaseMutex(_instance_mutex)
                 ctypes.windll.kernel32.CloseHandle(_instance_mutex)
@@ -3665,10 +3695,12 @@ def api_update():
         log.info("Source update extracted. Relaunching via Python.")
     except Exception as e:
         log.error("Source update failed: %r", e, exc_info=True)
+        _updating = False   # no update after all: normal disconnect and quit rules again
         return jsonify({"error": f"Failed to download update: {repr(e)}"}), 500
 
     def _relaunch():
         time.sleep(0.8)
+        _send_update_pause()
         try:
             ctypes.windll.kernel32.ReleaseMutex(_instance_mutex)
             ctypes.windll.kernel32.CloseHandle(_instance_mutex)
