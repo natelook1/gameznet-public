@@ -138,6 +138,16 @@
   #filter .hits { border:1px solid var(--border); border-radius:8px; margin-top:4px; max-height:260px; overflow:auto; background:var(--card2); } #filter .hits:empty { display:none; } #filter .hits button { display:flex; width:100%; justify-content:space-between; gap:10px; background:none; border:0; color:var(--text); font:inherit; font-size:13px; text-align:left; padding:7px 10px; cursor:pointer; } #filter .hits button:hover, #filter .hits button:focus-visible { background:var(--border); } #filter .hits small { color:var(--muted); white-space:nowrap; } #filter .hits p { margin:0; padding:8px 10px; color:var(--muted); font-size:12px; }
   #filter .rules { margin:12px 0 0; display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:8px; } #filter .rule { display:flex; gap:8px; align-items:center; background:var(--card2); border:1px solid var(--border); border-left:3px solid var(--muted); border-radius:8px; padding:6px 8px 6px 10px; min-width:0; } #filter .rule[data-a=highlight] { border-left-color:#e0702a; } #filter .rule[data-a=show] { border-left-color:var(--accent); }
   #filter .rule b { flex:1; min-width:0; font-weight:600; font-size:13px; overflow-wrap:anywhere; } #filter .rule select { padding:3px 6px; font-size:12px; background:var(--bg); } #filter .rule button { background:none; border:0; color:var(--muted); font:inherit; cursor:pointer; padding:2px 6px; } #filter .rule button:hover { color:var(--text); }
+  #filter .pv { border:1px solid var(--border); border-radius:10px; margin:0 0 20px; overflow:hidden; }
+  #filter .pvtop { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; padding:10px 12px; background:var(--card2); border-bottom:1px solid var(--border); } #filter .pvtop h4 { margin:0 auto 0 0; }
+  #filter .seg { display:inline-flex; border:1px solid var(--border); border-radius:8px; overflow:hidden; } #filter .seg button { background:none; border:0; border-left:1px solid var(--border); color:var(--muted); font:inherit; font-size:12px; padding:5px 10px; cursor:pointer; } #filter .seg button:first-child { border-left:0; } #filter .seg button.on { background:var(--accent); color:#14110a; font-weight:600; }
+  #filter .ground { position:relative; min-height:230px; padding:46px 14px 16px; display:flex; flex-wrap:wrap; gap:34px 14px; justify-content:center; align-items:flex-end; background:radial-gradient(ellipse at 50% 30%, #3b352c, #1d1a17 75%); transition:opacity .15s; } #filter .ground.wait { opacity:.55; }
+  #filter .drop { position:relative; display:inline-flex; align-items:center; gap:6px; border:1px solid; font-family:Georgia, 'Times New Roman', serif; font-variant:small-caps; line-height:1.15; padding:2px 9px 3px; cursor:pointer; max-width:100%; } #filter .drop.on, #filter .gone button.on { outline:2px solid var(--accent); outline-offset:3px; }
+  #filter .beam { position:absolute; left:50%; bottom:100%; width:10px; height:38px; margin-left:-5px; pointer-events:none; filter:blur(2px); } #filter .drop svg { flex:none; }
+  #filter .gone { display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; padding:10px 12px; border-top:1px solid var(--border); font-size:12px; color:var(--muted); } #filter .gone button { background:none; border:1px dashed var(--border); border-radius:6px; color:var(--muted); font:inherit; font-size:12px; padding:2px 8px; cursor:pointer; text-decoration:line-through; }
+  #filter .edit { padding:12px; border-top:1px solid var(--border); background:var(--card2); } #filter .edit p { margin:0 0 8px; font-size:13px; } #filter .edit .row { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; margin:0 0 8px; } #filter .edit .row:last-child { margin-bottom:0; } #filter .edit select { padding:4px 8px; font-size:12px; background:var(--bg); } #filter .edit label { font-size:12px; color:var(--muted); display:inline-flex; gap:6px; align-items:center; }
+  #filter .sw { display:inline-flex; gap:5px; } #filter .sw button { width:24px; height:24px; border-radius:6px; border:1px solid #0006; cursor:pointer; padding:0; } #filter .sw button.on { outline:2px solid var(--text); outline-offset:2px; }
+  #filter .key { padding:0 12px 10px; margin:0; font-size:12px; color:var(--muted); } #filter .rule .dot { width:12px; height:12px; border-radius:4px; flex:none; border:1px solid #0006; } #filter .rule b button { font-weight:600; color:var(--text); padding:0; text-align:left; } #filter .rule b button:hover { text-decoration:underline; }
   #filter .savebar { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin:18px 0 0; } #filter .save { background:var(--accent); color:#14110a; border:0; border-radius:8px; font:inherit; font-weight:600; padding:8px 18px; cursor:pointer; } #filter .save:disabled { opacity:.5; cursor:default; } #filter .msg { font-size:13px; color:var(--muted); } #filter .msg.ok { color:var(--good); } #filter .msg.err { color:var(--bad); } #filter .rm { margin-left:auto; background:none; border:0; color:var(--muted); font:inherit; font-size:12px; cursor:pointer; } #filter .rm:hover { color:var(--text); text-decoration:underline; }
   #filter details { margin:18px 0 0; border-top:1px solid var(--border); padding-top:12px; } #filter summary { cursor:pointer; font-weight:600; } #filter details ol { margin:8px 0 0; padding-left:20px; line-height:1.7; } #filter details p { color:var(--muted); font-size:12px; margin:8px 0 0; } #filter .upd { border:1px solid var(--accent); border-radius:8px; padding:8px 12px; margin:0 0 14px; font-size:13px; }
   #builds .bd.open { padding:0; scroll-margin-top:70px; } .bd.open .back { background:none; border:0; padding:0 0 8px; color:var(--muted); font:inherit; font-size:12px; cursor:pointer; } .bd.open .back:hover { color:var(--text); } .bd.open > .name { font-size:17px; }
@@ -1088,6 +1098,14 @@
     ['Very strict', 'For farming maps. Not for leveling: it hides gear you need.'], ['Uber strict', 'Only drops with real trade value. Not for leveling.'],
     ['Uber plus strict', 'Hides nearly everything. For very fast, rich endgame characters.']];
   const LF_ACTS = { highlight: 'Highlight', show: 'Always show', hide: 'Hide' };
+  const LF_SOUNDS = { 1: 'Valuable drop', 6: 'Jackpot', 2: 'Useful currency', 3: 'Minor drop', 0: 'None' };
+  const LF_SIZES = { large: 'Large', medium: 'Medium', small: 'Small' };
+  const LF_SCENES = { campaign: 'Campaign', early: 'Early maps', late: 'Late maps' };
+  const LF_SHAPES = { Star: '<path d="M8 1l2 5 5 .3-4 3.4 1.4 5.3L8 12l-4.4 3 1.4-5.3-4-3.4L6 6z"/>', Diamond: '<path d="M8 1l6 7-6 7-6-7z"/>', Circle: '<circle cx="8" cy="8" r="6"/>', Triangle: '<path d="M8 2l7 12H1z"/>',
+    Square: '<path d="M2.5 2.5h11v11h-11z"/>', Hexagon: '<path d="M4.5 2h7L15 8l-3.5 6h-7L1 8z"/>', Cross: '<path d="M6 1h4v5h5v4h-5v5H6v-5H1V6h5z"/>', Pentagon: '<path d="M8 1l7 5.3L12.3 15H3.7L1 6.3z"/>',
+    Kite: '<path d="M8 1l5 5-5 9-5-9z"/>', UpsideDownHouse: '<path d="M2 2h12v7l-6 6-6-6z"/>' };
+  const LF_INK = { Orange: '#ff8a2a', Red: '#ff4a3d', Yellow: '#ffd83d', Green: '#4fd16c', Cyan: '#3fe0ee', Blue: '#5b8cff', Purple: '#b268ff', Pink: '#ff7cc4', White: '#ffffff', Brown: '#b07a45', Grey: '#a8a8a8' };
+  let lfScene = 'campaign', lfDrops = null, lfSel = null, lfPvErr = '', lfPvNo = 0, lfPvWait = false;
   let lf = null, lfSet = null, lfNames = null, lfDirty = false, lfBusy = false, lfMsg = ['', ''], lfHelp = false;
   const lfEl = document.getElementById('filter');
   async function lfOpen() {
@@ -1097,12 +1115,54 @@
     try { lf = await get('/api/local/poe2/filter'); lfSet = lf.settings; }
     catch { lfEl.innerHTML = '<div class="empty">Couldn\'t load the filter settings. Restart GamezNET and try again.</div>'; }
     lfBusy = false;
-    if (lf) { lfDraw(); lfLoadNames(); }
+    if (lf) { lfDraw(); lfPreview(); lfLoadNames(); }
   }
   async function lfLoadNames() {
     try { const n = await get('/api/local/poe2/filter/names'); lfNames = [...n.classes.map(x => ({ kind: 'class', name: x })), ...n.items.map(x => ({ kind: 'item', name: x }))]; }
     catch { lfNames = 'fail'; }
     lfHits();
+  }
+  // Sample drops, drawn from the same text Save writes (poe2_filter_preview.py).
+  async function lfPreview() {
+    const no = ++lfPvNo; lfPvWait = true;
+    lfEl.querySelector('.ground')?.classList.add('wait');
+    let got = null, bad = '';
+    try { got = (await post('/api/local/poe2/filter/preview', { ...lfSet, scene: lfScene })).drops; }
+    catch (x) { bad = /^\d+$/.test(x.message) || x instanceof TypeError ? 'Couldn\'t load the preview. Is GamezNET still running?' : x.message; }
+    if (no !== lfPvNo) return;   // a newer change is on its way
+    lfPvWait = false; lfPvErr = bad; if (got) lfDrops = got;
+    lfPvDraw();
+  }
+  const lfRule = (kind, name) => lfSet.rules.find(r => r.kind === kind && r.name === name);
+  const lfIcon = (shape, color) => `<svg width="11" height="11" viewBox="0 0 16 16" fill="${LF_INK[color] || '#fff'}" stroke="#000" stroke-width="1" aria-hidden="true">${LF_SHAPES[shape] || LF_SHAPES.Circle}</svg>`;
+  const lfRgb = c => `rgba(${c[0]},${c[1]},${c[2]},${c[3] / 255})`;
+  function lfPvDraw() {
+    const box = lfEl.querySelector('.pv'); if (!box) return;
+    const at = box.contains(document.activeElement) ? document.activeElement.dataset.k : null;
+    const picked = d => lfSel && (lfSel.kind === 'class' ? d.class === lfSel.name : d.item === lfSel.name);
+    const says = d => `${d.name}${d.rarity === 'Normal' ? '' : `, ${d.rarity.toLowerCase()}`}`;
+    const label = (d, i) => `<button class="drop${picked(d) ? ' on' : ''}" data-drop="${i}" data-k="d${i}" title="${esc(says(d))}" style="font-size:${Math.round(d.size * .44)}px;color:${lfRgb(d.text)};background:${lfRgb(d.bg)};border-color:${lfRgb(d.border)}">${d.beam ? `<span class="beam" style="background:linear-gradient(to top, ${LF_INK[d.beam.color] || '#fff'}, transparent);opacity:${d.beam.brief ? .4 : .9}"></span>` : ''}${d.icon ? lfIcon(d.icon.shape, d.icon.color) : ''}${esc(d.name)}${d.sound ? '<span aria-label="plays a sound">♪</span>' : ''}</button>`;
+    const all = (lfDrops || []).map((d, i) => [d, i]), gone = all.filter(([d]) => !d.shown);
+    box.innerHTML = `<div class="pvtop"><h4>Preview</h4><span class="seg" role="group" aria-label="Where you're playing">${Object.entries(LF_SCENES).map(([k, n]) => `<button data-scene="${k}" data-k="s${k}" class="${k === lfScene ? 'on' : ''}" aria-pressed="${k === lfScene}">${n}</button>`).join('')}</span></div>
+      ${lfPvErr ? `<div class="gone" role="status">${esc(lfPvErr)}</div>` : ''}
+      <div class="ground${lfPvWait ? ' wait' : ''}">${lfDrops ? all.filter(([d]) => d.shown).map(x => label(...x)).join('') : '<span style="color:#cfc8bb">Loading sample drops…</span>'}</div>
+      ${gone.length ? `<div class="gone">Hidden: ${gone.map(([d, i]) => `<button data-drop="${i}" data-k="d${i}" class="${picked(d) ? 'on' : ''}" aria-label="${esc(says(d))}, hidden">${esc(d.name)}${d.rarity === 'Normal' ? '' : ` (${d.rarity.toLowerCase()})`}</button>`).join('')}</div>` : ''}
+      ${lfSel ? lfEditor() : '<p class="key" style="padding-top:10px">Sample drops. Pick one to change how it looks. Light above a label is the beam on the ground, the small shape is its minimap icon, and ♪ means it plays a sound.</p>'}`;
+    if (at) box.querySelector(`[data-k="${at}"]`)?.focus({ preventScroll: true });
+  }
+  function lfEditor() {
+    const { kind, name, d } = lfSel, r = lfRule(kind, name), k = r?.look;
+    const opts = (o, v) => o.map(([a, n]) => `<option value="${esc(a)}"${String(a) === String(v) ? ' selected' : ''}>${esc(n)}</option>`).join('');
+    const both = d && d.can.length > 1 ? `<span class="seg" role="group" aria-label="What to change">${[['item', d.item], ['class', d.class]].map(([a, n]) => `<button data-to="${a}" data-k="t${a}" class="${a === kind ? 'on' : ''}" aria-pressed="${a === kind}">${a === 'class' ? 'All ' : 'Only '}${esc(n)}</button>`).join('')}</span>` : `<b>${kind === 'class' ? 'All ' : ''}${esc(name)}</b>`;
+    if (d && !d.can.length) return `<div class="edit"><p>${esc(d.name)} always follows NeverSink's filter. It can't have its own rule.</p></div>`;
+    const other = d && kind === 'class' && lfRule('item', d.item) ? `<p>${esc(d.item)} has its own rule, and that one wins.</p>` : '';
+    return `<div class="edit"><div class="row">${both}<span class="seg" role="group" aria-label="What to do">${[['', 'Filter decides'], ...Object.entries(LF_ACTS)].filter(([a]) => a !== 'hide' || lfCanHide({ kind, name })).map(([a, n]) => `<button data-act="${a}" data-k="a${a}" class="${a === (r?.action || '') ? 'on' : ''}" aria-pressed="${a === (r?.action || '')}">${n}</button>`).join('')}</span></div>${other}
+      ${r?.action === 'highlight' ? `<div class="row"><span class="sw" role="group" aria-label="Color">${Object.entries(lf.colors).map(([c, [bg]]) => `<button data-color="${c}" data-k="c${c}" class="${c === k.color ? 'on' : ''}" aria-pressed="${c === k.color}" aria-label="${c}" title="${c}" style="background:rgb(${bg.replace(/ /g, ',')})"></button>`).join('')}</span>
+        <label>Size<select data-look="size" data-k="lsize">${opts(Object.entries(LF_SIZES), k.size)}</select></label>
+        <label>Sound<select data-look="sound" data-k="lsound">${opts(lf.sounds.map(n => [n, LF_SOUNDS[n]]), k.sound)}</select></label>
+        <label>Minimap icon<select data-look="icon" data-k="licon">${opts(lf.icons.map(n => [n, n || 'None']), k.icon)}</select></label>
+        <label><input type="checkbox" data-look="beam" data-k="lbeam"${k.beam ? ' checked' : ''}>Beam</label></div>
+        ${k.sound ? `<p style="color:var(--muted);font-size:12px;margin:0">Sounds only play in the game. "${LF_SOUNDS[k.sound]}" is the alert NeverSink uses for drops like that.</p>` : ''}` : ''}</div>`;
   }
   const lfCanHide = r => r.kind === 'item' || lf.gear.includes(r.name);
   function lfDraw() {
@@ -1113,14 +1173,16 @@
       ${lf.gameFound ? '' : '<div class="upd">Path of Exile 2 hasn\'t made its settings folder on this PC yet. Start the game once, then save here.</div>'}
       <div class="opts"><label>How much to hide<select id="lf-level">${LF_LEVELS.map(([n], i) => `<option value="${i}"${i === lfSet.level ? ' selected' : ''}>${n}${i === 2 ? ' (recommended)' : ''}</option>`).join('')}</select><small>${esc(LF_LEVELS[lfSet.level][1])}</small></label>
       <label>Colors<select id="lf-style">${lf.styles.map(s => `<option value="${esc(s)}"${s === lfSet.style ? ' selected' : ''}>${esc(s === 'darkmode' ? 'Dark mode' : s[0].toUpperCase() + s.slice(1))}</option>`).join('')}</select><small>NeverSink's color themes. They change the look, not what's hidden.</small></label></div>
-      <h4>Your rules</h4><p class="hint">These win over the filter. A rule for one item beats a rule for its whole type.</p>
+      <div class="pv"></div>
+      <h4>Your rules</h4><p class="hint">These win over the filter. A rule for one item beats a rule for its whole type. Pick a rule's name to change its look.</p>
       <div class="find"><input id="lf-q" type="search" autocomplete="off" placeholder="Find an item or type, like Divine Orb or Boots" aria-label="Find an item or item type"><div class="hits"></div></div>
-      <div class="rules">${lfSet.rules.map((r, i) => `<div class="rule" data-a="${r.action}"><b>${r.kind === 'class' ? 'All ' : ''}${esc(r.name)}</b><select data-i="${i}" aria-label="What to do with ${esc(r.name)}">${Object.entries(LF_ACTS).filter(([a]) => a !== 'hide' || lfCanHide(r)).map(([a, n]) => `<option value="${a}"${a === r.action ? ' selected' : ''}>${n}</option>`).join('')}</select><button data-x="${i}" aria-label="Remove the rule for ${esc(r.name)}">✕</button></div>`).join('')}</div>
+      <div class="rules">${lfSet.rules.map((r, i) => `<div class="rule" data-a="${r.action}">${r.look ? `<span class="dot" style="background:rgb(${lf.colors[r.look.color][0].replace(/ /g, ',')})"></span>` : ''}<b><button data-edit="${i}">${r.kind === 'class' ? 'All ' : ''}${esc(r.name)}</button></b><select data-i="${i}" aria-label="What to do with ${esc(r.name)}">${Object.entries(LF_ACTS).filter(([a]) => a !== 'hide' || lfCanHide(r)).map(([a, n]) => `<option value="${a}"${a === r.action ? ' selected' : ''}>${n}</option>`).join('')}</select><button data-x="${i}" aria-label="Remove the rule for ${esc(r.name)}">✕</button></div>`).join('')}</div>
       ${lfSet.rules.some(r => r.kind === 'class' && r.action === 'hide') ? '<p class="hint" style="margin-top:8px">Hiding a whole type still shows its uniques.</p>' : ''}
       <div class="savebar"><button class="save"${lfBusy || (on && !lfDirty && !lf.update) ? ' disabled' : ''}>${lfBusy ? 'Saving…' : 'Save filter'}</button><span class="msg ${cl}" role="status">${esc(text || (lfDirty ? 'Not saved yet' : ''))}</span>${on ? '<button class="rm">Remove filter from this PC</button>' : ''}</div>
+      <p class="hint" style="margin:14px 0 0">Want to change every tier, color and sound? NeverSink, who makes this filter, has a full editor: <a href="https://www.filterblade.xyz/?game=Poe2" target="_blank" rel="noopener">FilterBlade</a>. A filter saved there is separate from this one, and you choose between them in the game.</p>
       <details${help ? ' open' : ''}><summary>How to turn it on in the game</summary><ol><li>Save your filter here.</li><li>In Path of Exile 2, press Esc and open <b>Options</b>, then the <b>Game</b> tab.</li><li>Under <b>Guidance</b>, set <b>Item Filter</b> to <b>GamezNET</b>. Leave <b>Hide Filtered Ground Items</b> ticked.</li><li>Press <b>Save</b> at the bottom. The game remembers your choice.</li><li>After you change something here, press the round arrow next to Item Filter.</li></ol>
       <p>If GamezNET isn't in the list, press the round arrow there first. To stop using it, choose another filter or none. GamezNET only writes this one file and never touches your other filters: ${esc(lf.folder)}\\${esc(lf.file)}</p></details>`;
-    lfEl.querySelector('#lf-q').value = typed; lfHits();
+    lfEl.querySelector('#lf-q').value = typed; lfHits(); lfPvDraw();
   }
   function lfHits() {
     const q = lfEl.querySelector('#lf-q'), box = lfEl.querySelector('.hits'); if (!q) return;
@@ -1133,17 +1195,39 @@
     box.innerHTML = hits.slice(0, 30).map(n => `<button data-kind="${n.kind}" data-name="${esc(n.name)}">${n.kind === 'class' ? 'All ' : ''}${esc(n.name)}<small>${n.kind === 'class' ? 'item type' : 'item'}</small></button>`).join('')
       || '<p>No match. Use the base item\'s name; a unique\'s own name won\'t work.</p>';
   }
-  const lfChange = () => { lfDirty = true; lfMsg = ['', '']; lfDraw(); };
+  const lfChange = () => {
+    const at = lfEl.querySelector('.pv')?.contains(document.activeElement) ? document.activeElement.dataset.k : null;
+    lfDirty = true; lfMsg = ['', '']; lfDraw(); lfPreview();
+    if (at) lfEl.querySelector(`.pv [data-k="${at}"]`)?.focus({ preventScroll: true });
+  };
+  function lfAct(kind, name, action) {
+    const r = lfRule(kind, name);
+    if (!action) lfSet.rules = lfSet.rules.filter(x => x !== r);
+    else if (r) { r.action = action; if (action === 'highlight') r.look = r.look || { ...lf.look }; }
+    else lfSet.rules.push({ kind, name, action, ...(action === 'highlight' ? { look: { ...lf.look } } : {}) });
+  }
   lfEl.oninput = e => { if (e.target.id === 'lf-q') lfHits(); };
   lfEl.onchange = e => {
     const t = e.target;
-    if (t.id === 'lf-level') lfSet.level = +t.value; else if (t.id === 'lf-style') lfSet.style = t.value; else if (t.dataset.i) lfSet.rules[+t.dataset.i].action = t.value; else return;
+    if (t.dataset.look) {
+      const look = lfRule(lfSel.kind, lfSel.name).look, k = t.dataset.look;
+      look[k] = k === 'beam' ? t.checked : k === 'sound' ? +t.value : t.value;
+    } else if (t.id === 'lf-level') lfSet.level = +t.value; else if (t.id === 'lf-style') lfSet.style = t.value; else if (t.dataset.i) { const r = lfSet.rules[+t.dataset.i]; lfAct(r.kind, r.name, t.value); } else return;
     lfChange();
   };
   lfEl.onclick = async e => {
     const b = e.target.closest('button'); if (!b || lfBusy) return;
-    if (b.dataset.name) { lfSet.rules.push({ kind: b.dataset.kind, name: b.dataset.name, action: 'highlight' }); lfEl.querySelector('#lf-q').value = ''; lfChange(); lfEl.querySelector('#lf-q').focus({ preventScroll: true }); return; }
+    if (b.dataset.name) { lfAct(b.dataset.kind, b.dataset.name, 'highlight'); lfSel = { kind: b.dataset.kind, name: b.dataset.name, d: null }; lfEl.querySelector('#lf-q').value = ''; lfChange(); lfEl.querySelector('#lf-q').focus({ preventScroll: true }); return; }
     if (b.dataset.x) { lfSet.rules.splice(+b.dataset.x, 1); lfChange(); return; }
+    if (b.dataset.scene) { lfScene = b.dataset.scene; lfSel = null; lfPvDraw(); lfPreview(); return; }
+    if (b.dataset.drop) {
+      const d = lfDrops[+b.dataset.drop], kind = d.rule || d.can[0] || 'item';
+      lfSel = { kind, name: kind === 'class' ? d.class : d.item, d }; lfPvDraw(); return;
+    }
+    if (b.dataset.to) { const { d } = lfSel; lfSel = { kind: b.dataset.to, name: b.dataset.to === 'class' ? d.class : d.item, d }; lfPvDraw(); return; }
+    if ('act' in b.dataset) { lfAct(lfSel.kind, lfSel.name, b.dataset.act); lfChange(); return; }
+    if (b.dataset.color) { lfRule(lfSel.kind, lfSel.name).look.color = b.dataset.color; lfChange(); return; }
+    if (b.dataset.edit) { const r = lfSet.rules[+b.dataset.edit]; lfSel = { kind: r.kind, name: r.name, d: null }; lfPvDraw(); lfEl.querySelector('.edit').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
     const rm = b.classList.contains('rm'); if (!rm && !b.classList.contains('save')) return;
     if (rm && !confirm('Remove the GamezNET filter from this PC? Your choices here are kept.')) return;
     const first = lf.state !== 'ours';
