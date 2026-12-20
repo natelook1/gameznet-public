@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.23.12 — 2026-12-19
+
+### Security
+- Who's online, servers, files and the Discord panel now need a GamezNET
+  sign-in.
+- Direct messages, live chat and remote help use your sign-in to decide who
+  you are, not the name sent with the request.
+
 ## v1.23.11 — 2026-12-19
 
 ### Fixed

@@ -277,7 +277,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.23.11"
+VERSION = "1.23.12"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -2743,7 +2743,7 @@ def _watch_rustdesk_process(name_to_end):
 
             log.info(f"[RUSTDESK TRACKER] RustDesk session ended. Ending session for '{name_to_end}'...")
             _body = json.dumps({"name": name_to_end}).encode()
-            _req = urllib.request.Request(f"{_backend_url()}/api/remote/end", data=_body, headers={"Content-Type": "application/json", "User-Agent": "GamezNET"})
+            _req = urllib.request.Request(f"{_backend_url()}/api/remote/end", data=_body, headers={"Content-Type": "application/json", "User-Agent": "GamezNET", "X-Token": _player_token() or ""})
             urllib.request.urlopen(_req, timeout=5)
             # Also run local cleanup in case the UI didn't (e.g. RustDesk closed without CANCEL)
             _approve_mode_stop.set()
@@ -3019,7 +3019,7 @@ def _do_start_host(requester: str, password: str) -> None:
 
         log.info(f"[RUSTDESK TRACKER] RustDesk ID acquired: {rustdesk_id}. Posting /api/remote/ready...")
         _body = json.dumps({"requester": requester, "rustdesk_id": rustdesk_id, "password": password}).encode()
-        _req = _ur2.Request(f"{_backend_url()}/api/remote/ready", data=_body, headers={"Content-Type": "application/json", "User-Agent": "GamezNET"})
+        _req = _ur2.Request(f"{_backend_url()}/api/remote/ready", data=_body, headers={"Content-Type": "application/json", "User-Agent": "GamezNET", "X-Token": _player_token() or ""})
         with _ur2.urlopen(_req, timeout=5) as resp:
             log.info(f"[RUSTDESK TRACKER] /api/remote/ready post success: {resp.status}")
 
@@ -3166,7 +3166,7 @@ def _notify_connected(helper):
     try:
         import urllib.request as _ur3
         _body = json.dumps({"helper": helper}).encode()
-        _req = _ur3.Request(f"{_backend_url()}/api/remote/connected", data=_body, headers={"Content-Type": "application/json", "User-Agent": "GamezNET"})
+        _req = _ur3.Request(f"{_backend_url()}/api/remote/connected", data=_body, headers={"Content-Type": "application/json", "User-Agent": "GamezNET", "X-Token": _player_token() or ""})
         with _ur3.urlopen(_req, timeout=5) as resp:
             log.info(f"[RUSTDESK TRACKER] /api/remote/connected post success: {resp.status}")
     except Exception as _e:
@@ -3332,7 +3332,7 @@ def api_remote_pending():
     name = request.args.get("name", "")
     url = f"{_backend_url()}/api/remote/pending?name={_ur.quote(name)}"
     try:
-        req = _ur.Request(url, headers={"User-Agent": "GamezNET"})
+        req = _ur.Request(url, headers={"User-Agent": "GamezNET", "X-Token": _player_token() or ""})
         with _ur.urlopen(req, timeout=5) as resp:
             body = resp.read()
             try:
@@ -3677,7 +3677,7 @@ def _remote_stream_gen(name):
         import socket as _socket
         buf = b""
         try:
-            req = _ur.Request(url, headers={"User-Agent": "GamezNET", "Accept": "text/event-stream"})
+            req = _ur.Request(url, headers={"User-Agent": "GamezNET", "Accept": "text/event-stream", "X-Token": _player_token() or ""})
             _prev_timeout = _socket.getdefaulttimeout()
             _socket.setdefaulttimeout(30)
             try:
@@ -3732,7 +3732,7 @@ def _chat_stream_gen(name):
         import socket as _socket
         buf = b""
         try:
-            req = _ur.Request(url, headers={"User-Agent": "GamezNET", "Accept": "text/event-stream"})
+            req = _ur.Request(url, headers={"User-Agent": "GamezNET", "Accept": "text/event-stream", "X-Token": _player_token() or ""})
             _prev_timeout = _socket.getdefaulttimeout()
             _socket.setdefaulttimeout(30)
             try:
