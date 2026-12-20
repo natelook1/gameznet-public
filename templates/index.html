@@ -3910,7 +3910,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     // Default time: 1 hour from now (or prefill)
     const def = prefill ? new Date(prefill.scheduled_time) : new Date(Date.now() + 3600000);
     def.setSeconds(0, 0);
-    document.getElementById('sched-time').value = def.toISOString().slice(0,16);
+    document.getElementById('sched-time').value = new Date(def - def.getTimezoneOffset() * 60000).toISOString().slice(0,16);   // the field is in local time
     document.getElementById('sched-msg').value = prefill?.message || '';
     try {
       const res = await fetch('/api/servers');
@@ -3953,7 +3953,8 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       toast(`Session scheduled — ${_schedSelected.name}`);
       loadSession();
     } else {
-      toast('Failed to schedule session', true);
+      const d = await res.json().catch(() => ({}));
+      toast(d.error || 'Failed to schedule session', true);
     }
   }
 

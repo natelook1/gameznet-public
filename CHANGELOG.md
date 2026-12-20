@@ -1,5 +1,37 @@
 # Changelog
 
+## v1.23.11 — 2026-12-19
+
+### Fixed
+- **Scheduling a session works again.** Any signed-in player can schedule
+  one; only the host or the admin can change or cancel it. The time field
+  uses your own time zone, the session survives a server restart, and it
+  shows on the phone app too.
+
+### Changed
+- README and WoW guide rewritten for the current app, with new screenshots.
+
+## v1.14 to v1.23 — September to December 2026
+
+A summary of the releases since v1.13.1.
+
+### Added
+- **League of Legends tab**: rank, match history, mastery, player
+  comparison, build timelines and a live scoreboard.
+- **Path of Exile 2 tab**: who's playing, leveling guide, shared build
+  library with passive tree, economy, and a loot filter editor.
+- **WoW Forever** support, WoW auction house prices, and an addon manager.
+- **Discord account linking** with the GamezNET Player role.
+- **Automatic updates**, as an option on the version badge.
+- Chat channels for each game.
+
+### Changed
+- **Satisfactory tab** is now GamezNET's own live map, with power,
+  production, shipping, alerts and players.
+- **Zomboid tab** redesigned, with player records, vehicles and storage.
+- Discord and Files open in a side panel, and chat can be moved and resized.
+- Online status and player counts update live.
+
 ## v1.13.1 — 2026-09-13
 
 ### Changed
