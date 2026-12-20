@@ -49,6 +49,8 @@ import poe2_log
 import lol_client
 import local_address
 import reconnect
+import procs
+import icmp_ping
 from outbox import Outbox
 
 # ─── Logging ──────────────────────────────────────────────────────────────────
@@ -223,39 +225,49 @@ def _get_steam_library_cache() -> dict:
         _steam_library_cache_time = time.time()
     return _steam_library_cache
 
+_detect_hit = {"pid": None, "name": None, "game": None}
+
+def _match_game(name, exe, steam_lib):
+    """(game name, appid) for one process, else None."""
+    exe_lower = (exe or '').lower().replace('/', '\\')
+    proc_name = name or ''
+    # 1. Steam library path: find "steamapps\common\<installdir>\" in exe path
+    idx = exe_lower.find('steamapps\\common\\')
+    if idx != -1:
+        rest = exe_lower[idx + len('steamapps\\common\\'):]
+        installdir = rest.split('\\')[0]
+        if installdir and installdir in steam_lib:
+            return steam_lib[installdir]
+    # 2. Non-Steam launcher fallback (Battle.net, Wargaming, Riot, Epic)
+    match = NON_STEAM_PROCESSES.get(proc_name) or _NON_STEAM_LOWER.get(proc_name.lower())
+    # Forever ships the same Wow.exe as retail; only the install
+    # folder (World of Warcraft\_forever_\) tells them apart.
+    if match == 'World of Warcraft' and '\\_forever_\\' in exe_lower:
+        match = 'World of Warcraft: Forever'
+    return (match, None) if match else None
+
 def detect_game() -> tuple[str, int | None] | None:
     """
     Detect the currently running game by:
     1. Checking process exe paths against the local Steam library (any installed game).
     2. Falling back to the NON_STEAM_PROCESSES list for Battle.net / Wargaming / etc.
     Returns (game_name, steam_appid) — appid is None for non-Steam games.
+
+    Runs every heartbeat (3 s), so it stays cheap: while the game it found is still
+    running it only checks that one process in the shared snapshot (procs.py), and file
+    paths are looked up once per process, not for every process on every heartbeat.
     """
     try:
-        import psutil
+        hit = _detect_hit
+        if hit["pid"] is not None and procs.alive(hit["pid"], hit["name"]):
+            return hit["game"]
+        hit["pid"] = hit["name"] = hit["game"] = None
         steam_lib = _get_steam_library_cache()
-        for proc in psutil.process_iter(['name', 'exe']):
-            try:
-                exe_lower = (proc.info.get('exe') or '').lower().replace('/', '\\')
-                proc_name = proc.info.get('name', '') or ''
-
-                # 1. Steam library path: find "steamapps\common\<installdir>\" in exe path
-                idx = exe_lower.find('steamapps\\common\\')
-                if idx != -1:
-                    rest = exe_lower[idx + len('steamapps\\common\\'):]
-                    installdir = rest.split('\\')[0]
-                    if installdir and installdir in steam_lib:
-                        return steam_lib[installdir]
-
-                # 2. Non-Steam launcher fallback (Battle.net, Wargaming, Riot, Epic)
-                match = NON_STEAM_PROCESSES.get(proc_name) or _NON_STEAM_LOWER.get(proc_name.lower())
-                # Forever ships the same Wow.exe as retail; only the install
-                # folder (World of Warcraft\_forever_\) tells them apart.
-                if match == 'World of Warcraft' and '\\_forever_\\' in exe_lower:
-                    match = 'World of Warcraft: Forever'
-                if match:
-                    return (match, None)
-            except (psutil.NoSuchProcess, psutil.AccessDenied):
-                continue
+        for pid, name, exe in procs.with_exe():
+            game = _match_game(name, exe, steam_lib)
+            if game:
+                hit["pid"], hit["name"], hit["game"] = pid, name, game
+                return game
     except Exception:
         pass
     return None
@@ -279,7 +291,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.23.16"
+VERSION = "1.23.17"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -381,8 +393,20 @@ def tunnel_handshake_is_live(max_age_s=180):
     except Exception:
         return False
 
+_autostart_cache = {"at": 0.0, "exists": False}
+
 def autostart_task_exists():
-    """Check whether the GamezNET Task Scheduler autostart entry is registered."""
+    """Check whether the GamezNET Task Scheduler autostart entry is registered. Asked by
+    every status check of an open window (every 2 s), so the answer is kept: schtasks ran
+    about once a second for anyone without the task. Only the installer adds it, and the
+    app restarts after that; a "no" is checked again after 10 minutes."""
+    c = _autostart_cache
+    if c["exists"] or time.time() - c["at"] < 600:
+        return c["exists"]
+    c["exists"], c["at"] = _autostart_task_query(), time.time()
+    return c["exists"]
+
+def _autostart_task_query():
     try:
         CREATE_NO_WINDOW = 0x08000000
         result = subprocess.run(
@@ -677,25 +701,29 @@ def update_telemetry():
                 # Ping the game server (gamez-vm). Guests may not reach the router, so the
                 # old ".1 of the last AllowedIPs subnet" target timed out for them.
                 target = PING_TARGET
-
-                CREATE_NO_WINDOW = 0x08000000
-                output = subprocess.check_output(
-                    f"ping -n 2 -w 1500 {target}",
-                    shell=True,
-                    creationflags=CREATE_NO_WINDOW,
-                    timeout=10
-                ).decode()
-
-                all_pings = [int(m) for m in re.findall(r"time[=<](\d+)ms", output)]
-                _telemetry["ping"] = f"{min(all_pings)}ms" if all_pings else "Timed Out"
+                try:
+                    # Windows' ICMP API from inside this process: no cmd.exe and ping.exe
+                    # every few seconds (each new program is a scan for antivirus).
+                    ms = icmp_ping.ping_ms(target)
+                    _telemetry["ping"] = f"{ms}ms" if ms is not None else "Timed Out"
+                except icmp_ping.Unavailable:
+                    CREATE_NO_WINDOW = 0x08000000
+                    output = subprocess.check_output(
+                        ["ping", "-n", "2", "-w", "1500", target],
+                        creationflags=CREATE_NO_WINDOW,
+                        timeout=10
+                    ).decode()
+                    all_pings = [int(m) for m in re.findall(r"time[=<](\d+)ms", output)]
+                    _telemetry["ping"] = f"{min(all_pings)}ms" if all_pings else "Timed Out"
             except subprocess.CalledProcessError:
                 _telemetry["ping"] = "Timed Out"
             except Exception:
                 _telemetry["ping"] = "Error"
 
-            # 3. WireGuard Stats (wg show via wg.exe, not wireguard.exe)
+            # 3. WireGuard Stats (wg show via wg.exe, not wireguard.exe). Only the window shows
+            # them, so wg.exe only runs while it is open, not every few seconds in a game.
             try:
-                wg = wg_cli()
+                wg = wg_cli() if _ui_visible() else None
                 if wg:
                     CREATE_NO_WINDOW = 0x08000000
                     output = subprocess.check_output(
@@ -825,6 +853,13 @@ _public_status_cache = {"at": 0.0, "data": None}
 def _ui_open():
     return time.time() - _ui_seen_at < 15
 
+# Set only while the page is visible (not minimized or in a background tab): the WireGuard
+# stats it shows are only read then.
+_ui_visible_at = 0.0
+
+def _ui_visible():
+    return time.time() - _ui_visible_at < 15
+
 def _public_status(max_age=60):
     """GET /api/public-status on the public site: no token, no name, no headers beyond a
     user agent. Server up, how many are online, and the version numbers. Cached."""
@@ -881,8 +916,10 @@ def index():
 
 @app.route("/api/status", methods=["GET"])
 def api_status():
-    global _ui_seen_at
+    global _ui_seen_at, _ui_visible_at
     _ui_seen_at = time.time()
+    if request.args.get("hidden") != "1":
+        _ui_visible_at = _ui_seen_at
     offer_autostart = False
     try:
         with open(CONFIG_FILE) as f:
@@ -905,6 +942,7 @@ def api_status():
         "update_available": _update_available,
         "latest_version": _latest_version,
         "updating": _updating,
+        "quitting": _quitting,
         "game_addon_updates": (_ga_auto_last.get("recent") or [])[-5:],
     })
 
@@ -1045,8 +1083,18 @@ def api_reconnect_after_sleep():
     log.info("Reconnect after sleep %s", "enabled" if enabled else "disabled")
     return jsonify({"reconnect_after_sleep": enabled})
 
+_quit_event = threading.Event()
+
 @app.route("/api/quit", methods=["GET"])
 def api_quit():
+    """?wait=N holds the request up to N s (max 30) until the tray's Exit is clicked, so a
+    page needs one request every 25 s instead of one every half second."""
+    try:
+        wait = min(30.0, max(0.0, float(request.args.get("wait", 0))))
+    except ValueError:
+        wait = 0.0
+    if wait and not _quitting:
+        _quit_event.wait(wait)
     return jsonify({"quitting": _quitting})
 
 @app.route("/api/connect", methods=["POST"])
@@ -3824,6 +3872,7 @@ _beep_alert_thread = None
 
 _BEEP_ALERT_MAX_S = 62  # a help request times out after 60 s; never ring past that
 _remote_pages = {"n": 0}  # open GamezNET pages holding the remote-help stream
+_remote_hint = {"at": 0.0, "data": None}   # the last heartbeat's remote-help answer
 
 def _beep_alert_loop():
     import winsound
@@ -4192,7 +4241,15 @@ def heartbeat_loop():
                     headers={"Content-Type": "application/json", "User-Agent": "GamezNET", "X-Token": cfg.get("token", "")},
                     method="POST"
                 )
-                urllib.request.urlopen(req, timeout=5)
+                with urllib.request.urlopen(req, timeout=5) as _hb_resp:
+                    try:
+                        _hb = json.loads(_hb_resp.read() or b"{}")
+                    except ValueError:
+                        _hb = {}
+                if isinstance(_hb, dict) and "remote" in _hb:
+                    # Servers from 2026-12-20 answer with this player's remote-help request,
+                    # so the tray doesn't ask for it separately every 2 s.
+                    _remote_hint.update(at=time.time(), data=_hb.get("remote"))
                 _heartbeat_fail_count = 0
                 if len(_reports):
                     _flush_reports()   # saved while the player wasn't connected
@@ -4375,7 +4432,8 @@ def run_tray(flask_thread):
     def on_exit(icon, item):
         global _quitting
         _quitting = True
-        time.sleep(0.3)  # give the frontend one poll cycle to see quitting=true
+        _quit_event.set()   # answers the pages' waiting /api/quit at once
+        time.sleep(0.3)  # give the frontend a moment to see quitting=true
         cleanup_tunnel()
         icon.stop()
         os._exit(0)
@@ -4419,37 +4477,74 @@ def run_tray(flask_thread):
 
     # Notify when friends come online
     def presence_watcher():
+        """Joined/left pop-ups. Listens on the backend's live players stream (over the VPN),
+        which only sends when something changes, instead of asking for the whole list every
+        5 s. A server without the stream gets the old poll, every 15 s."""
         import urllib.request as _ur
-        known = None  # None = first poll, don't notify yet
-        my_name = None
+        state = {"known": None, "me": None}
+
+        def handle(players):
+            if state["me"] is None and os.path.exists(CONFIG_FILE):
+                with open(CONFIG_FILE) as f:
+                    state["me"] = json.load(f).get("name", "")
+            online = {p["name"] for p in players if p.get("name") != state["me"] and p.get("online") and not p.get("mobile")}
+            known = state["known"]
+            if known is not None:
+                for name in online - known:
+                    try:
+                        tray.notify(f"{name} joined GamezNET", "GamezNET")
+                    except Exception:
+                        pass
+                for name in known - online:
+                    try:
+                        tray.notify(f"{name} left GamezNET", "GamezNET")
+                    except Exception:
+                        pass
+            state["known"] = online
+
+        stream_ok = True
         while True:
-            time.sleep(5)
             if not _connected:
-                known = None
+                state["known"] = None
+                time.sleep(5)
+                continue
+            if stream_ok:
+                try:
+                    req = _ur.Request(f"{VPN_BACKEND_URL}/api/events/stream",
+                                      headers={"User-Agent": "GamezNET", "X-Token": _player_token(), "Accept": "text/event-stream"})
+                    # The server writes a keep-alive every 25 s, so a 60 s read timeout only fires on a dead link.
+                    with _ur.urlopen(req, timeout=60) as resp:
+                        event, data = None, []
+                        for raw in resp:
+                            if not _connected:
+                                break
+                            line = raw.decode("utf-8", errors="replace").rstrip("\r\n")
+                            if line.startswith("event:"):
+                                event = line[6:].strip()
+                            elif line.startswith("data:"):
+                                data.append(line[5:].lstrip())
+                            elif not line:
+                                if event == "players" and data:
+                                    try:
+                                        handle(json.loads("\n".join(data)))
+                                    except Exception:
+                                        pass
+                                event, data = None, []
+                except urllib.error.HTTPError as e:
+                    if e.code in (404, 405):
+                        stream_ok = False   # an older server: poll instead
+                        log.info("Players stream not on this server; polling for join/leave pop-ups")
+                except Exception:
+                    pass
+                time.sleep(5)   # reconnect after a drop
                 continue
             try:
-                if my_name is None and os.path.exists(CONFIG_FILE):
-                    with open(CONFIG_FILE) as f:
-                        my_name = json.load(f).get("name", "")
                 req = _ur.Request(f"{_backend_url()}/api/online", headers={"User-Agent": "GamezNET", "X-Token": _player_token()})
                 with _ur.urlopen(req, timeout=5) as resp:
-                    online = {p["name"] for p in json.loads(resp.read()) if p.get("name") != my_name and p.get("online") and not p.get("mobile")}
-                if known is None:
-                    known = online
-                else:
-                    for name in online - known:
-                        try:
-                            tray.notify(f"{name} joined GamezNET", "GamezNET")
-                        except Exception:
-                            pass
-                    for name in known - online:
-                        try:
-                            tray.notify(f"{name} left GamezNET", "GamezNET")
-                        except Exception:
-                            pass
-                    known = online
+                    handle(json.loads(resp.read()))
             except Exception:
                 pass
+            time.sleep(15)
     threading.Thread(target=presence_watcher, daemon=True).start()
 
     # Ring for incoming remote-help requests whether or not a page is open
@@ -4461,19 +4556,26 @@ def run_tray(flask_thread):
         seen_ts = None      # ts of the request we already alerted for
         first_seen = 0.0
         ringing = False
+        my_name, name_at = "", 0.0
         while True:
             time.sleep(2)
             try:
                 if not _connected:
                     raise RuntimeError("offline")
-                with open(CONFIG_FILE) as f:
-                    my_name = json.load(f).get("name", "")
+                if time.time() - name_at > 60:   # not a config read every 2 s
+                    with open(CONFIG_FILE) as f:
+                        my_name = json.load(f).get("name", "")
+                    name_at = time.time()
                 if not my_name:
                     continue
-                url = f"{_backend_url()}/api/remote/status?name={_ur.quote(my_name)}"
-                req = _ur.Request(url, headers={"User-Agent": "GamezNET", "X-Token": _player_token()})
-                with _ur.urlopen(req, timeout=5) as resp:
-                    sd = json.loads(resp.read())
+                if time.time() - _remote_hint["at"] < 10:
+                    # Rides on the heartbeat (every 3 s): no request of its own.
+                    sd = _remote_hint["data"] or {"status": "none"}
+                else:
+                    url = f"{_backend_url()}/api/remote/status?name={_ur.quote(my_name)}"
+                    req = _ur.Request(url, headers={"User-Agent": "GamezNET", "X-Token": _player_token()})
+                    with _ur.urlopen(req, timeout=5) as resp:
+                        sd = json.loads(resp.read())
                 incoming = sd.get("status") == "pending" and sd.get("helper") == my_name
                 if incoming:
                     if sd.get("ts") != seen_ts:
@@ -4501,14 +4603,12 @@ def run_tray(flask_thread):
         import urllib.request as _ur
         last_alert_id = None
         while True:
-            time.sleep(15)
+            time.sleep(5)
             if not _connected:
                 continue
             try:
-                req = _ur.Request(f"{_backend_url()}/api/alert", headers={"User-Agent": "GamezNET"})
-                with _ur.urlopen(req, timeout=5) as resp:
-                    data = json.loads(resp.read().decode())
-                alert = data.get("alert")
+                # The telemetry loop already asks for the alert every 10 s; this only reads it.
+                alert = _telemetry.get("alert")
                 if alert and alert.get("id") != last_alert_id:
                     last_alert_id = alert["id"]
                     try:
@@ -4526,14 +4626,12 @@ def run_tray(flask_thread):
         import urllib.request as _ur
         last_id = None
         while True:
-            time.sleep(20)
+            time.sleep(5)
             if not _connected:
                 continue
             try:
-                req = _ur.Request(f"{_backend_url()}/api/session", headers={"User-Agent": "GamezNET"})
-                with _ur.urlopen(req, timeout=5) as resp:
-                    data = json.loads(resp.read().decode())
-                session = data.get("session")
+                # The telemetry loop already asks for the session every 30 s; this only reads it.
+                session = _telemetry.get("session")
                 if session and session.get("id") != last_id:
                     last_id = session["id"]
                     t = session.get("scheduled_time", "")

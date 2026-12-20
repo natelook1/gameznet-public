@@ -628,9 +628,12 @@
       animation: dot-pulse 2s ease-in-out infinite;
     }
     @keyframes dot-pulse {
-      0%, 100% { box-shadow: 0 0 6px rgba(0,232,122,0.8); }
-      50%       { box-shadow: 0 0 2px rgba(0,232,122,0.3); }
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.45; }
     }
+    /* While another window (a game) has focus, or this one is hidden, looping animations
+       stop: on a second monitor they kept redrawing every frame during play. */
+    body.gzn-idle *, body.gzn-idle *::before, body.gzn-idle *::after { animation-play-state: paused !important; }
     .op-name { color: var(--text); letter-spacing: 1px; }
     .op-ip   { color: var(--text-dim); font-size: 11px; flex-shrink: 0; }
     .op-avatar {
@@ -3118,6 +3121,22 @@ window.SharedEventSource = window.SharedEventSource || (function () {
 <div id="toast"></div>
 
 <script>
+  // Timers for things only a visible window shows: skipped while the window is minimized
+  // or in a background tab, and run once as soon as it is shown again (2026-12-20).
+  function everyVisible(fn, ms) {
+    const id = setInterval(() => { if (!document.hidden) fn(); }, ms);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) fn(); });
+    return id;
+  }
+  // Looping animations stop (CSS body.gzn-idle) while another window, such as a game, has
+  // focus or this one is hidden, and start again when it is back in front.
+  (function idleAnimations() {
+    const upd = () => { if (document.body) document.body.classList.toggle('gzn-idle', document.hidden || !document.hasFocus()); };
+    window.addEventListener('blur', upd);
+    window.addEventListener('focus', upd);
+    document.addEventListener('visibilitychange', upd);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', upd); else upd();
+  })();
   // ── State ─────────────────────────────────────────────────────────────────
   // window.state is a live REFERENCE to this object (not a copy) - fields on
   // it get mutated in place elsewhere in this file (state.name = ..., etc.),
@@ -3184,7 +3203,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     return [h, m, sec].map(v => String(v).padStart(2, '0')).join(':');
   }
 
-  setInterval(() => {
+  everyVisible(() => {
     if (state.connectedAt) {
       const t = formatDuration(Date.now() - state.connectedAt);
       document.getElementById('session-timer').textContent = t;
@@ -3239,7 +3258,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     _applyRoute();
     addonsProbe();
     refreshMobileStatus();
-    setInterval(refreshMobileStatus, 30000);
+    everyVisible(refreshMobileStatus, 30000);
   }
 
   function showUnprovisioned() {
@@ -3776,27 +3795,8 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     }, 2000);
   }
 
-  // Watch for updates the app starts on its own (background auto-update), and
-  // keep the version badge current without a reload.
-  (function watchForUpdate() {
-    let fails = 0;
-    setInterval(async () => {
-      if (state.updating) return;
-      try {
-        const r = await fetch('/api/status', { cache: 'no-store' });
-        const s = await r.json();
-        fails = 0;
-        if (s.updating) { _showUpdatingOverlay(s.latest_version); return; }
-        state.latestVersion = s.latest_version || state.latestVersion;
-        if (!state.currentVersion) state.currentVersion = s.version || '';
-      } catch (_) {
-        // the app went away while a newer version was pending: an update is installing
-        if (++fails >= 2 && state.latestVersion && state.currentVersion && state.latestVersion !== state.currentVersion) {
-          _showUpdatingOverlay(state.latestVersion);
-        }
-      }
-    }, 3000);
-  })();
+  // Watching for updates the app starts on its own (background auto-update) is part of the
+  // status poll below: one /api/status call every 2 s instead of two loops.
 
   // ── Reset ──────────────────────────────────────────────────────────────────
   async function resetConfig() {
@@ -3964,22 +3964,49 @@ window.SharedEventSource = window.SharedEventSource || (function () {
 
   document.getElementById('schedule-overlay').addEventListener('click', e => { if (e.target.id === 'schedule-overlay') closeScheduleModal(); });
 
-  setInterval(loadSession, 30000);
+  everyVisible(loadSession, 30000);
 
-  // ── Quit signal poll — closes tab when tray Exit is clicked ───────────────
-  setInterval(async () => {
-    try {
-      const r = await fetch('/api/quit');
-      if (r.ok) { const d = await r.json(); if (d.quitting) window.close(); }
-    } catch {}
-  }, 500);
+  // ── Quit signal — closes tab when tray Exit is clicked ────────────────────
+  // The app holds this request until Exit is clicked (or 25 s pass), so the page asks
+  // about every 25 s instead of twice a second.
+  (async function waitForQuit() {
+    for (;;) {
+      try {
+        const r = await fetch('/api/quit?wait=25', { cache: 'no-store' });
+        if (r.ok) { const d = await r.json(); if (d.quitting) { window.close(); return; } }
+        else await new Promise(res => setTimeout(res, 5000));
+      } catch { await new Promise(res => setTimeout(res, 5000)); }
+    }
+  })();
 
   // ── Status poll ────────────────────────────────────────────────────────────
-  setInterval(async () => {
+  // Every 2 s while the window is visible, every 10 s while it is minimized or hidden
+  // (the app then skips reading WireGuard stats). Also watches for updates the app starts
+  // on its own and keeps the version badge current without a reload.
+  let _statusFails = 0, _statusAt = 0, _statusBusy = false;
+  async function statusTick(force) {
+    if (state.updating || _statusBusy) return;
+    if (!force && document.hidden && Date.now() - _statusAt < 10000) return;
+    _statusAt = Date.now();
+    _statusBusy = true;
+    let s;
+    try {
+      const r = await fetch('/api/status' + (document.hidden ? '?hidden=1' : ''), { cache: 'no-store' });
+      s = await r.json();
+      _statusFails = 0;
+    } catch (_) {
+      // the app went away while a newer version was pending: an update is installing
+      if (++_statusFails >= 2 && state.latestVersion && state.currentVersion && state.latestVersion !== state.currentVersion) {
+        _showUpdatingOverlay(state.latestVersion);
+      }
+      return;
+    } finally { _statusBusy = false; }
+    if (s.updating) { _showUpdatingOverlay(s.latest_version); return; }
+    if (s.quitting) { window.close(); return; }
+    state.latestVersion = s.latest_version || state.latestVersion;
+    if (!state.currentVersion) state.currentVersion = s.version || '';
     if (!state.provisioned || state.busy) return;
     try {
-      const res = await fetch('/api/status');
-      const s   = await res.json();
       if (s.telemetry) updateTelemetryUI(s.telemetry);
       if (s.version) setVersionBadge(s.version, s.update_required || s.update_available);
       if (s.update_required !== state.updateRequired) {
@@ -3998,7 +4025,9 @@ window.SharedEventSource = window.SharedEventSource || (function () {
         if (inp && s.player_status) inp.value = s.player_status;
       }
     } catch {}
-  }, 2000);
+  }
+  setInterval(statusTick, 2000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) statusTick(true); });
 
   // ── Who's Online ───────────────────────────────────────────────────────────
   function parsePingArray(raw) {
@@ -4225,9 +4254,9 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       updateGameTabCounts(onlinePlayers);
     } catch {}
   }
-  setInterval(refreshOnline, 30000);
+  everyVisible(refreshOnline, 30000);
   // "Online for" counts locally between list updates (the stream only sends connected_at).
-  setInterval(() => { for (const el of document.querySelectorAll('[data-online-since]')) { const t = fmtOnlineForTxt(el.dataset.onlineSince); if (t && el.textContent !== t) el.textContent = t; } }, 15000);
+  everyVisible(() => { for (const el of document.querySelectorAll('[data-online-since]')) { const t = fmtOnlineForTxt(el.dataset.onlineSince); if (t && el.textContent !== t) el.textContent = t; } }, 15000);
   function fmtOnlineForTxt(iso) {
     const s = Math.floor((Date.now() - new Date(iso).getTime()) / 1000); if (!(s >= 0)) return null;
     if (s < 60) return `${s}s`; if (s < 3600) return `${Math.floor(s / 60)}m`;
@@ -4235,7 +4264,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
   }
   var _remoteStream = null;
   startRemoteStream();
-  setInterval(async () => {
+  everyVisible(async () => {
     if (!state.name || remoteState.active || document.getElementById('remote-incoming').classList.contains('active')) return;
     try {
       const data = await fetch(`/api/remote/pending?name=${encodeURIComponent(state.name)}`).then(r => r.json());
@@ -5131,7 +5160,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     _chatStream.onerror = () => { if (_chatStream) { _chatStream.close(); _chatStream = null; } };
   }
   
-  setInterval(startChat, 5000);
+  everyVisible(startChat, 5000);
 
   // ── Full Route (route all traffic through VPN) ─────────────────────────────
   let fullRoute = false;
@@ -5568,7 +5597,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     }
   }
 
-  setInterval(loadClientServers, 30000);
+  everyVisible(loadClientServers, 30000);
 
   // ── Steam Social ────────────────────────────────────────────────────────────
   async function loadSteamFriends() {
@@ -5658,7 +5687,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     const el = document.getElementById('clock');
     if (el) el.textContent = new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
   }
-  setInterval(updateClock, 1000);
+  everyVisible(updateClock, 1000);
   updateClock();
 
   // ── Tab switching ──────────────────────────────────────────────────────────
@@ -7714,7 +7743,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
   loadClientServers();
   loadDiscord();
   ytRestoreSession();
-  setInterval(loadDiscord, 30000);  // refreshes channel list, voice states, member list
+  everyVisible(loadDiscord, 30000);  // refreshes channel list, voice states, member list
 
   // ── Mobile Status ───────────────────────────────────────────────────────────
   async function refreshMobileStatus() {
