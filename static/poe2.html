@@ -148,6 +148,10 @@
   #filter .edit { padding:12px; border-top:1px solid var(--border); background:var(--card2); } #filter .edit p { margin:0 0 8px; font-size:13px; } #filter .edit .row { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; margin:0 0 8px; } #filter .edit .row:last-child { margin-bottom:0; } #filter .edit select { padding:4px 8px; font-size:12px; background:var(--bg); } #filter .edit label { font-size:12px; color:var(--muted); display:inline-flex; gap:6px; align-items:center; }
   #filter .sw { display:inline-flex; gap:5px; } #filter .sw button { width:24px; height:24px; border-radius:6px; border:1px solid #0006; cursor:pointer; padding:0; } #filter .sw button.on { outline:2px solid var(--text); outline-offset:2px; }
   #filter .key { padding:0 12px 10px; margin:0; font-size:12px; color:var(--muted); } #filter .rule .dot { width:12px; height:12px; border-radius:4px; flex:none; border:1px solid #0006; } #filter .rule b button { font-weight:600; color:var(--text); padding:0; text-align:left; } #filter .rule b button:hover { text-decoration:underline; }
+  #filter .bl { border:1px solid var(--border); border-radius:10px; padding:12px; margin:0 0 20px; } #filter .bl .top { display:flex; flex-wrap:wrap; gap:8px 10px; align-items:center; } #filter .bl .top h4 { margin:0 auto 0 0; } #filter .bl p { margin:6px 0 0; }
+  #filter .bl .sc { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:10px 0 0; } #filter .bl .sc b { font-size:12px; width:100%; font-weight:600; }
+  #filter .chip { background:none; border:1px dashed var(--border); border-radius:999px; color:var(--muted); font:inherit; font-size:12px; padding:3px 11px; cursor:pointer; } #filter .chip.on { border:1px solid var(--good); color:var(--text); } #filter .chip.on::before { content:'✓ '; color:var(--good); }
+  #filter .btn { background:none; border:1px solid var(--border); border-radius:8px; color:var(--text); font:inherit; font-size:12px; padding:5px 11px; cursor:pointer; } #filter .btn:hover { border-color:var(--accent); } #filter .btn.go { background:var(--accent); border-color:var(--accent); color:#14110a; font-weight:600; }
   #filter .savebar { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin:18px 0 0; } #filter .save { background:var(--accent); color:#14110a; border:0; border-radius:8px; font:inherit; font-weight:600; padding:8px 18px; cursor:pointer; } #filter .save:disabled { opacity:.5; cursor:default; } #filter .msg { font-size:13px; color:var(--muted); } #filter .msg.ok { color:var(--good); } #filter .msg.err { color:var(--bad); } #filter .rm { margin-left:auto; background:none; border:0; color:var(--muted); font:inherit; font-size:12px; cursor:pointer; } #filter .rm:hover { color:var(--text); text-decoration:underline; }
   #filter details { margin:18px 0 0; border-top:1px solid var(--border); padding-top:12px; } #filter summary { cursor:pointer; font-weight:600; } #filter details ol { margin:8px 0 0; padding-left:20px; line-height:1.7; } #filter details p { color:var(--muted); font-size:12px; margin:8px 0 0; } #filter .upd { border:1px solid var(--accent); border-radius:8px; padding:8px 12px; margin:0 0 14px; font-size:13px; }
   #builds .bd.open { padding:0; scroll-margin-top:70px; } .bd.open .back { background:none; border:0; padding:0 0 8px; color:var(--muted); font:inherit; font-size:12px; cursor:pointer; } .bd.open .back:hover { color:var(--text); } .bd.open > .name { font-size:17px; }
@@ -1150,13 +1154,48 @@
       ${lfSel ? lfEditor() : '<p class="key" style="padding-top:10px">Sample drops. Pick one to change how it looks. Light above a label is the beam on the ground, the small shape is its minimap icon, and ♪ means it plays a sound.</p>'}`;
     if (at) box.querySelector(`[data-k="${at}"]`)?.focus({ preventScroll: true });
   }
+  // Drops the player's build uses, found in its gear notes (poe2_filter_build.py).
+  let lfBlBusy = false, lfBlErr = '';
+  const lfMine = () => (builds?.current || []).filter(c => c.player === builds.me && buildOf(c.buildId));
+  function lfBuildDraw() {
+    const box = lfEl.querySelector('.bl'); if (!box) return;
+    const b = lfSet.build, mine = lfMine(), cur = b && mine.find(c => c.character === b.character), now = cur && buildOf(cur.buildId);
+    const changed = now && (now.id !== b.id || now.updatedAt !== b.updated);
+    const pick = mine.length > 1 ? `<select id="lf-char" aria-label="Character">${mine.map(c => `<option${c.character === b?.character ? ' selected' : ''}>${esc(c.character)}</option>`).join('')}</select>` : '';
+    const row = (k, n) => `<div class="sc"><b>${n}</b>${b[k].map((r, i) => `<button class="chip${r.on ? ' on' : ''}" data-chip="${k}:${i}" data-k="h${k}${i}" aria-pressed="${r.on}">${r.kind === 'class' ? 'All ' : ''}${esc(r.name)}</button>`).join('') || '<span class="hint" style="margin:0">Nothing found in the build\'s gear notes.</span>'}</div>`;
+    box.innerHTML = `<div class="top"><h4>Drops for your build</h4>${b ? `${pick}<button class="btn" data-bl="look">Change look</button><button class="btn${changed ? ' go' : ''}" data-bl="get"${lfBlBusy ? ' disabled' : ''}>${changed ? 'Build changed: update' : 'Read again'}</button><button class="btn" data-bl="off">Remove</button>` : mine.length ? `${pick}<button class="btn go" data-bl="get"${lfBlBusy ? ' disabled' : ''}>${lfBlBusy ? 'Reading…' : 'Find them'}</button>` : ''}</div>
+      ${lfBlErr ? `<p class="hint" role="status" style="color:var(--bad)">${esc(lfBlErr)}</p>` : ''}
+      ${b ? `<p class="hint">From ${esc(b.title)}, for ${esc(b.character)}. Pick a name to turn it on or off. Your own rules below win over these, and uniques keep the filter's look.</p>${row('campaign', 'Campaign')}${row('endgame', 'Maps')}`
+        : `<p class="hint">${mine.length ? 'Highlights the weapon types and gear bases your build names, separately for the campaign and for maps.' : 'Pick a build for your character in the Builds tab, and its gear can be highlighted here.'}</p>`}`;
+  }
+  async function lfFromBuild(character) {
+    const c = lfMine().find(x => x.character === character) || lfMine()[0], b = c && buildOf(c.buildId); if (!b) return;
+    lfBlBusy = true; lfBlErr = ''; lfBuildDraw();
+    try {
+      await loadDetail(b.id); const d = details.get(b.id)?.data; if (!d) throw new Error('Couldn\'t open that build.');
+      const files = d.files.filter(f => f.stages).map(f => {
+        const seen = new Map(), skills = new Set();
+        for (const s of f.stages) { for (const x of s.slots) seen.set(JSON.stringify([x.slot, x.from, x.to, x.unique, x.text]), x); for (const x of s.skills) skills.add(x.name); }
+        return { slots: [...seen.values()].map(({ slot, from, to, unique, text }) => ({ slot, from, to, unique, text })), skills: [...skills] };
+      });
+      const got = await post('/api/local/poe2/filter/from-build', { files });
+      if (!got.campaign.length && !got.endgame.length) throw new Error('This build doesn\'t name any gear bases or weapon types, so there\'s nothing to highlight.');
+      const was = lfSet.build?.id === b.id ? lfSet.build : null;   // keep what was switched on or off
+      const keep = k => got[k].map(r => ({ ...r, on: was?.[k].find(x => x.kind === r.kind && x.name === r.name)?.on ?? r.on }));
+      lfSet.build = { id: b.id, updated: b.updatedAt, title: b.title.slice(0, 80), character: c.character, campaign: keep('campaign'), endgame: keep('endgame'), look: lfSet.build?.look || { ...lf.buildLook } };
+      lfBlBusy = false; lfChange(); return;
+    } catch (x) { lfBlErr = /^\d+$/.test(x.message) || x instanceof TypeError ? 'Couldn\'t read the build. Try again.' : x.message; }
+    lfBlBusy = false; lfBuildDraw();
+  }
+  const lfLookOf = () => lfSel.kind === 'build' ? lfSet.build.look : lfRule(lfSel.kind, lfSel.name).look;
   function lfEditor() {
-    const { kind, name, d } = lfSel, r = lfRule(kind, name), k = r?.look;
+    const { kind, name, d } = lfSel, isBuild = kind === 'build', r = isBuild ? { action: 'highlight', look: lfSet.build.look } : lfRule(kind, name), k = r?.look;
     const opts = (o, v) => o.map(([a, n]) => `<option value="${esc(a)}"${String(a) === String(v) ? ' selected' : ''}>${esc(n)}</option>`).join('');
     const both = d && d.can.length > 1 ? `<span class="seg" role="group" aria-label="What to change">${[['item', d.item], ['class', d.class]].map(([a, n]) => `<button data-to="${a}" data-k="t${a}" class="${a === kind ? 'on' : ''}" aria-pressed="${a === kind}">${a === 'class' ? 'All ' : 'Only '}${esc(n)}</button>`).join('')}</span>` : `<b>${kind === 'class' ? 'All ' : ''}${esc(name)}</b>`;
     if (d && !d.can.length) return `<div class="edit"><p>${esc(d.name)} always follows NeverSink's filter. It can't have its own rule.</p></div>`;
+    const viaBuild = d?.rule === 'build' && !r ? '<p>Highlighted because your build uses it. <button class="btn" data-bl="look">Change that look</button></p>' : '';
     const other = d && kind === 'class' && lfRule('item', d.item) ? `<p>${esc(d.item)} has its own rule, and that one wins.</p>` : '';
-    return `<div class="edit"><div class="row">${both}<span class="seg" role="group" aria-label="What to do">${[['', 'Filter decides'], ...Object.entries(LF_ACTS)].filter(([a]) => a !== 'hide' || lfCanHide({ kind, name })).map(([a, n]) => `<button data-act="${a}" data-k="a${a}" class="${a === (r?.action || '') ? 'on' : ''}" aria-pressed="${a === (r?.action || '')}">${n}</button>`).join('')}</span></div>${other}
+    return `<div class="edit">${isBuild ? '<p><b>All drops for your build</b></p>' : `<div class="row">${both}<span class="seg" role="group" aria-label="What to do">${[['', 'Filter decides'], ...Object.entries(LF_ACTS)].filter(([a]) => a !== 'hide' || lfCanHide({ kind, name })).map(([a, n]) => `<button data-act="${a}" data-k="a${a}" class="${a === (r?.action || '') ? 'on' : ''}" aria-pressed="${a === (r?.action || '')}">${n}</button>`).join('')}</span></div>`}${other}${viaBuild}
       ${r?.action === 'highlight' ? `<div class="row"><span class="sw" role="group" aria-label="Color">${Object.entries(lf.colors).map(([c, [bg]]) => `<button data-color="${c}" data-k="c${c}" class="${c === k.color ? 'on' : ''}" aria-pressed="${c === k.color}" aria-label="${c}" title="${c}" style="background:rgb(${bg.replace(/ /g, ',')})"></button>`).join('')}</span>
         <label>Size<select data-look="size" data-k="lsize">${opts(Object.entries(LF_SIZES), k.size)}</select></label>
         <label>Sound<select data-look="sound" data-k="lsound">${opts(lf.sounds.map(n => [n, LF_SOUNDS[n]]), k.sound)}</select></label>
@@ -1173,7 +1212,7 @@
       ${lf.gameFound ? '' : '<div class="upd">Path of Exile 2 hasn\'t made its settings folder on this PC yet. Start the game once, then save here.</div>'}
       <div class="opts"><label>How much to hide<select id="lf-level">${LF_LEVELS.map(([n], i) => `<option value="${i}"${i === lfSet.level ? ' selected' : ''}>${n}${i === 2 ? ' (recommended)' : ''}</option>`).join('')}</select><small>${esc(LF_LEVELS[lfSet.level][1])}</small></label>
       <label>Colors<select id="lf-style">${lf.styles.map(s => `<option value="${esc(s)}"${s === lfSet.style ? ' selected' : ''}>${esc(s === 'darkmode' ? 'Dark mode' : s[0].toUpperCase() + s.slice(1))}</option>`).join('')}</select><small>NeverSink's color themes. They change the look, not what's hidden.</small></label></div>
-      <div class="pv"></div>
+      <div class="pv"></div><div class="bl"></div>
       <h4>Your rules</h4><p class="hint">These win over the filter. A rule for one item beats a rule for its whole type. Pick a rule's name to change its look.</p>
       <div class="find"><input id="lf-q" type="search" autocomplete="off" placeholder="Find an item or type, like Divine Orb or Boots" aria-label="Find an item or item type"><div class="hits"></div></div>
       <div class="rules">${lfSet.rules.map((r, i) => `<div class="rule" data-a="${r.action}">${r.look ? `<span class="dot" style="background:rgb(${lf.colors[r.look.color][0].replace(/ /g, ',')})"></span>` : ''}<b><button data-edit="${i}">${r.kind === 'class' ? 'All ' : ''}${esc(r.name)}</button></b><select data-i="${i}" aria-label="What to do with ${esc(r.name)}">${Object.entries(LF_ACTS).filter(([a]) => a !== 'hide' || lfCanHide(r)).map(([a, n]) => `<option value="${a}"${a === r.action ? ' selected' : ''}>${n}</option>`).join('')}</select><button data-x="${i}" aria-label="Remove the rule for ${esc(r.name)}">✕</button></div>`).join('')}</div>
@@ -1182,7 +1221,7 @@
       <p class="hint" style="margin:14px 0 0">Want to change every tier, color and sound? NeverSink, who makes this filter, has a full editor: <a href="https://www.filterblade.xyz/?game=Poe2" target="_blank" rel="noopener">FilterBlade</a>. A filter saved there is separate from this one, and you choose between them in the game.</p>
       <details${help ? ' open' : ''}><summary>How to turn it on in the game</summary><ol><li>Save your filter here.</li><li>In Path of Exile 2, press Esc and open <b>Options</b>, then the <b>Game</b> tab.</li><li>Under <b>Guidance</b>, set <b>Item Filter</b> to <b>GamezNET</b>. Leave <b>Hide Filtered Ground Items</b> ticked.</li><li>Press <b>Save</b> at the bottom. The game remembers your choice.</li><li>After you change something here, press the round arrow next to Item Filter.</li></ol>
       <p>If GamezNET isn't in the list, press the round arrow there first. To stop using it, choose another filter or none. GamezNET only writes this one file and never touches your other filters: ${esc(lf.folder)}\\${esc(lf.file)}</p></details>`;
-    lfEl.querySelector('#lf-q').value = typed; lfHits(); lfPvDraw();
+    lfEl.querySelector('#lf-q').value = typed; lfHits(); lfPvDraw(); lfBuildDraw();
   }
   function lfHits() {
     const q = lfEl.querySelector('#lf-q'), box = lfEl.querySelector('.hits'); if (!q) return;
@@ -1209,8 +1248,9 @@
   lfEl.oninput = e => { if (e.target.id === 'lf-q') lfHits(); };
   lfEl.onchange = e => {
     const t = e.target;
+    if (t.id === 'lf-char') { if (lfSet.build) lfFromBuild(t.value); return; }
     if (t.dataset.look) {
-      const look = lfRule(lfSel.kind, lfSel.name).look, k = t.dataset.look;
+      const look = lfLookOf(), k = t.dataset.look;
       look[k] = k === 'beam' ? t.checked : k === 'sound' ? +t.value : t.value;
     } else if (t.id === 'lf-level') lfSet.level = +t.value; else if (t.id === 'lf-style') lfSet.style = t.value; else if (t.dataset.i) { const r = lfSet.rules[+t.dataset.i]; lfAct(r.kind, r.name, t.value); } else return;
     lfChange();
@@ -1219,14 +1259,18 @@
     const b = e.target.closest('button'); if (!b || lfBusy) return;
     if (b.dataset.name) { lfAct(b.dataset.kind, b.dataset.name, 'highlight'); lfSel = { kind: b.dataset.kind, name: b.dataset.name, d: null }; lfEl.querySelector('#lf-q').value = ''; lfChange(); lfEl.querySelector('#lf-q').focus({ preventScroll: true }); return; }
     if (b.dataset.x) { lfSet.rules.splice(+b.dataset.x, 1); lfChange(); return; }
+    if (b.dataset.chip) { const [k, i] = b.dataset.chip.split(':'), r = lfSet.build[k][+i]; r.on = !r.on; lfChange(); lfEl.querySelector(`[data-chip="${k}:${i}"]`)?.focus({ preventScroll: true }); return; }
+    if (b.dataset.bl === 'get') { lfFromBuild(lfEl.querySelector('#lf-char')?.value || lfSet.build?.character); return; }
+    if (b.dataset.bl === 'off') { lfSet.build = null; if (lfSel?.kind === 'build') lfSel = null; lfChange(); return; }
+    if (b.dataset.bl === 'look') { lfSel = { kind: 'build', name: '', d: null }; lfPvDraw(); lfEl.querySelector('.edit').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
     if (b.dataset.scene) { lfScene = b.dataset.scene; lfSel = null; lfPvDraw(); lfPreview(); return; }
     if (b.dataset.drop) {
-      const d = lfDrops[+b.dataset.drop], kind = d.rule || d.can[0] || 'item';
+      const d = lfDrops[+b.dataset.drop], kind = (d.rule !== 'build' && d.rule) || d.can[0] || 'item';
       lfSel = { kind, name: kind === 'class' ? d.class : d.item, d }; lfPvDraw(); return;
     }
     if (b.dataset.to) { const { d } = lfSel; lfSel = { kind: b.dataset.to, name: b.dataset.to === 'class' ? d.class : d.item, d }; lfPvDraw(); return; }
     if ('act' in b.dataset) { lfAct(lfSel.kind, lfSel.name, b.dataset.act); lfChange(); return; }
-    if (b.dataset.color) { lfRule(lfSel.kind, lfSel.name).look.color = b.dataset.color; lfChange(); return; }
+    if (b.dataset.color) { lfLookOf().color = b.dataset.color; lfChange(); return; }
     if (b.dataset.edit) { const r = lfSet.rules[+b.dataset.edit]; lfSel = { kind: r.kind, name: r.name, d: null }; lfPvDraw(); lfEl.querySelector('.edit').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
     const rm = b.classList.contains('rm'); if (!rm && !b.classList.contains('save')) return;
     if (rm && !confirm('Remove the GamezNET filter from this PC? Your choices here are kept.')) return;
@@ -1248,7 +1292,7 @@
     if (!TABS.includes(t)) t = 'overview';
     document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
     document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.dataset.pane === t));
-    if (t === 'filter') lfOpen();
+    if (t === 'filter') { lfOpen(); if (lf && !lfBusy && !lfBlBusy) lfBuildDraw(); }
     if (location.hash.slice(1) !== t) history.replaceState(null, '', '#' + t);
     // Inside the app's tab: show it in the app's address too (#poe2/<tab>).
     try { if (window.parent !== window && window.parent.gznGameRoute) window.parent.gznGameRoute('poe2', t === 'overview' ? '' : t); } catch {}
@@ -1262,7 +1306,7 @@
   async function load() {
     let inGame = 0;
     if (!artIn) { try { art = await get('/api/poe2/art'); artIn = true; } catch { } }
-    try { builds = await get('/api/poe2/library'); } catch { }   // first: the player cards name each build
+    try { builds = await get('/api/poe2/library'); } catch { } if (lf && !lfBusy && !lfBlBusy && !lfEl.querySelector('.bl')?.contains(document.activeElement)) lfBuildDraw();   // first: the player cards name each build
     try { lastPresence = (await get('/api/poe2/presence')).players || []; inGame = renderPlayers([...lastPresence]); }
     catch (e) { document.getElementById('players').innerHTML = `<div class="empty">${e.message === 'auth' ? 'Sign in to GamezNET to see players.' : 'Couldn\'t load players.'}</div>`; }
     try { lastFeed = (await get('/api/poe2/feed?limit=30')).events || []; } catch {}
