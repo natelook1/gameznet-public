@@ -1113,7 +1113,8 @@
   let lf = null, lfSet = null, lfNames = null, lfDirty = false, lfBusy = false, lfMsg = ['', ''], lfHelp = false;
   const lfEl = document.getElementById('filter');
   async function lfOpen() {
-    if (lf || lfBusy) return;
+    if (lfBusy) return;
+    if (lf) { lfRefresh(); return; }
     if (API) { lfEl.innerHTML = '<div class="empty">Open this tab in the GamezNET desktop app, on the PC you play on. The filter is a file on that PC.</div>'; return; }
     lfBusy = true;
     try { lf = await get('/api/local/poe2/filter'); lfSet = lf.settings; }
@@ -1121,7 +1122,18 @@
     lfBusy = false;
     if (lf) { lfDraw(); lfPreview(); lfLoadNames(); }
   }
+  // Opening the tab again picks up what changed meanwhile (a NeverSink update, the game's folder)
+  // without touching choices that aren't saved yet.
+  async function lfRefresh() {
+    let r; try { r = await get('/api/local/poe2/filter'); } catch { return; }
+    if (lfBusy || lfBlBusy || !lf) return;
+    const seen = x => JSON.stringify([x.update, x.latest, x.version, x.gameFound, x.state]), changed = seen(r) !== seen(lf);
+    lf = r; if (!lfDirty) lfSet = r.settings;
+    if (changed) lfDraw();
+  }
+  let lfNamesAt = 0;
   async function lfLoadNames() {
+    lfNamesAt = Date.now();
     try { const n = await get('/api/local/poe2/filter/names'); lfNames = [...n.classes.map(x => ({ kind: 'class', name: x })), ...n.items.map(x => ({ kind: 'item', name: x }))]; }
     catch { lfNames = 'fail'; }
     lfHits();
@@ -1161,22 +1173,24 @@
     const box = lfEl.querySelector('.bl'); if (!box) return;
     const b = lfSet.build, mine = lfMine(), cur = b && mine.find(c => c.character === b.character), now = cur && buildOf(cur.buildId);
     const changed = now && (now.id !== b.id || now.updatedAt !== b.updated);
-    const pick = mine.length > 1 ? `<select id="lf-char" aria-label="Character">${mine.map(c => `<option${c.character === b?.character ? ' selected' : ''}>${esc(c.character)}</option>`).join('')}</select>` : '';
+    const chosen = box.querySelector('#lf-char')?.value || b?.character;   // the page redraws this every 30 s: keep their pick
+    const pick = mine.length > 1 ? `<select id="lf-char" aria-label="Character">${mine.map(c => `<option${c.character === chosen ? ' selected' : ''}>${esc(c.character)}</option>`).join('')}</select>` : '';
     const row = (k, n) => `<div class="sc"><b>${n}</b>${b[k].map((r, i) => `<button class="chip${r.on ? ' on' : ''}" data-chip="${k}:${i}" data-k="h${k}${i}" aria-pressed="${r.on}">${r.kind === 'class' ? 'All ' : ''}${esc(r.name)}</button>`).join('') || '<span class="hint" style="margin:0">Nothing found in the build\'s gear notes.</span>'}</div>`;
     box.innerHTML = `<div class="top"><h4>Drops for your build</h4>${b ? `${pick}<button class="btn" data-bl="look">Change look</button><button class="btn${changed ? ' go' : ''}" data-bl="get"${lfBlBusy ? ' disabled' : ''}>${changed ? 'Build changed: update' : 'Read again'}</button><button class="btn" data-bl="off">Remove</button>` : mine.length ? `${pick}<button class="btn go" data-bl="get"${lfBlBusy ? ' disabled' : ''}>${lfBlBusy ? 'Reading…' : 'Find them'}</button>` : ''}</div>
       ${lfBlErr ? `<p class="hint" role="status" style="color:var(--bad)">${esc(lfBlErr)}</p>` : ''}
-      ${b ? `<p class="hint">From ${esc(b.title)}, for ${esc(b.character)}. Pick a name to turn it on or off. Your own rules below win over these, and uniques keep the filter's look.</p>${row('campaign', 'Campaign')}${row('endgame', 'Maps')}`
+      ${b ? `<p class="hint">From ${esc(b.title)}, for ${esc(b.character)}. Pick a name to turn it on or off. Your own rules below win over these, and only magic and rare drops get this look. White items and uniques keep the filter's.</p>${row('campaign', 'Campaign')}${row('endgame', 'Maps')}`
         : `<p class="hint">${mine.length ? 'Highlights the weapon types and gear bases your build names, separately for the campaign and for maps.' : 'Pick a build for your character in the Builds tab, and its gear can be highlighted here.'}</p>`}`;
   }
   async function lfFromBuild(character) {
-    const c = lfMine().find(x => x.character === character) || lfMine()[0], b = c && buildOf(c.buildId); if (!b) return;
+    const mine = lfMine(), c = character ? mine.find(x => x.character === character) : mine[0], b = c && buildOf(c.buildId);
+    if (!b) { lfBlErr = character ? `${character} has no build picked any more. Pick one in the Builds tab, or choose another character.` : 'Pick a build in the Builds tab first.'; lfBuildDraw(); return; }
     lfBlBusy = true; lfBlErr = ''; lfBuildDraw();
     try {
       await loadDetail(b.id); const d = details.get(b.id)?.data; if (!d) throw new Error('Couldn\'t open that build.');
       const files = d.files.filter(f => f.stages).map(f => {
         const seen = new Map(), skills = new Set();
         for (const s of f.stages) { for (const x of s.slots) seen.set(JSON.stringify([x.slot, x.from, x.to, x.unique, x.text]), x); for (const x of s.skills) skills.add(x.name); }
-        return { slots: [...seen.values()].map(({ slot, from, to, unique, text }) => ({ slot, from, to, unique, text })), skills: [...skills] };
+        return { slots: [...seen.values()].map(({ slot, from, to, unique, text }) => ({ slot, from, to, unique, text })), skills: [...skills], label: f.label || '' };
       });
       const got = await post('/api/local/poe2/filter/from-build', { files });
       if (!got.campaign.length && !got.endgame.length) throw new Error('This build doesn\'t name any gear bases or weapon types, so there\'s nothing to highlight.');
@@ -1213,10 +1227,9 @@
       <div class="opts"><label>How much to hide<select id="lf-level">${LF_LEVELS.map(([n], i) => `<option value="${i}"${i === lfSet.level ? ' selected' : ''}>${n}${i === 2 ? ' (recommended)' : ''}</option>`).join('')}</select><small>${esc(LF_LEVELS[lfSet.level][1])}</small></label>
       <label>Colors<select id="lf-style">${lf.styles.map(s => `<option value="${esc(s)}"${s === lfSet.style ? ' selected' : ''}>${esc(s === 'darkmode' ? 'Dark mode' : s[0].toUpperCase() + s.slice(1))}</option>`).join('')}</select><small>NeverSink's color themes. They change the look, not what's hidden.</small></label></div>
       <div class="pv"></div><div class="bl"></div>
-      <h4>Your rules</h4><p class="hint">These win over the filter. A rule for one item beats a rule for its whole type. Pick a rule's name to change its look.</p>
+      <h4>Your rules</h4><p class="hint">These win over the filter. A rule for one item beats a rule for its whole type. Uniques always keep the filter's look. Pick a rule's name to change its look.</p>
       <div class="find"><input id="lf-q" type="search" autocomplete="off" placeholder="Find an item or type, like Divine Orb or Boots" aria-label="Find an item or item type"><div class="hits"></div></div>
-      <div class="rules">${lfSet.rules.map((r, i) => `<div class="rule" data-a="${r.action}">${r.look ? `<span class="dot" style="background:rgb(${lf.colors[r.look.color][0].replace(/ /g, ',')})"></span>` : ''}<b><button data-edit="${i}">${r.kind === 'class' ? 'All ' : ''}${esc(r.name)}</button></b><select data-i="${i}" aria-label="What to do with ${esc(r.name)}">${Object.entries(LF_ACTS).filter(([a]) => a !== 'hide' || lfCanHide(r)).map(([a, n]) => `<option value="${a}"${a === r.action ? ' selected' : ''}>${n}</option>`).join('')}</select><button data-x="${i}" aria-label="Remove the rule for ${esc(r.name)}">✕</button></div>`).join('')}</div>
-      ${lfSet.rules.some(r => r.kind === 'class' && r.action === 'hide') ? '<p class="hint" style="margin-top:8px">Hiding a whole type still shows its uniques.</p>' : ''}
+      <div class="rules">${lfSet.rules.map((r, i) => `<div class="rule" data-a="${r.action}">${r.action === 'highlight' && r.look && lf.colors[r.look.color] ? `<span class="dot" style="background:rgb(${lf.colors[r.look.color][0].replace(/ /g, ',')})"></span>` : ''}<b><button data-edit="${i}">${r.kind === 'class' ? 'All ' : ''}${esc(r.name)}</button></b><select data-i="${i}" aria-label="What to do with ${esc(r.name)}">${Object.entries(LF_ACTS).filter(([a]) => a !== 'hide' || lfCanHide(r)).map(([a, n]) => `<option value="${a}"${a === r.action ? ' selected' : ''}>${n}</option>`).join('')}</select><button data-x="${i}" aria-label="Remove the rule for ${esc(r.name)}">✕</button></div>`).join('')}</div>
       <div class="savebar"><button class="save"${lfBusy || (on && !lfDirty && !lf.update) ? ' disabled' : ''}>${lfBusy ? 'Saving…' : 'Save filter'}</button><span class="msg ${cl}" role="status">${esc(text || (lfDirty ? 'Not saved yet' : ''))}</span>${on ? '<button class="rm">Remove filter from this PC</button>' : ''}</div>
       <p class="hint" style="margin:14px 0 0">Want to change every tier, color and sound? NeverSink, who makes this filter, has a full editor: <a href="https://www.filterblade.xyz/?game=Poe2" target="_blank" rel="noopener">FilterBlade</a>. A filter saved there is separate from this one, and you choose between them in the game.</p>
       <details${help ? ' open' : ''}><summary>How to turn it on in the game</summary><ol><li>Save your filter here.</li><li>In Path of Exile 2, press Esc and open <b>Options</b>, then the <b>Game</b> tab.</li><li>Under <b>Guidance</b>, set <b>Item Filter</b> to <b>GamezNET</b>. Leave <b>Hide Filtered Ground Items</b> ticked.</li><li>Press <b>Save</b> at the bottom. The game remembers your choice.</li><li>After you change something here, press the round arrow next to Item Filter.</li></ol>
@@ -1227,7 +1240,10 @@
     const q = lfEl.querySelector('#lf-q'), box = lfEl.querySelector('.hits'); if (!q) return;
     const s = q.value.trim().toLowerCase();
     if (!s) { box.innerHTML = ''; return; }
-    if (!Array.isArray(lfNames)) { box.innerHTML = `<p>${lfNames ? 'Couldn\'t load the item names. Check your connection and open this page again.' : 'Loading item names…'}</p>`; return; }
+    if (!Array.isArray(lfNames)) {
+      if (lfNames === 'fail' && Date.now() - lfNamesAt > 5000) { lfNames = null; lfLoadNames(); }   // try again as they type
+      box.innerHTML = `<p>${lfNames ? 'Couldn\'t load the item names. Keep typing in a few seconds to try again.' : 'Loading item names…'}</p>`; return;
+    }
     const plain = x => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const hits = lfNames.filter(n => plain(n.name).includes(plain(s)) && !lfSet.rules.some(r => r.kind === n.kind && r.name === n.name))
       .sort((a, b) => (a.kind === 'item') - (b.kind === 'item') || !plain(a.name).startsWith(plain(s)) - !plain(b.name).startsWith(plain(s)));
@@ -1281,7 +1297,7 @@
       const r = await post('/api/local/poe2/filter' + (rm ? '/remove' : ''), rm ? {} : lfSet);
       lf = r; if (!rm) { lfSet = r.settings; lfDirty = false; }
       const left = r.skipped?.length ? ` Left out, because the filter doesn't know them: ${r.skipped.join(', ')}.` : '';
-      lfMsg = rm ? ['ok', 'Removed. Choose another filter in the game if you had this one on.'] : ['ok', (first ? 'Saved. Now turn it on in the game, steps below.' : 'Saved. In the game, press the round arrow next to Item Filter to reload it.') + left];
+      lfMsg = rm ? (r.removed ? ['ok', 'Removed. Choose another filter in the game if you had this one on.'] : ['ok', 'There was no GamezNET filter on this PC, so there was nothing to remove.']) : ['ok', (first ? 'Saved. Now turn it on in the game, steps below.' : 'Saved. In the game, press the round arrow next to Item Filter to reload it.') + left];
       lfHelp = first && !rm; if (!Array.isArray(lfNames)) lfLoadNames();
     } catch (x) { lfMsg = ['err', /^\d+$/.test(x.message) || x instanceof TypeError ? 'Couldn\'t save. Is GamezNET still running?' : x.message]; }
     lfBusy = false; lfDraw();
