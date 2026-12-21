@@ -632,8 +632,9 @@
       50%       { opacity: 0.45; }
     }
     /* While another window (a game) has focus, or this one is hidden, looping animations
-       stop: on a second monitor they kept redrawing every frame during play. */
-    body.gzn-idle *, body.gzn-idle *::before, body.gzn-idle *::after { animation-play-state: paused !important; }
+       stop (idleAnimations below): on a second monitor they kept redrawing every frame
+       during play. Only the looping ones: a page loaded without focus kept its fade-in
+       paused at the start, a black window until it got focus (1.23.17). */
     .op-name { color: var(--text); letter-spacing: 1px; }
     .op-ip   { color: var(--text-dim); font-size: 11px; flex-shrink: 0; }
     .op-avatar {
@@ -3128,10 +3129,24 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) fn(); });
     return id;
   }
-  // Looping animations stop (CSS body.gzn-idle) while another window, such as a game, has
-  // focus or this one is hidden, and start again when it is back in front.
+  // Looping animations (iterations: infinite) stop while another window, such as a game, has
+  // focus or this one is hidden, and start again when it is back in front. Fade-ins and
+  // other one-off animations always run, so a page that loads without focus still shows.
   (function idleAnimations() {
-    const upd = () => { if (document.body) document.body.classList.toggle('gzn-idle', document.hidden || !document.hasFocus()); };
+    let idle = false;
+    const loops = () => (document.getAnimations ? document.getAnimations() : [])
+      .filter(a => { try { return a.effect && a.effect.getTiming().iterations === Infinity; } catch (_) { return false; } });
+    const upd = () => {
+      const now = document.hidden || !document.hasFocus();
+      if (now === idle) return;
+      idle = now;
+      for (const a of loops()) { try { idle ? a.pause() : a.play(); } catch (_) {} }
+    };
+    // Loops that start while idle (a new online dot) are paused at the next status check.
+    window.gznPauseNewLoops = () => {
+      if (!idle) return;
+      for (const a of loops()) { try { if (a.playState === 'running') a.pause(); } catch (_) {} }
+    };
     window.addEventListener('blur', upd);
     window.addEventListener('focus', upd);
     document.addEventListener('visibilitychange', upd);
@@ -4021,6 +4036,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
     } finally { _statusBusy = false; }
     if (s.updating) { _showUpdatingOverlay(s.latest_version); return; }
     if (s.quitting) { window.close(); return; }
+    if (window.gznPauseNewLoops) window.gznPauseNewLoops();
     state.latestVersion = s.latest_version || state.latestVersion;
     if (!state.currentVersion) state.currentVersion = s.version || '';
     if (!state.provisioned || state.busy) return;

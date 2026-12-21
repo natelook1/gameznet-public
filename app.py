@@ -291,7 +291,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.23.18"
+VERSION = "1.23.19"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -4488,26 +4488,46 @@ def run_tray(flask_thread):
         which only sends when something changes, instead of asking for the whole list every
         5 s. A server without the stream gets the old poll, every 15 s."""
         import urllib.request as _ur
-        state = {"known": None, "me": None}
+        # A player who drops off the list and is back within LEFT_GRACE s (a backend restart,
+        # an update, a blip) gets no pop-ups at all; "left" shows only once they've been gone
+        # that long. Joins show at once.
+        LEFT_GRACE = 20
+        state = {"known": None, "me": None, "gone": {}}   # gone: name -> when they dropped off
+        lock = threading.Lock()
+
+        def notify(text):
+            try:
+                tray.notify(text, "GamezNET")
+            except Exception:
+                pass
 
         def handle(players):
             if state["me"] is None and os.path.exists(CONFIG_FILE):
                 with open(CONFIG_FILE) as f:
                     state["me"] = json.load(f).get("name", "")
             online = {p["name"] for p in players if p.get("name") != state["me"] and p.get("online") and not p.get("mobile")}
-            known = state["known"]
-            if known is not None:
-                for name in online - known:
-                    try:
-                        tray.notify(f"{name} joined GamezNET", "GamezNET")
-                    except Exception:
-                        pass
-                for name in known - online:
-                    try:
-                        tray.notify(f"{name} left GamezNET", "GamezNET")
-                    except Exception:
-                        pass
-            state["known"] = online
+            with lock:
+                known, gone = state["known"], state["gone"]
+                if known is not None:
+                    for name in online - known:
+                        if gone.pop(name, None) is None:
+                            notify(f"{name} joined GamezNET")   # back within the grace: nothing
+                    for name in known - online:
+                        gone.setdefault(name, time.time())
+                state["known"] = online
+
+        def left_checker():
+            while True:
+                time.sleep(5)
+                with lock:
+                    if state["known"] is None:
+                        state["gone"].clear()
+                        continue
+                    for name, at in list(state["gone"].items()):
+                        if time.time() - at >= LEFT_GRACE:
+                            del state["gone"][name]
+                            notify(f"{name} left GamezNET")
+        threading.Thread(target=left_checker, daemon=True).start()
 
         stream_ok = True
         while True:
