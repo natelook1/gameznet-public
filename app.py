@@ -291,7 +291,7 @@ def detect_game_steam(steam_id):
 WORKER_URL = "https://gameznet.looknet.ca"
 VPN_BACKEND_URL = "http://192.168.30.58:3000"  # Direct backend over VPN — bypasses DNS/Traefik
 TUNNEL_NAME = "GamezNET"
-VERSION = "1.23.17"
+VERSION = "1.23.18"
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), ".gameznet_config.json")
 
 def _write_config(data):
@@ -551,8 +551,12 @@ def _send_update_pause():
     while the app is replaced, and the new version adopts it at startup, so the server keeps
     the player online as "updating" for a few minutes instead of a disconnect and a connect.
     Over the VPN only; an older server takes it as an ordinary heartbeat."""
+    global _update_pause_sent
     if not _connected:
         return False
+    # From here on this app sends no more online signals: one from the old version after the
+    # pause used to end it, and the player dropped off the list while the installer ran.
+    _update_pause_sent = True
     try:
         with open(CONFIG_FILE, "r") as f:
             token = json.load(f).get("token", "")
@@ -779,6 +783,7 @@ _update_required = False
 _update_available = False
 _latest_version = ""
 _updating = False  # Set during update to suppress heartbeat auto-disconnect
+_update_pause_sent = False  # the server was told "updating": no more heartbeats from this process
 _heartbeat_fail_count = 0
 _connecting = False  # True while api_connect is in progress — blocks auto-disconnect
 
@@ -4206,6 +4211,8 @@ def heartbeat_loop():
             _auto_disconnect("sleep")
             _reconnector.start("sleep")   # if the setting is on: back on once the network is
             continue
+        if _update_pause_sent:
+            continue   # the installer is about to close this app; the new version takes over
         if _connected and os.path.exists(CONFIG_FILE):
             try:
                 with open(CONFIG_FILE, "r") as f:

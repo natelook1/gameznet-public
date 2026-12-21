@@ -3326,6 +3326,9 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       document.getElementById('online-list-ui').style.display = '';
       document.getElementById('schedule-trigger').style.display = state.provisioned ? 'flex' : 'none';
       document.querySelectorAll('.srv-chip').forEach(c => c.classList.remove('locked'));
+      // Only after being disconnected on this page: a page that opens connected loads them itself.
+      if (state._loadedConnected === false) loadWhatNeedsTheVpn();
+      state._loadedConnected = true;
     } else if (statusKey === 'connecting') {
       icon.textContent = '◌';
       main.textContent = 'Connecting...';
@@ -3364,6 +3367,7 @@ window.SharedEventSource = window.SharedEventSource || (function () {
       footer.textContent = state.provisioned ? `READY · ${state.name.toUpperCase()}` : 'AWAITING SETUP';
       document.getElementById('col-left').classList.remove('net-connected');
       document.getElementById('tab-nav').classList.add('tabs-locked');
+      state._loadedConnected = false;
       const homeBtn = document.querySelector('#tab-nav .home-tab');
       if (homeBtn && !homeBtn.classList.contains('active')) switchTab('home', homeBtn);
       document.getElementById('chat-float').style.display = 'none';
@@ -3586,6 +3590,20 @@ window.SharedEventSource = window.SharedEventSource || (function () {
   }
 
   // ── Connect / Disconnect ───────────────────────────────────────────────────
+  // Since v1.23.15 nothing reaches the backend while disconnected, so the server links,
+  // Discord, sessions and the player list load empty when the page opens disconnected, and
+  // their own timers refill them only up to 30 s later. Load them as soon as the VPN is up
+  // (and once more a few seconds on, in case the first try beat the route).
+  function loadWhatNeedsTheVpn() {
+    const run = () => {
+      for (const f of [loadClientServers, loadDiscord, loadSession, () => refreshOnline(true), refreshMobileStatus]) {
+        try { const p = f(); if (p && p.catch) p.catch(() => {}); } catch (_) {}
+      }
+    };
+    run();
+    setTimeout(run, 4000);
+  }
+
   async function toggleConnect() {
     // Unlock AudioContext with a silent buffer — must happen inside a user gesture
     if (!_audioCtx) _audioCtx = new (window.AudioContext || window.webkitAudioContext)();
