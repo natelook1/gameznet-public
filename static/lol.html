@@ -931,9 +931,7 @@
     }
     return `<span class="spks s${st}" data-f="spk">${out}</span>`;
   }
-  function liveBoard(g, F, teams, row) {
-    const fp = p => F.players.find(x => p.riotId && x.riotId.toLowerCase() === p.riotId.toLowerCase())
-      || F.players.find(x => x.team === p.team && DD && DD.champions[p.champId] && x.champ.toLowerCase() === String(DD.champions[p.champId].id).toLowerCase());
+  function liveBoard(g, F, teams, row, fp) {
     const mins = Math.max(1, F.time / 60), k1 = F.obj[100].kills, k2 = F.obj[200].kills, share = k1 + k2 ? Math.round(100 * k1 / (k1 + k2)) : 50;
     const ob = t => { const o = F.obj[t];
       return [['towers', 'Towers'], ['dragons', 'Dragons'], ['grubs', 'Voidgrubs'], ['heralds', 'Rift Herald'], ['barons', 'Baron'], ['inhibs', 'Inhibitors']]
@@ -1049,8 +1047,14 @@
     // player's PC) hasn't started yet in the first few minutes.
     const ph = PROFILE && PROFILE.client && PROFILE.client.phase;
     if (!others.length && teams[0].length && (!F || F.time <= 0) && (ph === 'GameStart' || (ph === 'InProgress' && since < 180))) return loadingCard(g, teams, since);
-    const fp = p => F && (F.players.find(x => p.riotId && x.riotId.toLowerCase() === p.riotId.toLowerCase())
+    const fp0 = p => F && (F.players.find(x => p.riotId && x.riotId.toLowerCase() === p.riotId.toLowerCase())
       || F.players.find(x => x.team === p.team && DD && DD.champions && DD.champions[p.champId] && (x.champ.toLowerCase() === String(DD.champions[p.champId].id || DD.champions[p.champId].name).toLowerCase())));
+    // Bots (2026-12-21: a Seraphine bot) can match neither by name nor by champ; on a team
+    // with exactly one participant and one feed player left over, those two are the same.
+    const fp = p => { const f = fp0(p); if (f || !F) return f;
+      const mates = g.participants.filter(x => x.team === p.team), got = new Set(mates.map(fp0).filter(Boolean));
+      const left = F.players.filter(x => x.team === p.team && !got.has(x));
+      return mates.filter(x => !fp0(x)).length === 1 && left.length === 1 ? left[0] : undefined; };
     const row = p => { const f = fp(p);
       return `<div class="p ${p.puuid && PROFILE && g.me && p.team === g.me && p.riotId && PROFILE.account.riotId === p.riotId ? 'me' : ''} ${f && f.dead ? 'dead' : ''}"><span class="lvwrap"><img src="${champImg(p.champId)}" alt="" data-tip="c:${p.champId}">${f ? `<em>${f.level}</em>` : ''}</span><img class="sp" src="${spellImg(p.spells[0])}" alt="" data-tip="s:${p.spells[0]}"><img class="sp" src="${spellImg(p.spells[1])}" alt="" data-tip="s:${p.spells[1]}">
         <span class="nm2">${esc(p.riotId || (p.bot ? 'Bot' : 'Hidden'))} <span class="muted">${esc(champName(p.champId))}</span>${f && f.dead ? ` <span class="rsp">☠ ${f.respawn}s</span>` : ''}</span>
@@ -1060,7 +1064,7 @@
     const t0 = F ? Date.now() - F.time * 1000 - (F.age || 0) : (g.start ? g.start : Date.now() - g.length * 1000);
     return `<div class="card live ${F ? 'fed' : ''} ${BIG ? 'big' : ''}" id="livecard"><h3>In game now${on} <span>${esc((DD && DD.queues[g.queueId]) || g.gameMode)} · <b data-since="${t0}">${dur(F ? F.time : since)}</b>
         ${F ? '<i class="livedot" data-tip="t:Live from the game, pushed as it changes (about every 2 s)"></i>' : ''}<button class="b sm" id="bigbtn" data-tip="t:${BIG ? 'Exit full screen (Esc)' : 'Full screen, for a second monitor'}">${BIG ? '✕' : '⛶'}</button></span></h3>
-      ${F && !others.length ? liveBoard(g, F, teams, row) : others.length ? `<div>${g.participants.map(row).join('')}</div>` : `<div class="lv"><div>${teams[0].map(row).join('')}</div><div>${teams[1].map(row).join('')}</div></div>`}
+      ${F && !others.length ? liveBoard(g, F, teams, row, fp) : others.length ? `<div>${g.participants.map(row).join('')}</div>` : `<div class="lv"><div>${teams[0].map(row).join('')}</div><div>${teams[1].map(row).join('')}</div></div>`}
       ${F ? '' : `<div class="muted" style="margin-top:8px;font-size:12px">K/D/A${arenaM(g) ? '' : ', CS'} and items show when someone in this game runs GamezNET on their PC.</div>`}</div>`;
   }
 
