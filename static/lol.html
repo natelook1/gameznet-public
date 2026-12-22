@@ -221,6 +221,35 @@
   @media (prefers-reduced-motion: reduce) { .spks { display:none; } }
   @keyframes stbreathe { 0%, 100% { opacity:.55; } 50% { opacity:1; } }
   .botb { font-style:normal; font-weight:800; font-size:11px; letter-spacing:.08em; padding:1px 6px; border-radius:4px; color:#0b0f17; background:#9aa4b8; }
+  .cs .csgrid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .csside { display:flex; flex-direction:column; gap:6px; }
+  .cstimer { height:3px; background:#ffffff14; border-radius:2px; overflow:hidden; margin:-4px 0 12px; }
+  .cstimer i { display:block; height:100%; background:#c8aa6e; animation:cstm linear forwards; }
+  @keyframes cstm { from { width:100%; } to { width:0; } }
+  .cst { position:relative; display:flex; align-items:center; gap:10px; height:64px; padding:0 12px; border-radius:8px; overflow:hidden; background:#0d1320; border:1px solid #ffffff10; }
+  .csart { position:absolute; inset:0; background-size:cover; background-position:center 20%; opacity:0; transition:opacity .4s, filter .4s; }
+  .cst.hv .csart { opacity:.35; filter:grayscale(.7) blur(1px); animation:cshv 1.6s ease-in-out infinite; }
+  .cst.lk .csart { opacity:.75; animation:cslk .7s cubic-bezier(.2,.8,.2,1) both; animation-delay:calc(-1 * var(--ag, 0ms)); }
+  @keyframes cshv { 50% { opacity:.5; } }
+  @keyframes cslk { from { opacity:0; transform:scale(1.25); filter:brightness(2.2); } to { opacity:.75; transform:none; filter:none; } }
+  .csflash { position:absolute; inset:0; pointer-events:none; background:linear-gradient(100deg, transparent 30%, #fff8 50%, transparent 70%); background-size:250% 100%; animation:csfl .9s ease-out both; animation-delay:calc(-1 * var(--ag, 0ms)); }
+  @keyframes csfl { from { background-position:120% 0; } to { background-position:-120% 0; opacity:0; } }
+  .t200 .cst { flex-direction:row-reverse; text-align:right; }
+  .cst.on { border-color:#c8aa6e; box-shadow:0 0 0 1px #c8aa6e inset, 0 0 14px #c8aa6e66; animation:cson 1.2s ease-in-out infinite; }
+  @keyframes cson { 50% { box-shadow:0 0 0 1px #c8aa6e inset, 0 0 4px #c8aa6e22; } }
+  .cst.me b { color:#f0d58a; }
+  .csi { position:relative; display:flex; flex-direction:column; min-width:0; flex:1; text-shadow:0 1px 3px #000; }
+  .csi b { font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .csi span { font-size:12px; color:#c9d1e0; } .csi i { color:#8b96ab; }
+  .csi .role { position:absolute; width:16px; height:16px; opacity:.8; top:-18px; }
+  .cssp { position:relative; display:flex; flex-direction:column; gap:2px; } .cssp img { width:22px; height:22px; border-radius:3px; }
+  .csbh { position:relative; display:flex; align-items:center; gap:6px; font-size:11px; color:#ff6b7f; font-weight:700; text-transform:uppercase; }
+  .csbh img { width:30px; height:30px; border-radius:4px; filter:grayscale(.4); outline:2px solid #ff4d6d; animation:cson 1s infinite; }
+  .csbans { display:flex; gap:4px; min-height:26px; } .t200 .csbans { justify-content:flex-end; }
+  .csbans span { width:26px; height:26px; border-radius:4px; background:#ffffff0d; position:relative; overflow:hidden; }
+  .csbans img { width:100%; height:100%; } .csbans .now { outline:1px solid #ff4d6d; }
+  .csbans .dn img { filter:grayscale(1) brightness(.6); }
+  .csbans .dn::after { content:''; position:absolute; left:-20%; top:50%; width:140%; height:2px; background:#ff4d6d; transform:rotate(-45deg); animation:csban .4s ease-out both; animation-delay:calc(-1 * var(--ag, 0ms)); }
+  @keyframes csban { from { width:0; } }
   .skb { font-style:normal; font-weight:700; } .skb.s1 { color:#ffb454; } .skb.s2 { color:#6cd6ff; text-shadow:0 0 6px #6cd6ff; } .skb.s3 { color:#fff3c4; text-shadow:0 0 8px #ff4d6d; }
   @media (prefers-reduced-motion: reduce) { .pr.st1::before, .pr.st2::before, .pr.st3::before, .pr.st1::after, .pr.st2::after, .pr.st3::after { animation:none; } }
   .bpath { margin-top:12px; } .bp-h { margin-bottom:8px; font-size:13px; } .bp-h .muted { font-size:11.5px; }
@@ -640,6 +669,7 @@
     }
     if (!p.live && p.ended && END && END.at == null && sameEnd(END, p.ended)) END.at = p.ended.at;   // a close then covers both
     if (p.live) html += liveCard(p.live);
+    else if (p.client && p.client.phase === 'ChampSelect' && p.client.cs) html += csCard(p.client.cs);
     else if (endOn()) html += endCard(END);
     else if (p.justEnded) {
       const done = (p.matches || []).find(m => m.gameStart + m.duration * 1000 > p.justEnded.at - 5 * 60e3);
@@ -1052,6 +1082,40 @@
     return fp;
   }
   const isBot = (p, f) => !!((f && f.bot) || p.bot || (f && f.riotId && !f.riotId.includes('#')));
+  // Champion select (2026-12-22), from the player's own League client: hovers, locks, bans and
+  // whose turn it is, pushed about every second. Animations restart on each redraw, so a lock
+  // keeps the time it was first seen and the CSS resumes from there (--ag).
+  const CSAT = new Map();
+  function csCard(cs) {
+    const now = Date.now(), seen = k => { if (!CSAT.has(k)) CSAT.set(k, now); return now - CSAT.get(k); };
+    const key = id => DD && DD.champions[id] ? DD.champions[id].id : '';
+    const picks = cs.acts.filter(a => a.type === 'pick'), bans = cs.acts.filter(a => a.type === 'ban');
+    const turn = new Set(cs.acts.filter(a => a.now).map(a => a.cell)), banTurn = new Set(cs.acts.filter(a => a.now && a.type === 'ban').map(a => a.cell));
+    const ph = { PLANNING: 'Declaring intent', BAN_PICK: banTurn.size ? 'Banning' : 'Picking', FINALIZATION: 'Final touches', GAME_STARTING: 'Game starting' }[cs.phase] || 'Champion select';
+    const tile = c => {
+      const locked = c.champ && picks.some(a => a.cell === c.cell && a.done), id = c.champ || c.hover, k = key(id);
+      const banning = banTurn.has(c.cell), active = turn.has(c.cell) && !banning, ban = banning && cs.acts.find(a => a.cell === c.cell && a.now);
+      const rl = ['top', 'jungle', 'middle', 'bottom', 'utility'].indexOf(c.pos);
+      return `<div class="cst ${locked ? 'lk' : id ? 'hv' : 'em'} ${active ? 'on' : ''} ${c.me ? 'me' : ''}" ${locked ? `style="--ag:${seen('l' + c.cell + ':' + c.champ)}ms"` : ''}>
+        ${k ? `<div class="csart" style="background-image:url('${DDR}/img/champion/centered/${k}_0.jpg')"></div>` : '<div class="csart"></div>'}
+        <div class="csi">${rl >= 0 ? `<img class="role" src="https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-clash/global/default/assets/images/position-selector/positions/icon-position-${c.pos}.png" alt="">` : ''}
+          <b>${esc(c.name ? c.name.split('#')[0] : c.side ? 'Enemy' : 'Summoner')}</b><span>${id ? esc(champName(id)) : active ? 'Picking…' : ''}${!locked && id ? ' <i>hovering</i>' : ''}</span></div>
+        ${c.s1 && c.side === 0 ? `<div class="cssp"><img src="${spellImg(c.s1)}" alt=""><img src="${spellImg(c.s2)}" alt=""></div>` : ''}
+        ${ban ? `<div class="csbh">${ban.champ ? `<img src="${champImg(ban.champ)}" alt="">` : ''}<span>Banning</span></div>` : ''}${locked ? '<div class="csflash"></div>' : ''}</div>`; };
+    const side = s => cs.cells.filter(c => c.side === s);
+    const banRow = s => { const cells = new Set(side(s).map(c => c.cell)), b = bans.filter(a => cells.has(a.cell));
+      return `<div class="csbans">${b.map(a => `<span class="${a.done ? 'dn' : a.now ? 'now' : ''}" ${a.done && a.champ ? `style="--ag:${seen('b' + a.cell + ':' + a.champ)}ms"` : ''}>${a.champ && (a.done || a.now) ? `<img src="${champImg(a.champ)}" alt="" data-tip="c:${a.champ}">` : ''}</span>`).join('')}</div>`; };
+    const total = Math.max(1, cs.ends - now);
+    return `<div class="card live cs" id="cscard"><h3>Champion select <span>${ph} · <b data-until="${cs.ends}">${dur(Math.max(0, (cs.ends - now) / 1000))}</b></span></h3>
+      <div class="cstimer"><i style="animation-duration:${total}ms"></i></div>
+      <div class="csgrid"><div class="csside t100">${banRow(0)}${side(0).map(tile).join('')}</div><div class="csside t200">${banRow(1)}${side(1).map(tile).join('')}</div></div></div>`;
+  }
+  function onCs(d) {
+    if (!PROFILE || SEL !== d.player || PROFILE.live) return;
+    PROFILE.client = { ...(PROFILE.client || {}), phase: 'ChampSelect', cs: d.cs };
+    const el = $('cscard'), tmp = document.createElement('div'); tmp.innerHTML = csCard(d.cs);
+    if (el) el.replaceWith(tmp.firstElementChild); else renderProfile();
+  }
   function liveCard(g) {
     if (endOn(g.gameId)) return endCard(END);
     loadRanks(g);
@@ -1330,6 +1394,7 @@
   let lolSig = '', lolBusAt = 0, lolT = null;
   let gameAt = 0, liveRetryAt = 0;
   function onLolGame(f) {
+    if (f && f.kind === 'cs') return onCs(f);
     gameAt = Date.now();
     const L = PROFILE && PROFILE.live;
     if (!L) {
