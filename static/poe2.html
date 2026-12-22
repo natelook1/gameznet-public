@@ -513,7 +513,7 @@
     const lines = series.map(({ c, pts, acts, from, tint }, i) => {
       const d = pts.map(([a, b], i) => `${i ? 'L' : 'M'}${x(a).toFixed(1)},${y(b).toFixed(1)}`).join('');
       const area = `${d}L${x(pts.at(-1)[0]).toFixed(1)},${H - B}L${x(pts[0][0]).toFixed(1)},${H - B}Z`;
-      const marks = acts.map(a => { const n = /\d+/.exec(a.act)?.[0], mx = clear(x(a.x), y(a.level)); return `<g class="mark"><title>${label(c)}: ${esc(a.act)}</title><circle cx="${mx}" cy="${y(a.level)}" r="6" fill="var(--bg)" stroke="var(--cls, var(--accent))" stroke-width="1.5"/>${n ? `<text class="tick mk" x="${mx}" y="${y(a.level) + 3}" text-anchor="middle">${n}</text>` : ''}</g>`; }).join('');
+      const marks = acts.map(a => { const n = /\d+/.exec(a.act)?.[0] || (a.act || '').trim()[0], mx = clear(x(a.x), y(a.level)); return `<g class="mark"><title>${label(c)}: ${esc(a.act)}</title><circle cx="${mx}" cy="${y(a.level)}" r="6" fill="var(--bg)" stroke="var(--cls, var(--accent))" stroke-width="1.5"/>${n ? `<text class="tick mk" x="${mx}" y="${y(a.level) + 3}" text-anchor="middle">${n}</text>` : ''}</g>`; }).join('');
       // Timeline: a filled dot where the character was created.
       const born = tl && from === 1 ? `<circle cx="${x(pts[0][0])}" cy="${y(1)}" r="3.5" fill="var(--cls, var(--accent))"><title>${label(c)} first seen ${esc(day(pts[0][0]))} ${esc(clock(pts[0][0]))}</title></circle>` : '';
       const h = heads.find(h => h.i === i), k = cls(c.class), lv = c.levels.at(-1).level;

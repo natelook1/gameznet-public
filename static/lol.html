@@ -260,7 +260,6 @@
   .csbans .dn img { filter:grayscale(1) brightness(.6); }
   .csbans .dn::after { content:''; position:absolute; left:-20%; top:50%; width:140%; height:2px; background:#ff4d6d; transform:rotate(-45deg); animation:csban .4s ease-out both; animation-delay:calc(-1 * var(--ag, 0ms)); }
   @keyframes csban { from { width:0; } }
-  .botb.back { background:#7fd1a8; } .botb.gone { background:#ff8597; }
   .skb { font-style:normal; font-weight:700; } .skb.s1 { color:#ffb454; } .skb.s2 { color:#6cd6ff; text-shadow:0 0 6px #6cd6ff; } .skb.s3 { color:#fff3c4; text-shadow:0 0 8px #ff4d6d; }
   @media (prefers-reduced-motion: reduce) { .pr.st1::before, .pr.st2::before, .pr.st3::before, .pr.st1::after, .pr.st2::after, .pr.st3::after { animation:none; } }
   .bpath { margin-top:12px; } .bp-h { margin-bottom:8px; font-size:13px; } .bp-h .muted { font-size:11.5px; }
@@ -846,7 +845,7 @@
         const ps = teams[k], w = ps[0].win;
         const label = ar ? `${['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'][+k.slice(1)] || '?'} place` : `${k === '100' ? 'Blue' : 'Red'} side · ${w ? 'Victory' : 'Defeat'}`;
         return `<tr><td colspan="6" class="team">${label}</td></tr>` + ps.map(p => `<tr class="${p.player === PROFILE.account.player ? 'me' : ''}">
-          <td><img src="${champImg(p.champId)}" alt="" data-tip="c:${p.champId}"></td><td class="n" data-tip="t:${esc(`Level ${p.level}${p.position && !ar ? ' · ' + p.position.toLowerCase() : ''}\nGold ${(p.gold || 0).toLocaleString()} · vision ${p.vision ?? 0}${p.taken ? `\nDamage taken ${p.taken.toLocaleString()}` : ''}${p.heal || p.shield ? `\nHeal/shield on allies ${((p.heal || 0) + (p.shield || 0)).toLocaleString()}` : ''}`)}">${esc(p.riotId)}${p.player && p.player !== PROFILE.account.player ? ` <span class="gz">(${esc(p.player)})</span>` : ''}${p.sub ? ' ' + subTag(p.sub) : ''}</td>
+          <td><img src="${champImg(p.champId)}" alt="" data-tip="c:${p.champId}"></td><td class="n" data-tip="t:${esc(`Level ${p.level}${p.position && !ar ? ' · ' + p.position.toLowerCase() : ''}\nGold ${(p.gold || 0).toLocaleString()} · vision ${p.vision ?? 0}${p.taken ? `\nDamage taken ${p.taken.toLocaleString()}` : ''}${p.heal || p.shield ? `\nHeal/shield on allies ${((p.heal || 0) + (p.shield || 0)).toLocaleString()}` : ''}`)}">${esc(p.riotId)}${p.player && p.player !== PROFILE.account.player ? ` <span class="gz">(${esc(p.player)})</span>` : ''}</td>
           <td>${p.k}/${p.d}/${p.a}</td>${ar ? '' : `<td>${p.cs} CS</td>`}<td>${(p.dmg / 1000).toFixed(1)}k dmg</td>
           <td>${(p.spells || []).map(sp => spellImg(sp) ? `<img src="${spellImg(sp)}" alt="" data-tip="s:${sp}">` : '').join('')}${p.items.map(i => i ? itemTag(i) : '').join('')}${(p.augments || []).map(augTag).join('')}</td></tr>`).join('');
       }).join('')}</table><div class="bt" id="bt-${id}"><button class="b sm" id="btb-${id}">📜 Build timeline</button></div>`;
@@ -1014,7 +1013,7 @@
         ${sparks(f.riotId, st)}<div class="pc" data-f="pc"><img src="${champImg(p.champId)}" alt="" data-tip="c:${p.champId}"><em>${f.level}</em>${f.dead ? `<span class="rs">${f.respawn}</span>` : ''}</div>
         <div class="psp"><img src="${spellImg(p.spells[0])}" alt="" data-tip="s:${p.spells[0]}"><img src="${spellImg(p.spells[1])}" alt="" data-tip="s:${p.spells[1]}"></div>
         <div class="pn" data-f="pn">${rl < 5 ? `<img class="role" src="https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-clash/global/default/assets/images/position-selector/positions/icon-position-${['top', 'jungle', 'middle', 'bottom', 'utility'][rl]}.png" alt="${ROLE_TXT[rl]}" data-tip="t:${ROLE_TXT[rl]}">` : ''}<b>${rl < 5 ? '' : ''}${esc((p.riotId || 'Hidden').split('#')[0])}</b><span>${esc(champName(p.champId))}${f.dead ? ' · ' + (killedBy(f, F) || '<i class="dd">dead</i>') : ''}${st ? ` · <i class="skb s${st}">${['', '🔥 Killing spree', '⚡ Rampage', '☄ Legendary'][st]} ${sk}</i>` : ''}</span></div>
-        <div class="prk" data-f="prk">${f.sub ? subTag(f.sub, true) + (f.bot ? '' : ' ' + rankLine(p.riotId)) : bot ? '<i class="botb" data-tip="t:A bot is playing this champion">BOT</i>' : rankLine(p.riotId)}</div>
+        <div class="prk" data-f="prk">${bot ? '<i class="botb" data-tip="t:A bot is playing this champion">BOT</i>' : rankLine(p.riotId)}</div>
         <div class="pk" data-f="pk"><b class="${kc(kda)}">${f.k}<i>/</i><span class="dn">${f.d}</span><i>/</i>${f.a}</b><span><i class="${kc(kda)}">${kda.toFixed(1)} KDA</i> · <i class="${kp >= 60 ? 'k-hi' : kp >= 45 ? 'k-good' : kp >= 30 ? '' : 'k-bad'}">${kp}% KP</i></span></div>
         <div class="pcs" data-f="pcs">${arenaM(g) ? '' : `<b>${f.cs}</b><span>${(f.cs / mins).toFixed(1)}/m</span>`}<span class="pg" data-tip="t:${esc(goldTip(f, F))}">~${gk(goldEst(f, F))}</span></div>
         <div class="pit" data-f="pit">${[0,1,2,3,4,5].map(i => !f.items[i] ? '<i></i>' : (newIt.get(f.items[i]) || 0) > now ? `<span class="newit">${itemTag(f.items[i])}</span>` : itemTag(f.items[i])).join('')}<span class="tr">${f.items[6] ? itemTag(f.items[6]) : '<i></i>'}</span></div></div>`; };
@@ -1064,7 +1063,7 @@
     const fp = feedMatch(g, F);
     const ar = arenaM(g), mins = Math.max(1, F.time / 60);   // Arena has no minions, so no CS
     const team = t => g.participants.filter(x => x.team === t).map(p => { const f = fp(p) || {};
-      return `<div class="enp ${p === mine ? 'me' : ''} ${ar ? 'nocs' : ''}"><img src="${champImg(p.champId)}" alt="" data-tip="c:${p.champId}"><span>${esc((p.riotId || 'Hidden').split('#')[0])}${(fp(p) || {}).sub ? ' ' + subTag(fp(p).sub) : isBot(p, fp(p)) ? ' <i class="botb">BOT</i>' : ''}</span><b>${f.k ?? '–'}/${f.d ?? '–'}/${f.a ?? '–'}</b>${ar ? '' : `<i>${f.cs == null ? '' : `${f.cs} CS <small>${(f.cs / mins).toFixed(1)}/m</small>`}</i>`}</div>`; }).join('');
+      return `<div class="enp ${p === mine ? 'me' : ''} ${ar ? 'nocs' : ''}"><img src="${champImg(p.champId)}" alt="" data-tip="c:${p.champId}"><span>${esc((p.riotId || 'Hidden').split('#')[0])}${isBot(p, fp(p)) ? ' <i class="botb">BOT</i>' : ''}</span><b>${f.k ?? '–'}/${f.d ?? '–'}/${f.a ?? '–'}</b>${ar ? '' : `<i>${f.cs == null ? '' : `${f.cs} CS <small>${(f.cs / mins).toFixed(1)}/m</small>`}</i>`}</div>`; }).join('');
     const tg = t => F.players.filter(x => x.team === t).reduce((a, x) => a + goldEst(x, F), 0);
     const mf = mine && fp(mine), match = (PROFILE.matches || []).find(m => String(m.id).endsWith('_' + g.gameId));
     return `<div class="card live endscr ${res} ${BIG ? 'big' : ''}" id="livecard" style="--el:${endElapsed(E)}ms"><div class="enbg"></div>
@@ -1092,11 +1091,6 @@
       return mates.filter(x => !fp0(x)).length === 1 && left.length === 1 ? left[0] : undefined; };
     return fp;
   }
-  // A bot that stood in for a player: live (bot now / player back) and in saved games.
-  const mm = s => Math.max(1, Math.round(s / 60)) + 'm';
-  const subTag = (s, live) => !s ? '' : live && !s.back ? `<i class="botb" data-tip="t:The player left; a bot is playing for them${s.secs ? ' (' + mm(s.secs) + ' so far)' : ''}">BOT${s.secs ? ' ' + mm(s.secs) : ''}</i>`
-    : s.back ? `<i class="botb back" data-tip="t:Left, a bot played for them for ${mm(s.secs)}, then they came back">BOT ${mm(s.secs)} · BACK</i>`
-    : `<i class="botb gone" data-tip="t:Left and never came back; a bot played the last ${mm(s.secs)}">BOT ${mm(s.secs)} · LEFT</i>`;
   const isBot = (p, f) => !!((f && f.bot) || p.bot || (f && f.riotId && !f.riotId.includes('#')));
   // Champion select (2026-12-22), from the player's own League client: hovers, locks, bans and
   // whose turn it is, pushed about every second. Animations restart on each redraw, so a lock
