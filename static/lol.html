@@ -967,7 +967,7 @@
       const sk = STREAK[f.riotId] || 0, st = f.dead ? 0 : sk >= 7 ? 3 : sk >= 5 ? 2 : sk >= 3 ? 1 : 0;
       // A bot (also one standing in for a player who left): the feed flags it, or its name has no
       // #tag. Read on every push, so the tag goes when the player comes back.
-      const bot = !!(f.bot || p.bot || (f.riotId && !f.riotId.includes('#')));
+      const bot = isBot(p, f);
       const rl = roleOf(p), newIt = FX.items.get(f.riotId) || new Map(), kill = (FX.kills.get(f.riotId) || 0) > now, died = (FX.deaths.get(f.riotId) || 0) > now;
       return `<div class="pr t${p.team} ${me(p) ? 'me' : ''} ${f.dead ? 'dead' : ''} ${kill ? 'kflash' : ''} ${died ? 'dflash' : ''} ${st ? 'st' + st : ''}" data-k="${esc(f.riotId)}" style="--r:${ix + 2};--spl:url('${DDR}/img/champion/centered/${key}_0.jpg')">
         ${sparks(f.riotId, st)}<div class="pc" data-f="pc"><img src="${champImg(p.champId)}" alt="" data-tip="c:${p.champId}"><em>${f.level}</em>${f.dead ? `<span class="rs">${f.respawn}</span>` : ''}</div>
@@ -1020,10 +1020,10 @@
     const mine = g.participants.find(x => x.riotId && x.riotId.toLowerCase() === acct);
     const myTeam = mine ? mine.team : 0, res = !E.winner ? 'over' : !myTeam ? 'side' : E.winner === myTeam ? 'win' : 'loss';
     const title = { win: 'Victory', loss: 'Defeat', over: 'Game over', side: (E.winner === 100 ? 'Blue' : 'Red') + ' side wins' }[res];
-    const fp = p => F.players.find(x => p.riotId && x.riotId.toLowerCase() === p.riotId.toLowerCase());
+    const fp = feedMatch(g, F);
     const ar = arenaM(g), mins = Math.max(1, F.time / 60);   // Arena has no minions, so no CS
     const team = t => g.participants.filter(x => x.team === t).map(p => { const f = fp(p) || {};
-      return `<div class="enp ${p === mine ? 'me' : ''} ${ar ? 'nocs' : ''}"><img src="${champImg(p.champId)}" alt="" data-tip="c:${p.champId}"><span>${esc((p.riotId || 'Hidden').split('#')[0])}</span><b>${f.k ?? '–'}/${f.d ?? '–'}/${f.a ?? '–'}</b>${ar ? '' : `<i>${f.cs == null ? '' : `${f.cs} CS <small>${(f.cs / mins).toFixed(1)}/m</small>`}</i>`}</div>`; }).join('');
+      return `<div class="enp ${p === mine ? 'me' : ''} ${ar ? 'nocs' : ''}"><img src="${champImg(p.champId)}" alt="" data-tip="c:${p.champId}"><span>${esc((p.riotId || 'Hidden').split('#')[0])}${isBot(p, fp(p)) ? ' <i class="botb">BOT</i>' : ''}</span><b>${f.k ?? '–'}/${f.d ?? '–'}/${f.a ?? '–'}</b>${ar ? '' : `<i>${f.cs == null ? '' : `${f.cs} CS <small>${(f.cs / mins).toFixed(1)}/m</small>`}</i>`}</div>`; }).join('');
     const tg = t => F.players.filter(x => x.team === t).reduce((a, x) => a + goldEst(x, F), 0);
     const mf = mine && fp(mine), match = (PROFILE.matches || []).find(m => String(m.id).endsWith('_' + g.gameId));
     return `<div class="card live endscr ${res} ${BIG ? 'big' : ''}" id="livecard" style="--el:${endElapsed(E)}ms"><div class="enbg"></div>
@@ -1040,6 +1040,18 @@
     if (PROFILE) renderProfile();
   }
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#endclose')) closeEnd(); });
+  function feedMatch(g, F) {
+    const fp0 = p => F && (F.players.find(x => p.riotId && x.riotId.toLowerCase() === p.riotId.toLowerCase())
+      || F.players.find(x => x.team === p.team && DD && DD.champions && DD.champions[p.champId] && (x.champ.toLowerCase() === String(DD.champions[p.champId].id || DD.champions[p.champId].name).toLowerCase())));
+    // Bots (2026-12-21: a Seraphine bot) can match neither by name nor by champ; on a team
+    // with exactly one participant and one feed player left over, those two are the same.
+    const fp = p => { const f = fp0(p); if (f || !F) return f;
+      const mates = g.participants.filter(x => x.team === p.team), got = new Set(mates.map(fp0).filter(Boolean));
+      const left = F.players.filter(x => x.team === p.team && !got.has(x));
+      return mates.filter(x => !fp0(x)).length === 1 && left.length === 1 ? left[0] : undefined; };
+    return fp;
+  }
+  const isBot = (p, f) => !!((f && f.bot) || p.bot || (f && f.riotId && !f.riotId.includes('#')));
   function liveCard(g) {
     if (endOn(g.gameId)) return endCard(END);
     loadRanks(g);
@@ -1051,14 +1063,7 @@
     // player's PC) hasn't started yet in the first few minutes.
     const ph = PROFILE && PROFILE.client && PROFILE.client.phase;
     if (!others.length && teams[0].length && (!F || F.time <= 0) && (ph === 'GameStart' || (ph === 'InProgress' && since < 180))) return loadingCard(g, teams, since);
-    const fp0 = p => F && (F.players.find(x => p.riotId && x.riotId.toLowerCase() === p.riotId.toLowerCase())
-      || F.players.find(x => x.team === p.team && DD && DD.champions && DD.champions[p.champId] && (x.champ.toLowerCase() === String(DD.champions[p.champId].id || DD.champions[p.champId].name).toLowerCase())));
-    // Bots (2026-12-21: a Seraphine bot) can match neither by name nor by champ; on a team
-    // with exactly one participant and one feed player left over, those two are the same.
-    const fp = p => { const f = fp0(p); if (f || !F) return f;
-      const mates = g.participants.filter(x => x.team === p.team), got = new Set(mates.map(fp0).filter(Boolean));
-      const left = F.players.filter(x => x.team === p.team && !got.has(x));
-      return mates.filter(x => !fp0(x)).length === 1 && left.length === 1 ? left[0] : undefined; };
+    const fp = feedMatch(g, F);
     const row = p => { const f = fp(p);
       return `<div class="p ${p.puuid && PROFILE && g.me && p.team === g.me && p.riotId && PROFILE.account.riotId === p.riotId ? 'me' : ''} ${f && f.dead ? 'dead' : ''}"><span class="lvwrap"><img src="${champImg(p.champId)}" alt="" data-tip="c:${p.champId}">${f ? `<em>${f.level}</em>` : ''}</span><img class="sp" src="${spellImg(p.spells[0])}" alt="" data-tip="s:${p.spells[0]}"><img class="sp" src="${spellImg(p.spells[1])}" alt="" data-tip="s:${p.spells[1]}">
         <span class="nm2">${esc(p.riotId || (p.bot ? 'Bot' : 'Hidden'))} <span class="muted">${esc(champName(p.champId))}</span>${f && f.dead ? ` <span class="rsp">☠ ${f.respawn}s</span>` : ''}</span>
