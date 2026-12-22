@@ -220,6 +220,7 @@
   .pr > :not(.spks) { position:relative; z-index:1; }
   @media (prefers-reduced-motion: reduce) { .spks { display:none; } }
   @keyframes stbreathe { 0%, 100% { opacity:.55; } 50% { opacity:1; } }
+  .botb { font-style:normal; font-weight:800; font-size:11px; letter-spacing:.08em; padding:1px 6px; border-radius:4px; color:#0b0f17; background:#9aa4b8; }
   .skb { font-style:normal; font-weight:700; } .skb.s1 { color:#ffb454; } .skb.s2 { color:#6cd6ff; text-shadow:0 0 6px #6cd6ff; } .skb.s3 { color:#fff3c4; text-shadow:0 0 8px #ff4d6d; }
   @media (prefers-reduced-motion: reduce) { .pr.st1::before, .pr.st2::before, .pr.st3::before, .pr.st1::after, .pr.st2::after, .pr.st3::after { animation:none; } }
   .bpath { margin-top:12px; } .bp-h { margin-bottom:8px; font-size:13px; } .bp-h .muted { font-size:11.5px; }
@@ -964,12 +965,15 @@
       const key = DD && DD.champions[p.champId] ? DD.champions[p.champId].id : '';
       const kda = (f.k + f.a) / Math.max(1, f.d), kp = tk ? Math.round(100 * (f.k + f.a) / tk) : 0;
       const sk = STREAK[f.riotId] || 0, st = f.dead ? 0 : sk >= 7 ? 3 : sk >= 5 ? 2 : sk >= 3 ? 1 : 0;
+      // A bot (also one standing in for a player who left): the feed flags it, or its name has no
+      // #tag. Read on every push, so the tag goes when the player comes back.
+      const bot = !!(f.bot || p.bot || (f.riotId && !f.riotId.includes('#')));
       const rl = roleOf(p), newIt = FX.items.get(f.riotId) || new Map(), kill = (FX.kills.get(f.riotId) || 0) > now, died = (FX.deaths.get(f.riotId) || 0) > now;
       return `<div class="pr t${p.team} ${me(p) ? 'me' : ''} ${f.dead ? 'dead' : ''} ${kill ? 'kflash' : ''} ${died ? 'dflash' : ''} ${st ? 'st' + st : ''}" data-k="${esc(f.riotId)}" style="--r:${ix + 2};--spl:url('${DDR}/img/champion/centered/${key}_0.jpg')">
         ${sparks(f.riotId, st)}<div class="pc" data-f="pc"><img src="${champImg(p.champId)}" alt="" data-tip="c:${p.champId}"><em>${f.level}</em>${f.dead ? `<span class="rs">${f.respawn}</span>` : ''}</div>
         <div class="psp"><img src="${spellImg(p.spells[0])}" alt="" data-tip="s:${p.spells[0]}"><img src="${spellImg(p.spells[1])}" alt="" data-tip="s:${p.spells[1]}"></div>
         <div class="pn" data-f="pn">${rl < 5 ? `<img class="role" src="https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-clash/global/default/assets/images/position-selector/positions/icon-position-${['top', 'jungle', 'middle', 'bottom', 'utility'][rl]}.png" alt="${ROLE_TXT[rl]}" data-tip="t:${ROLE_TXT[rl]}">` : ''}<b>${rl < 5 ? '' : ''}${esc((p.riotId || 'Hidden').split('#')[0])}</b><span>${esc(champName(p.champId))}${f.dead ? ' · ' + (killedBy(f, F) || '<i class="dd">dead</i>') : ''}${st ? ` · <i class="skb s${st}">${['', '🔥 Killing spree', '⚡ Rampage', '☄ Legendary'][st]} ${sk}</i>` : ''}</span></div>
-        <div class="prk" data-f="prk">${rankLine(p.riotId)}</div>
+        <div class="prk" data-f="prk">${bot ? '<i class="botb" data-tip="t:A bot is playing this champion">BOT</i>' : rankLine(p.riotId)}</div>
         <div class="pk" data-f="pk"><b class="${kc(kda)}">${f.k}<i>/</i><span class="dn">${f.d}</span><i>/</i>${f.a}</b><span><i class="${kc(kda)}">${kda.toFixed(1)} KDA</i> · <i class="${kp >= 60 ? 'k-hi' : kp >= 45 ? 'k-good' : kp >= 30 ? '' : 'k-bad'}">${kp}% KP</i></span></div>
         <div class="pcs" data-f="pcs">${arenaM(g) ? '' : `<b>${f.cs}</b><span>${(f.cs / mins).toFixed(1)}/m</span>`}<span class="pg" data-tip="t:${esc(goldTip(f, F))}">~${gk(goldEst(f, F))}</span></div>
         <div class="pit" data-f="pit">${[0,1,2,3,4,5].map(i => !f.items[i] ? '<i></i>' : (newIt.get(f.items[i]) || 0) > now ? `<span class="newit">${itemTag(f.items[i])}</span>` : itemTag(f.items[i])).join('')}<span class="tr">${f.items[6] ? itemTag(f.items[6]) : '<i></i>'}</span></div></div>`; };
