@@ -1117,14 +1117,24 @@
       return `<div class="csbans">${b.map(a => `<span class="${a.done ? 'dn' : a.now ? 'now' : ''}" ${a.done && a.champ ? `style="--ag:${seen('b' + a.cell + ':' + a.champ)}ms"` : ''}>${a.champ && (a.done || a.now) ? `<img src="${champImg(a.champ)}" alt="" data-tip="c:${a.champ}">` : ''}</span>`).join('')}</div>`; };
     const total = Math.max(1, cs.ends - now);
     return `<div class="card live cs" id="cscard"><h3>Champion select <span>${ph} · <b data-until="${cs.ends}">${dur(Math.max(0, (cs.ends - now) / 1000))}</b></span></h3>
-      <div class="cstimer"><i style="animation-duration:${total}ms"></i></div>
+      <div class="cstimer" data-ends="${cs.ends}" data-ph="${esc(cs.phase)}"><i style="animation-duration:${total}ms"></i></div>
       <div class="csgrid"><div class="csside t100">${banRow(0)}${side(0).map(tile).join('')}</div><div class="csside t200">${banRow(1)}${side(1).map(tile).join('')}</div></div></div>`;
   }
   function onCs(d) {
     if (!PROFILE || SEL !== d.player || PROFILE.live) return;
     PROFILE.client = { ...(PROFILE.client || {}), phase: 'ChampSelect', cs: d.cs };
     const el = $('cscard'), tmp = document.createElement('div'); tmp.innerHTML = csCard(d.cs);
-    if (el) el.replaceWith(tmp.firstElementChild); else renderProfile();
+    if (!el) return renderProfile();
+    // Patch in place: a full replace every push restarted the timer bar and the hover pulse.
+    const nu = tmp.firstElementChild, h = nu.querySelector('h3');
+    if (el.querySelector('h3').innerHTML !== h.innerHTML) el.querySelector('h3').replaceWith(h);
+    const ot = el.querySelector('.cstimer'), nt = nu.querySelector('.cstimer');
+    if (!ot || ot.dataset.ph !== nt.dataset.ph || Math.abs(+ot.dataset.ends - +nt.dataset.ends) > 2500) (ot ? ot.replaceWith(nt) : el.append(nt));
+    const og = el.querySelector('.csgrid'), ng = nu.querySelector('.csgrid');
+    if (!og || og.children.length !== ng.children.length) return og ? og.replaceWith(ng) : el.append(ng);
+    [...ng.children].forEach((ns, i) => { const os = og.children[i];
+      if (os.children.length !== ns.children.length) return os.replaceWith(ns);
+      [...ns.children].forEach((n, j) => { if (os.children[j].outerHTML !== n.outerHTML) os.children[j].replaceWith(n); }); });
   }
   function liveCard(g) {
     if (endOn(g.gameId)) return endCard(END);
