@@ -226,6 +226,12 @@
   @keyframes stbreathe { 0%, 100% { opacity:.55; } 50% { opacity:1; } }
   .botb { font-style:normal; font-weight:800; font-size:11px; letter-spacing:.08em; padding:1px 6px; border-radius:4px; color:#0b0f17; background:#9aa4b8; }
   .cs .csgrid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .csbench { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:12px; padding:8px 10px; border-radius:8px; background:#0d1320; border:1px solid #ffffff10; font-size:12px; color:var(--muted); }
+  .csbench > span { font-size:11px; letter-spacing:.1em; text-transform:uppercase; margin-right:4px; } .csbench img { width:34px; height:34px; border-radius:5px; border:1px solid #c8aa6e55; }
+  .csbench em { margin-left:auto; font-style:normal; color:#c8aa6e; }
+  body.bigmode .card.live.cs.big { display:flex; flex-direction:column; } body.bigmode .card.live.cs.big .csgrid { flex:1; } body.bigmode .card.live.cs.big .csside { gap:10px; }
+  body.bigmode .card.live.cs.big .cst { height:auto; flex:1 1 0; min-height:90px; } body.bigmode .card.live.cs.big .csi b { font-size:22px; } body.bigmode .card.live.cs.big .csi span { font-size:15px; }
+  body.bigmode .card.live.cs.big .csbench img { width:52px; height:52px; }
   .csside { display:flex; flex-direction:column; gap:6px; }
   .cstimer { height:3px; background:#ffffff14; border-radius:2px; overflow:hidden; margin:-4px 0 12px; }
   .cstimer i { display:block; height:100%; background:#c8aa6e; animation:cstm linear forwards; }
@@ -1101,9 +1107,9 @@
     const key = id => DD && DD.champions[id] ? DD.champions[id].id : '';
     const picks = cs.acts.filter(a => a.type === 'pick'), bans = cs.acts.filter(a => a.type === 'ban');
     const turn = new Set(cs.acts.filter(a => a.now).map(a => a.cell)), banTurn = new Set(cs.acts.filter(a => a.now && a.type === 'ban').map(a => a.cell));
-    const ph = { PLANNING: 'Declaring intent', BAN_PICK: banTurn.size ? 'Banning' : 'Picking', FINALIZATION: 'Final touches', GAME_STARTING: 'Game starting' }[cs.phase] || 'Champion select';
+    const ph = cs.aram ? 'Random champions' : { PLANNING: 'Declaring intent', BAN_PICK: banTurn.size ? 'Banning' : 'Picking', FINALIZATION: 'Final touches', GAME_STARTING: 'Game starting' }[cs.phase] || 'Champion select';
     const tile = c => {
-      const locked = c.champ && picks.some(a => a.cell === c.cell && a.done), id = c.champ || c.hover, k = key(id);
+      const locked = c.champ && (cs.aram || picks.some(a => a.cell === c.cell && a.done)), id = c.champ || c.hover, k = key(id);
       const banning = banTurn.has(c.cell), active = turn.has(c.cell) && !banning, ban = banning && cs.acts.find(a => a.cell === c.cell && a.now);
       const rl = ['top', 'jungle', 'middle', 'bottom', 'utility'].indexOf(c.pos);
       return `<div class="cst ${locked ? 'lk' : id ? 'hv' : 'em'} ${active ? 'on' : ''} ${c.me ? 'me' : ''}" ${locked ? `style="--ag:${seen('l' + c.cell + ':' + c.champ)}ms"` : ''}>
@@ -1116,9 +1122,11 @@
     const banRow = s => { const cells = new Set(side(s).map(c => c.cell)), b = bans.filter(a => cells.has(a.cell));
       return `<div class="csbans">${b.map(a => `<span class="${a.done ? 'dn' : a.now ? 'now' : ''}" ${a.done && a.champ ? `style="--ag:${seen('b' + a.cell + ':' + a.champ)}ms"` : ''}>${a.champ && (a.done || a.now) ? `<img src="${champImg(a.champ)}" alt="" data-tip="c:${a.champ}">` : ''}</span>`).join('')}</div>`; };
     const total = Math.max(1, cs.ends - now);
-    return `<div class="card live cs" id="cscard"><h3>Champion select <span>${ph} · <b data-until="${cs.ends}">${dur(Math.max(0, (cs.ends - now) / 1000))}</b></span></h3>
+    const bench = cs.aram ? `<div class="csbench"><span>Bench</span>${(cs.bench || []).map(id => `<img src="${champImg(id)}" alt="" data-tip="c:${id}">`).join('') || '<i>empty</i>'}${cs.rerolls ? `<em>${cs.rerolls} reroll${cs.rerolls > 1 ? 's' : ''} left</em>` : ''}</div>` : '';
+    return `<div class="card live cs ${BIG ? 'big' : ''}" id="cscard"><h3>Champion select <span>${ph} · <b data-until="${cs.ends}">${dur(Math.max(0, (cs.ends - now) / 1000))}</b>
+        <button class="b sm" id="bigbtn" data-tip="t:${BIG ? 'Exit full screen (Esc)' : 'Full screen, for a second monitor'}">${BIG ? '✕' : '⛶'}</button></span></h3>
       <div class="cstimer" data-ends="${cs.ends}" data-ph="${esc(cs.phase)}"><i style="animation-duration:${total}ms"></i></div>
-      <div class="csgrid"><div class="csside t100">${banRow(0)}${side(0).map(tile).join('')}</div><div class="csside t200">${banRow(1)}${side(1).map(tile).join('')}</div></div></div>`;
+      <div class="csgrid"><div class="csside t100">${banRow(0)}${side(0).map(tile).join('')}</div><div class="csside t200">${banRow(1)}${side(1).map(tile).join('')}</div></div>${bench}</div>`;
   }
   function onCs(d) {
     if (!PROFILE || SEL !== d.player || PROFILE.live) return;
@@ -1126,15 +1134,15 @@
     const el = $('cscard'), tmp = document.createElement('div'); tmp.innerHTML = csCard(d.cs);
     if (!el) return renderProfile();
     // Patch in place: a full replace every push restarted the timer bar and the hover pulse.
-    const nu = tmp.firstElementChild, h = nu.querySelector('h3');
-    if (el.querySelector('h3').innerHTML !== h.innerHTML) el.querySelector('h3').replaceWith(h);
-    const ot = el.querySelector('.cstimer'), nt = nu.querySelector('.cstimer');
-    if (!ot || ot.dataset.ph !== nt.dataset.ph || Math.abs(+ot.dataset.ends - +nt.dataset.ends) > 2500) (ot ? ot.replaceWith(nt) : el.append(nt));
-    const og = el.querySelector('.csgrid'), ng = nu.querySelector('.csgrid');
-    if (!og || og.children.length !== ng.children.length) return og ? og.replaceWith(ng) : el.append(ng);
-    [...ng.children].forEach((ns, i) => { const os = og.children[i];
-      if (os.children.length !== ns.children.length) return os.replaceWith(ns);
-      [...ns.children].forEach((n, j) => { if (os.children[j].outerHTML !== n.outerHTML) os.children[j].replaceWith(n); }); });
+    const nu = tmp.firstElementChild, oc = [...el.children], nc = [...nu.children];
+    if (el.className !== nu.className || oc.length !== nc.length) return el.replaceWith(nu);
+    nc.forEach((n, i) => { const o = oc[i];
+      if (o.outerHTML === n.outerHTML) return;
+      if (n.classList.contains('cstimer')) { if (o.dataset.ph !== n.dataset.ph || Math.abs(+o.dataset.ends - +n.dataset.ends) > 2500) o.replaceWith(n); return; }
+      if (!n.classList.contains('csgrid')) return o.replaceWith(n);
+      [...n.children].forEach((ns, j) => { const os = o.children[j];
+        if (!os || os.children.length !== ns.children.length) return os ? os.replaceWith(ns) : o.append(ns);
+        [...ns.children].forEach((x, k) => { if (os.children[k].outerHTML !== x.outerHTML) os.children[k].replaceWith(x); }); }); });
   }
   function liveCard(g) {
     if (endOn(g.gameId)) return endCard(END);
@@ -1165,6 +1173,7 @@
   // (memory-only on the backend) and swap just the live card.
   let FEED = null, BIG = false, feedTimer = null, feedFor = null;
   function drawLive() {
+    const ce = $('cscard'); if (ce && PROFILE && !PROFILE.live && PROFILE.client && PROFILE.client.cs) { const t = document.createElement('div'); t.innerHTML = csCard(PROFILE.client.cs); ce.replaceWith(t.firstElementChild); return; }
     const el = $('livecard'); if (!el || !PROFILE || !(PROFILE.live || endOn()) || !el.outerHTML) return;
     const tmp = document.createElement('div'); tmp.innerHTML = PROFILE.live ? liveCard(PROFILE.live) : endCard(END);
     const nu = tmp.firstElementChild;
